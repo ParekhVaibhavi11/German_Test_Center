@@ -52,17 +52,18 @@ export async function signup(req, res) {
     const passwordHash = await bcrypt.hash(password, 10);
     const { rows } = await pool.query(
       `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, status, is_verified)
-       VALUES ($1, $2, $3, $4, $5, $6, 'student', 'pending', FALSE)
+       VALUES ($1, $2, $3, $4, $5, $6, 'student', 'pending', TRUE)
        RETURNING id, username, name, email, mobile, qualification, role, status, is_verified`,
       [normalizedUsername, name.trim(), normalizedEmail, mobile || null, qualification || null, passwordHash]
     );
 
     const user = rows[0];
-    await createAndSendOtp(user, 'email_verification');
+    const token = signToken(user);
 
     return res.status(201).json({
-      message: 'Account created. Please verify your email with the 6-digit OTP.',
-      email: user.email,
+      message: 'Account created. Pending admin approval.',
+      token,
+      user,
     });
   } catch (err) {
     console.error('Signup error:', err);
@@ -174,10 +175,11 @@ export async function login(req, res) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    if (!user.is_verified) {
+    // Teacher & Admin require 6-digit OTP on login
+    if (user.role === 'teacher' || user.role === 'admin') {
       await createAndSendOtp(user, 'email_verification');
       return res.status(403).json({
-        error: 'Email not verified. A new 6-digit OTP has been sent.',
+        error: '6-digit OTP sent to your email.',
         needsVerification: true,
         email: user.email,
       });

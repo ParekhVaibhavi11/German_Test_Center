@@ -106,11 +106,16 @@ export default function AuthPage({ onAuthSuccess }) {
         method: 'POST',
         body: JSON.stringify(signupForm),
       });
-      setOtpEmail(data.email);
-      setOtpDigits(['', '', '', '', '', '']);
-      setResendTimer(60);
-      setInfo('An OTP has been sent to your email.');
-      setMode('verify_otp');
+      if (data.token && data.user) {
+        setAuthToken(data.token);
+        onAuthSuccess(data.user);
+      } else {
+        setOtpEmail(data.email);
+        setOtpDigits(['', '', '', '', '', '']);
+        setResendTimer(60);
+        setInfo('An OTP has been sent to your email.');
+        setMode('verify_otp');
+      }
     } catch (err) {
       setError(err.message);
     } finally {

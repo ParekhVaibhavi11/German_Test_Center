@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, MoreVertical, UserPlus } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 
 function getInitials(name = '') {
   return name
@@ -13,11 +15,15 @@ function getInitials(name = '') {
 
 export default function UsersView({ refreshKey }) {
   const [users, setUsers] = useState([]);
+  const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all'); // 'all' | 'pending' | 'student' | 'teacher' | 'admin'
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
+  const [removingIds, setRemovingIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [manageUser, setManageUser] = useState(null);
   const [createForm, setCreateForm] = useState({
     username: '',
     name: '',
@@ -37,8 +43,12 @@ export default function UsersView({ refreshKey }) {
       if (tab === 'pending') params.set('status', 'pending');
       if (['student', 'teacher', 'admin'].includes(tab)) params.set('role', tab);
       if (search.trim()) params.set('q', search.trim());
-      const data = await apiRequest(`/admin/users?${params.toString()}`);
+      const [data, bData] = await Promise.all([
+        apiRequest(`/admin/users?${params.toString()}`),
+        apiRequest('/admin/batches'),
+      ]);
       setUsers(data.users || []);
+      setBatches(bData.batches || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -50,9 +60,40 @@ export default function UsersView({ refreshKey }) {
     loadUsers();
   }, [tab, refreshKey]);
 
+  const filteredUsers = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        (u.name || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.username || '').toLowerCase().includes(q)
+    );
+  }, [users, debouncedSearch]);
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     loadUsers();
+  };
+
+  const matchesActiveTab = (u) => {
+    if (tab === 'pending') return u.status === 'pending';
+    if (['student', 'teacher', 'admin'].includes(tab)) return u.role === tab;
+    return true;
+  };
+
+  const applyRowUpdate = (userId, patch) => {
+    const target = users.find((u) => u.id === userId);
+    const updated = target ? { ...target, ...patch } : null;
+    if (updated && !matchesActiveTab(updated)) {
+      setRemovingIds((prev) => [...prev, userId]);
+      setTimeout(() => {
+        setUsers((prev) => prev.filter((u) => u.id !== userId));
+        setRemovingIds((prev) => prev.filter((id) => id !== userId));
+      }, 250);
+    } else {
+      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...patch } : u)));
+    }
   };
 
   const handleStatusChange = async (userId, status) => {
@@ -61,7 +102,7 @@ export default function UsersView({ refreshKey }) {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     });
-    loadUsers();
+    applyRowUpdate(userId, { status });
   };
 
   const handleRoleChange = async (userId, role) => {
@@ -70,7 +111,53 @@ export default function UsersView({ refreshKey }) {
       method: 'PATCH',
       body: JSON.stringify({ role }),
     });
-    loadUsers();
+    applyRowUpdate(userId, { role, status: 'approved' });
+  };
+
+  const openManageModal = (u) => {
+    setOpenMenuId(null);
+    setManageUser({
+      id: u.id,
+      name: u.name || '',
+      username: u.username || '',
+      email: u.email || '',
+      mobile: u.mobile || '',
+      qualification: u.qualification || '',
+      address: u.address || '',
+      subject: u.subject || '',
+      role: u.role || 'student',
+      status: u.status || 'approved',
+      batchIds: (u.batches || []).map((b) => b.id),
+    });
+  };
+
+  const handleSaveManage = async (e) => {
+    e.preventDefault();
+    if (!manageUser) return;
+    setError('');
+    try {
+      const res = await apiRequest(`/admin/users/${manageUser.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(manageUser),
+      });
+      const updatedBatches = batches.filter((b) => manageUser.batchIds.includes(b.id));
+      applyRowUpdate(manageUser.id, { ...res.user, batches: updatedBatches });
+      setManageUser(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const toggleManageBatch = (batchId) => {
+    setManageUser((prev) => {
+      const exists = prev.batchIds.includes(batchId);
+      return {
+        ...prev,
+        batchIds: exists
+          ? prev.batchIds.filter((id) => id !== batchId)
+          : [...prev.batchIds, batchId],
+      };
+    });
   };
 
   const handleCreateUser = async (e) => {
@@ -140,16 +227,11 @@ export default function UsersView({ refreshKey }) {
         ))}
       </div>
 
-      <form className="portal-toolbar" onSubmit={handleSearchSubmit}>
-        <input
-          className="portal-search"
-          type="text"
-          placeholder="Search name, username, or email..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <button type="submit" className="portal-btn-outline">Search</button>
-      </form>
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search name, username, or email..."
+      />
 
       {error && <div className="auth-alert error">{error}</div>}
 
@@ -168,11 +250,11 @@ export default function UsersView({ refreshKey }) {
           <tbody>
             {loading ? (
               <tr><td colSpan={6}>Loading users...</td></tr>
-            ) : users.length === 0 ? (
+            ) : filteredUsers.length === 0 ? (
               <tr><td colSpan={6}>No users found.</td></tr>
             ) : (
-              users.map((u) => (
-                <tr key={u.id}>
+              filteredUsers.map((u) => (
+                <tr key={u.id} className={removingIds.includes(u.id) ? 'row-removing' : ''}>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span className="portal-avatar">{getInitials(u.name)}</span>
@@ -192,9 +274,8 @@ export default function UsersView({ refreshKey }) {
                   </td>
                   <td>
                     <span
-                      className={`portal-badge ${
-                        u.status === 'approved' ? 'green' : u.status === 'pending' ? 'amber' : 'red'
-                      }`}
+                      className={`portal-badge ${u.status === 'approved' ? 'green' : u.status === 'pending' ? 'amber' : 'red'
+                        }`}
                     >
                       {u.status}
                     </span>
@@ -214,6 +295,9 @@ export default function UsersView({ refreshKey }) {
                       </button>
                       {openMenuId === u.id && (
                         <div className="portal-menu-dropdown">
+                          <button type="button" className="portal-menu-item" onClick={() => openManageModal(u)}>
+                            Manage User
+                          </button>
                           {u.status !== 'approved' && (
                             <button type="button" className="portal-menu-item" onClick={() => handleStatusChange(u.id, 'approved')}>
                               Approve User
@@ -249,6 +333,100 @@ export default function UsersView({ refreshKey }) {
           </tbody>
         </table>
       </div>
+
+      {manageUser && (
+        <div className="portal-modal-backdrop" onClick={() => setManageUser(null)}>
+          <div className="portal-modal" style={{ maxWidth: 600, maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <h3>Manage User — {manageUser.name}</h3>
+            <form onSubmit={handleSaveManage}>
+              <div className="auth-grid-2">
+                <div className="auth-field">
+                  <label>Full Name</label>
+                  <input className="auth-input" required value={manageUser.name} onChange={(e) => setManageUser({ ...manageUser, name: e.target.value })} />
+                </div>
+                <div className="auth-field">
+                  <label>Username</label>
+                  <input className="auth-input" value={manageUser.username} onChange={(e) => setManageUser({ ...manageUser, username: e.target.value })} />
+                </div>
+                <div className="auth-field">
+                  <label>Email</label>
+                  <input className="auth-input" type="email" required value={manageUser.email} onChange={(e) => setManageUser({ ...manageUser, email: e.target.value })} />
+                </div>
+                <div className="auth-field">
+                  <label>Mobile Number</label>
+                  <input className="auth-input" value={manageUser.mobile} onChange={(e) => setManageUser({ ...manageUser, mobile: e.target.value })} />
+                </div>
+                <div className="auth-field">
+                  <label>Role</label>
+                  <select className="auth-input" value={manageUser.role} onChange={(e) => setManageUser({ ...manageUser, role: e.target.value })}>
+                    <option value="student">Student</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div className="auth-field">
+                  <label>Status</label>
+                  <select className="auth-input" value={manageUser.status} onChange={(e) => setManageUser({ ...manageUser, status: e.target.value })}>
+                    <option value="approved">Approved</option>
+                    <option value="pending">Pending</option>
+                    <option value="rejected">Rejected / Deactivated</option>
+                  </select>
+                </div>
+                <div className="auth-field">
+                  <label>Qualification</label>
+                  <input className="auth-input" placeholder="e.g. MA German / Graduate" value={manageUser.qualification} onChange={(e) => setManageUser({ ...manageUser, qualification: e.target.value })} />
+                </div>
+                <div className="auth-field">
+                  <label>Subject (Teachers)</label>
+                  <input className="auth-input" placeholder="e.g. German A1 & A2" value={manageUser.subject} onChange={(e) => setManageUser({ ...manageUser, subject: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label>Address</label>
+                <input className="auth-input" placeholder="Full address" value={manageUser.address} onChange={(e) => setManageUser({ ...manageUser, address: e.target.value })} />
+              </div>
+
+              <div className="auth-field">
+                <label>Assigned Batches</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                  {batches.map((b) => {
+                    const checked = manageUser.batchIds.includes(b.id);
+                    return (
+                      <label
+                        key={b.id}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: 8,
+                          border: `1px solid ${checked ? '#4f46e5' : '#d1d5db'}`,
+                          background: checked ? '#eef2ff' : '#ffffff',
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleManageBatch(b.id)}
+                        />
+                        {b.name} ({b.level})
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
+                <button type="button" className="portal-btn-outline" onClick={() => setManageUser(null)}>Cancel</button>
+                <button type="submit" className="portal-btn-primary">Save Changes</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showCreate && (
         <div className="portal-modal-backdrop" onClick={() => setShowCreate(false)}>

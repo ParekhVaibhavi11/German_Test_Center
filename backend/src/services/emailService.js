@@ -87,9 +87,11 @@ export async function sendOtpEmail({ to, name, otp, purpose }) {
 </body>
 </html>`;
 
+  // Always log OTP to terminal for dev/dummy email verification
+  console.log(`[OTP] ${to} (${purpose}): ${otp}`);
+
   const mailTransport = getTransporter();
   if (!mailTransport) {
-    console.log(`[DEV EMAIL FALLBACK] To: ${to} | Purpose: ${purpose} | OTP: ${otp}`);
     return { delivered: false, devOtp: otp };
   }
 

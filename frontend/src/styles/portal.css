@@ -381,6 +381,13 @@
   font-size: 1.15rem;
 }
 
+.row-removing {
+  opacity: 0;
+  transform: translateX(14px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+}
+
 @media (max-width: 860px) {
   .portal-body {
     grid-template-columns: 1fr;

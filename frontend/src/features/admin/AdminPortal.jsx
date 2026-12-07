@@ -13,6 +13,8 @@ import {
   Users,
 } from 'lucide-react';
 import UsersView from './UsersView.jsx';
+import BatchesView from './BatchesView.jsx';
+import CategoriesView from './CategoriesView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -139,6 +141,8 @@ export default function AdminPortal({ user, onLogout }) {
 
         <main className="portal-main">
           {section === 'users' && <UsersView />}
+          {section === 'batches' && <BatchesView />}
+          {section === 'categories' && <CategoriesView />}
           {section === 'profile' && (
             <div className="portal-card" style={{ padding: 28, maxWidth: 640 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
@@ -172,7 +176,7 @@ export default function AdminPortal({ user, onLogout }) {
               </div>
             </div>
           )}
-          {section !== 'users' && section !== 'profile' && (
+          {!['users', 'batches', 'categories', 'profile'].includes(section) && (
             <div className="portal-card" style={{ padding: 32 }}>
               <h2 style={{ marginTop: 0 }}>Coming Next</h2>
               <p style={{ color: '#6b7280', marginBottom: 0 }}>

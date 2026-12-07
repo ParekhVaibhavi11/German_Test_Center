@@ -136,3 +136,71 @@ export async function updateUserRole(req, res) {
     return res.status(500).json({ error: 'Failed to update user role' });
   }
 }
+
+export async function updateUser(req, res) {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { name, username, email, mobile, qualification, address, subject, role, status, batchIds } = req.body;
+
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE users
+       SET name = COALESCE($1, name),
+           username = COALESCE($2, username),
+           email = COALESCE($3, email),
+           mobile = COALESCE($4, mobile),
+           qualification = COALESCE($5, qualification),
+           address = COALESCE($6, address),
+           subject = COALESCE($7, subject),
+           role = COALESCE($8, role),
+           status = COALESCE($9, status),
+           updated_at = NOW()
+       WHERE id = $10
+       RETURNING id, username, name, email, mobile, qualification, address, subject, role, status`,
+      [
+        name?.trim() || null,
+        username?.trim() ? username.trim().toLowerCase() : null,
+        email?.trim() ? email.trim().toLowerCase() : null,
+        mobile || null,
+        qualification || null,
+        address || null,
+        subject || null,
+        role || null,
+        status || null,
+        id,
+      ]
+    );
+
+    if (rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (Array.isArray(batchIds)) {
+      const memberRole = rows[0].role === 'teacher' ? 'teacher' : 'student';
+      const uniqueBatchIds = [...new Set(batchIds.map(Number).filter(Boolean))];
+      await client.query('DELETE FROM batch_members WHERE user_id = $1', [id]);
+      for (const bId of uniqueBatchIds) {
+        await client.query(
+          `INSERT INTO batch_members (batch_id, user_id, member_role)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (batch_id, user_id) DO UPDATE SET member_role = EXCLUDED.member_role`,
+          [bId, id, memberRole]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+    return res.json({ user: rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Email or username already in use' });
+    }
+    console.error('Update user error:', err);
+    return res.status(500).json({ error: 'Failed to update user' });
+  } finally {
+    client.release();
+  }
+}
