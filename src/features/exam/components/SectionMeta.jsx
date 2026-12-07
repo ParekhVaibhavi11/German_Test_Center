@@ -1,0 +1,56 @@
+import React from 'react';
+import { GuidanceBanner } from './GuidanceBanner';
+
+export function hasInputBlanks(section) {
+  if (!section || !Array.isArray(section.blocks)) return false;
+  return section.blocks.some((b) => {
+    if (b.type === 'textInput' || b.type === 'multiTextInput') {
+      const isWholeSentence =
+        section.title?.includes('Teil B') ||
+        section.instruction?.toLowerCase()?.includes('ganzen sätzen');
+      return !isWholeSentence;
+    }
+    return false;
+  });
+}
+
+export function SectionMeta({ section, showGuidance = true }) {
+  const isInputBlanksSection = hasInputBlanks(section);
+  const instruction = isInputBlanksSection
+    ? (section.instruction || (section.documents ? section.passage : null))
+    : null;
+  const passageText = !section.documents && section.passage ? section.passage : null;
+  const displayPassageText = passageText && passageText.trim() !== instruction?.trim() ? passageText : null;
+
+  return (
+    <>
+      <p className="panel-kicker">{section.title}</p>
+      <h2>{section.passageTitle}</h2>
+      {instruction && <div className="instruction-box german-instruction">{instruction}</div>}
+      {showGuidance && isInputBlanksSection && <GuidanceBanner section={section} />}
+      {section.image && (
+        <figure className="question-media-figure">
+          <img src={section.image} alt={section.passageTitle || section.title} draggable="false" />
+        </figure>
+      )}
+      {displayPassageText && (
+        <article className="reading-document">
+          <div className="reading-document-head">
+            <span>{section.passageTitle || 'Lesetext'}</span>
+            <small>{section.source || 'Text'}</small>
+          </div>
+          <div className="reading-document-text">{displayPassageText}</div>
+        </article>
+      )}
+      {section.documents?.map((document) => (
+        <article className="reading-document" key={document.title}>
+          <div className="reading-document-head">
+            <span>{document.title}</span>
+            <small>{document.kind}</small>
+          </div>
+          <div className="reading-document-text">{document.text}</div>
+        </article>
+      ))}
+    </>
+  );
+}

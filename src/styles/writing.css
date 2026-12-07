@@ -1,0 +1,409 @@
+/* German A1 CBT additions */
+.module-subtitle {
+  display: block;
+  margin: -3px 0 10px;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #2563eb;
+}
+
+.test-card.module-locked,
+.test-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+  filter: grayscale(0.35);
+}
+
+.test-card.module-locked .start-pill {
+  background: #64748b;
+}
+
+.paper-intro {
+  padding: 12px 24px;
+  background: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+  color: #713f12;
+  line-height: 1.55;
+  font-weight: 700;
+}
+
+.german-passage-panel {
+  min-width: 0;
+}
+
+.german-instruction {
+  margin-bottom: 20px;
+}
+
+.reading-document {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  margin: 16px 0;
+  overflow: hidden;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
+}
+
+.reading-document-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f1f5f9;
+  border-bottom: 1px solid #cbd5e1;
+  font-weight: 800;
+}
+
+.reading-document-head small {
+  color: #64748b;
+}
+
+.reading-document-text {
+  padding: 18px;
+  white-space: pre-wrap;
+  line-height: 1.68;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+}
+
+.question-section-label {
+  margin: 20px 0 10px;
+  padding: 7px 12px;
+  width: fit-content;
+  border-radius: 8px;
+  background: #e2e8f0;
+  color: #334155;
+  font-weight: 800;
+}
+
+.example-card {
+  border-style: dashed;
+  border-color: #94a3b8;
+  background: #f8fafc;
+  position: relative;
+}
+
+.example-label {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.german-choice-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.compact-choice-grid {
+  grid-template-columns: repeat(2, minmax(120px, 220px));
+}
+
+.german-choice-grid .choice {
+  grid-template-columns: auto 28px 1fr;
+}
+
+.image-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.image-choice {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04);
+}
+
+.image-choice:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.image-choice.selected {
+  border-color: #2563eb;
+  background: #f0f7ff;
+  box-shadow: 0 0 0 1px #2563eb, 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+
+.image-choice input {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.image-choice img {
+  width: 100%;
+  height: 185px;
+  object-fit: contain;
+  background: #ffffff;
+  border: 1px solid #f1f5f9;
+  border-radius: 6px;
+  user-select: none;
+  margin-bottom: 10px;
+}
+
+.image-choice-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.image-choice-caption strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: lowercase;
+}
+
+.image-choice.selected .image-choice-caption strong {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.source-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.source-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: start;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  padding: 5px;
+}
+
+.source-option.selected {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.source-card {
+  border: 1px solid #64748b;
+  background: #fff;
+  min-height: 175px;
+}
+
+.source-card-title {
+  padding: 8px 10px;
+  border-bottom: 2px solid #334155;
+  font-weight: 800;
+  word-break: break-word;
+}
+
+.source-card-text {
+  padding: 14px;
+  white-space: pre-line;
+  line-height: 1.55;
+}
+
+.source-letter {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #fff;
+  font-weight: 800;
+}
+
+.notice-location {
+  color: #475569;
+}
+
+.notice-card-german {
+  max-width: 520px;
+  margin: 12px 0 16px;
+  padding: 18px;
+  border: 1px solid #334155;
+  background: #fff;
+  white-space: pre-line;
+  line-height: 1.58;
+}
+
+.notice-card-german>strong {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+.notice-statement {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.german-writing-grid {
+  display: grid;
+  gap: 20px;
+  padding: 22px;
+  flex: 1;
+}
+
+.german-writing-grid .save-status {
+  margin-left: 0;
+  width: fit-content;
+}
+
+.german-writing-task {
+  display: grid;
+  grid-template-columns: minmax(300px, 38%) minmax(0, 62%);
+  gap: 18px;
+  align-items: start;
+}
+
+.german-writing-prompt {
+  position: sticky;
+  top: 92px;
+}
+
+.german-form-card {
+  background: #e5e7eb;
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 6px 16px rgba(30, 41, 59, .05);
+}
+
+.german-form-card h3 {
+  margin: 0 0 16px;
+}
+
+.german-form-row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 14px;
+  align-items: center;
+  min-height: 48px;
+  padding: 7px 0;
+}
+
+.german-form-label {
+  font-weight: 800;
+}
+
+.german-form-control input[type='text'],
+.german-form-control>input:not([type]) {
+  width: min(100%, 520px);
+  padding: 11px 12px;
+  border: 1px solid #64748b;
+  background: #fff;
+  border-radius: 6px;
+  outline-color: #2563eb;
+}
+
+.german-form-control .result-hint {
+  margin-left: 10px;
+}
+
+.payment-options {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.payment-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.signature-value {
+  color: #2563eb;
+  font-family: 'Segoe Script', cursive;
+  font-weight: 700;
+}
+
+.letter-writing-task {
+  margin-bottom: 20px;
+}
+
+.source-email-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #2563eb;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin: 14px 0;
+}
+
+.source-email-header {
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.source-email-body {
+  white-space: pre-line;
+  color: #334155;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+.german-writing-prompt ul {
+  padding-left: 22px;
+  line-height: 1.7;
+}
+
+.german-letter-textarea {
+  min-height: 430px;
+  width: 100%;
+  padding: 20px;
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  background: repeating-linear-gradient(to bottom, #fff 0, #fff 35px, #e2e8f0 36px);
+  line-height: 36px;
+  font-size: 17px;
+  resize: vertical;
+  outline-color: #2563eb;
+}
+
+.interaction-note {
+  display: inline-block;
+  margin-top: 10px;
+  color: #64748b;
+  font-weight: 700;
+}
+

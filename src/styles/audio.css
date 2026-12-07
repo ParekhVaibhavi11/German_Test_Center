@@ -1,0 +1,250 @@
+.restricted-audio audio {
+  display: none;
+}
+
+.reading-time-bar {
+  grid-template-columns: 1fr auto;
+  background: #fff8e6;
+  border-left: 4px solid #f59e0b;
+}
+
+.reading-time-bar strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-controls {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+}
+
+.audio-controls span {
+  color: #475569;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.modal-actions {
+  margin: 10px 0 18px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.live-band-card {
+  background: #f8fafc;
+  border: 1px solid #dbe3ef;
+  border-radius: 14px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.live-band-card strong {
+  display: block;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+
+.live-band-card span {
+  color: #64748b;
+  line-height: 1.45;
+  font-size: 13px;
+}
+
+.writing-result-modal {
+  width: min(1120px, 96vw);
+}
+
+.writing-score-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.writing-review-card {
+  border: 1px solid #dbe3ef;
+  border-radius: 18px;
+  padding: 18px;
+  margin-top: 16px;
+  background: #ffffff;
+}
+
+.review-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.review-title-row h3 {
+  margin: 0;
+}
+
+.review-title-row strong {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.criterion-row {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.criterion-row strong {
+  display: block;
+  color: #0f172a;
+}
+
+.criterion-band {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 32px;
+  margin: 8px 0;
+  background: #2563eb;
+  color: #ffffff;
+  border-radius: 10px;
+  font-weight: 900;
+}
+
+.criterion-row p {
+  margin: 0 0 8px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.criterion-row small {
+  display: block;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.feedback-list {
+  margin-top: 12px;
+  background: #eef6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.feedback-list p {
+  margin: 6px 0;
+  color: #1e3a8a;
+}
+
+@media (max-width: 760px) {
+  .registration-form {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-card {
+    padding: 24px;
+  }
+
+  .registration-title h1 {
+    font-size: 28px;
+  }
+
+  .hero-actions,
+  .modal-actions,
+  .audio-controls {
+    justify-content: flex-start;
+  }
+
+  .criteria-grid,
+  .writing-score-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fallback-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #f7f7fb;
+  padding: 24px;
+}
+
+.fallback-card {
+  max-width: 680px;
+  width: 100%;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+  font-family: Arial, sans-serif;
+}
+
+.fallback-card pre {
+  white-space: pre-wrap;
+  background: #111827;
+  color: #fff;
+  padding: 14px;
+  border-radius: 10px;
+  overflow: auto;
+}
+
+.fallback-card button {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 18px;
+  font-weight: 700;
+  background: #b91c1c;
+  color: #fff;
+  cursor: pointer;
+}
+
+.test-selection-card select {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  padding: 13px 14px;
+  font: inherit;
+  background: #fff;
+  color: #111827;
+}
+
+.test-selection-list {
+  display: grid;
+  gap: 10px;
+}
+
+.test-option {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: inherit;
+  cursor: pointer;
+  color: #111827;
+}
+
+.test-option.active {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.test-option span {
+  font-weight: 800;
+}
+
+.test-option small {
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+

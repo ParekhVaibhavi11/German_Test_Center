@@ -1,0 +1,146 @@
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #1f2937;
+  background: #eef2f7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.home-shell {
+  min-height: 100vh;
+  padding: 42px;
+  background: linear-gradient(135deg, #e8f1ff 0%, #f7f9fc 48%, #eef2f7 100%);
+}
+
+.hero-card {
+  max-width: 1100px;
+  margin: 0 auto 24px;
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid #d9e2ef;
+  box-shadow: 0 20px 60px rgba(30, 41, 59, 0.10);
+}
+
+.eyebrow,
+.panel-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+
+.hero-card h1 {
+  font-size: 44px;
+}
+
+.hero-text {
+  max-width: 720px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.hero-badge {
+  margin-right: 30px;
+  width: 250px;
+  height: 250px;
+  border-style: solid;
+  border-width: 1px;
+  border-radius: 28px;
+  border-color: #0a0a0a;
+  background: #b13434;
+  color: #ffffff;
+  display: grid;
+  justify-content: center;
+  place-items: center;
+  font-size: 76px;
+  font-weight: 800;
+}
+
+.test-grid {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.test-card {
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #d9e2ef;
+  border-radius: 20px;
+  padding: 26px;
+  box-shadow: 0 12px 30px rgba(30, 41, 59, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.test-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px rgba(30, 41, 59, 0.12);
+}
+
+.test-icon {
+  display: inline-flex;
+  padding: 12px;
+  border-radius: 14px;
+  background: #e8f1ff;
+  color: #2563eb;
+}
+
+.test-title {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  margin: 18px 0 8px;
+}
+
+.test-text {
+  display: block;
+  color: #64748b;
+  line-height: 1.5;
+  min-height: 68px;
+}
+
+.start-pill {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: white;
+  font-weight: 700;
+}
+
+.notice-card {
+  max-width: 1100px;
+  margin: 20px auto 0;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  padding: 16px 20px;
+  border-radius: 16px;
+  color: #9a3412;
+}
+
