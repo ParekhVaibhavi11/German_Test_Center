@@ -1,0 +1,89 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import multer from 'multer';
+import { pool } from '../../config/db.js';
+import { TESTS_ROOT, validatePackage } from '../library/packageUtils.js';
+
+export const uploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 500, fileSize: 50 * 1024 * 1024 },
+}).array('files', 500);
+
+function safeRelativePath(encodedName) {
+  const parts = String(encodedName || '').split('___').filter(Boolean);
+  if (parts.length === 0) return null;
+  // Strip top-level folder name if webkitRelativePath included it
+  const relParts = parts.length > 1 ? parts.slice(1) : parts;
+  for (const p of relParts) {
+    if (p === '..' || p === '.' || p.includes('/') || p.includes('\\')) {
+      return null;
+    }
+  }
+  return relParts.join('/');
+}
+
+export async function uploadTestPackage(req, res) {
+  const { id, name, level = 'A1', categoryId, replacesTestId } = req.body;
+  const files = req.files || [];
+
+  if (!id?.trim() || !name?.trim() || files.length === 0) {
+    return res.status(400).json({ error: 'Test ID, name, and package files are required' });
+  }
+
+  const cleanId = id.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+  const stagingDir = path.join(TESTS_ROOT, `upload_${crypto.randomUUID()}`);
+  const finalDir = path.join(TESTS_ROOT, cleanId);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(17283043)');
+
+    const existing = await client.query('SELECT id FROM test_papers WHERE id = $1', [cleanId]);
+    if (existing.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `Test ID "${cleanId}" already exists` });
+    }
+
+    await fs.mkdir(stagingDir, { recursive: true });
+
+    for (const file of files) {
+      const rel = safeRelativePath(file.originalname);
+      if (!rel) continue;
+      const dest = path.join(stagingDir, rel);
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.writeFile(dest, file.buffer);
+    }
+
+    const validation = await validatePackage(stagingDir);
+
+    const { rows } = await client.query(
+      `INSERT INTO test_papers (id, name, level, category_id, status, validation, replaces_test_id, created_by)
+       VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7)
+       RETURNING *`,
+      [
+        cleanId,
+        name.trim(),
+        ['A1', 'A2'].includes(level) ? level : 'A1',
+        categoryId ? Number(categoryId) : null,
+        JSON.stringify(validation),
+        replacesTestId || null,
+        req.user.id,
+      ]
+    );
+
+    await fs.mkdir(TESTS_ROOT, { recursive: true });
+    await fs.rename(stagingDir, finalDir);
+    await client.query('COMMIT');
+
+    return res.status(201).json({ paper: rows[0], validation });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+    console.error('Upload test error:', err);
+    return res.status(500).json({ error: 'Failed to upload test package' });
+  } finally {
+    client.release();
+  }
+}

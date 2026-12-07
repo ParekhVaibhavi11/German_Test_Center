@@ -15,6 +15,7 @@ import {
 import UsersView from './UsersView.jsx';
 import BatchesView from './BatchesView.jsx';
 import CategoriesView from './CategoriesView.jsx';
+import TestLibraryView from './TestLibraryView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -142,6 +143,7 @@ export default function AdminPortal({ user, onLogout }) {
         <main className="portal-main">
           {section === 'users' && <UsersView />}
           {section === 'batches' && <BatchesView />}
+          {section === 'library' && <TestLibraryView />}
           {section === 'categories' && <CategoriesView />}
           {section === 'profile' && (
             <div className="portal-card" style={{ padding: 28, maxWidth: 640 }}>
@@ -176,7 +178,7 @@ export default function AdminPortal({ user, onLogout }) {
               </div>
             </div>
           )}
-          {!['users', 'batches', 'categories', 'profile'].includes(section) && (
+          {!['users', 'batches', 'library', 'categories', 'profile'].includes(section) && (
             <div className="portal-card" style={{ padding: 32 }}>
               <h2 style={{ marginTop: 0 }}>Coming Next</h2>
               <p style={{ color: '#6b7280', marginBottom: 0 }}>

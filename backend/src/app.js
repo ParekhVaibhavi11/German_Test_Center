@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { checkDbConnection } from './config/db.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
+import libraryRoutes from './modules/library/library.routes.js';
 
 const app = express();
 
@@ -23,5 +24,6 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/library', libraryRoutes);
 
 export default app;
