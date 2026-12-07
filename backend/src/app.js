@@ -1,0 +1,25 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './config/env.js';
+import { checkDbConnection } from './config/db.js';
+import authRoutes from './modules/auth/auth.routes.js';
+
+const app = express();
+
+app.use(helmet());
+app.use(cors({ origin: env.corsOrigin, credentials: true }));
+app.use(express.json({ limit: '10mb' }));
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    const db = await checkDbConnection();
+    res.json({ status: 'ok', db: 'connected', timestamp: db.now });
+  } catch (err) {
+    res.status(500).json({ status: 'error', db: 'disconnected', message: err.message });
+  }
+});
+
+app.use('/api/auth', authRoutes);
+
+export default app;
