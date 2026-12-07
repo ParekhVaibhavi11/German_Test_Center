@@ -6,7 +6,13 @@ import {
   updateDraftPaper,
   validatePaper,
   publishPaper,
+  unpublishPaper,
   archivePaper,
+  getModuleQuestions,
+  updateModuleQuestion,
+  getModuleBundle,
+  streamPaperAsset,
+  updateModuleSection,
   upsertCorrection,
   deleteCorrection,
 } from './library.controller.js';
@@ -20,7 +26,13 @@ router.get('/:id/details', requireRole('admin', 'teacher'), getPaperDetails);
 router.patch('/:id', requireRole('admin', 'teacher'), updateDraftPaper);
 router.post('/:id/validate', requireRole('admin', 'teacher'), validatePaper);
 router.post('/:id/publish', requireRole('admin', 'teacher'), publishPaper);
+router.post('/:id/unpublish', requireRole('admin', 'teacher'), unpublishPaper);
 router.post('/:id/archive', requireRole('admin', 'teacher'), archivePaper);
+router.get('/:id/questions/:module', requireRole('admin', 'teacher'), getModuleQuestions);
+router.put('/:id/questions/:module/:questionId', requireRole('admin', 'teacher'), updateModuleQuestion);
+router.get('/:id/bundle/:module', requireRole('admin', 'teacher'), getModuleBundle);
+router.get('/:id/assets/*', streamPaperAsset);
+router.put('/:id/sections/:module', requireRole('admin', 'teacher'), updateModuleSection);
 router.put('/:id/corrections/:module/:questionId', requireRole('admin', 'teacher'), upsertCorrection);
 router.delete('/:id/corrections/:module/:questionId', requireRole('admin', 'teacher'), deleteCorrection);
 

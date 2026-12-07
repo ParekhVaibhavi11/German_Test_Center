@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const TESTS_ROOT = process.env.TESTS_ROOT
   ? path.resolve(process.env.TESTS_ROOT)
-  : path.resolve(__dirname, '../../../data/test-papers');
+  : path.resolve(__dirname, '../../../data/tests');
 
 async function exists(p) {
   try {
@@ -15,6 +15,37 @@ async function exists(p) {
   } catch {
     return false;
   }
+}
+
+export async function resolvePaperDir(id, name = '') {
+  const byId = path.join(TESTS_ROOT, id);
+  if (await exists(byId)) return byId;
+
+  if (name) {
+    const byName = path.join(TESTS_ROOT, name);
+    if (await exists(byName)) return byName;
+  }
+
+  try {
+    const entries = await fs.readdir(TESTS_ROOT, { withFileTypes: true });
+    const targetSlug = String(id).toLowerCase();
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const slug = entry.name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+      if (slug === targetSlug) {
+        return path.join(TESTS_ROOT, entry.name);
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return byId;
+}
+
+export async function readJsonClean(filePath) {
+  const raw = await fs.readFile(filePath, 'utf8');
+  return JSON.parse(raw.replace(/^\uFEFF/, ''));
 }
 
 export async function validatePackage(dirPath) {
@@ -26,7 +57,7 @@ export async function validatePackage(dirPath) {
     errors.push('Missing config.json');
   } else {
     try {
-      JSON.parse(await fs.readFile(configPath, 'utf8'));
+      await readJsonClean(configPath);
     } catch {
       errors.push('Invalid JSON in config.json');
     }
@@ -42,8 +73,17 @@ export async function validatePackage(dirPath) {
         errors.push(`Missing ${mod}/questions.json`);
       } else {
         try {
-          const qData = JSON.parse(await fs.readFile(qPath, 'utf8'));
-          qCount = Array.isArray(qData) ? qData.length : (qData.questions?.length || 0);
+          const qData = await readJsonClean(qPath);
+          if (Array.isArray(qData)) {
+            qCount = qData.length;
+          } else if (Array.isArray(qData.sections)) {
+            qCount = qData.sections.reduce(
+              (sum, s) => sum + (s.questions?.length || s.items?.length || 0),
+              0
+            );
+          } else {
+            qCount = qData.questions?.length || 0;
+          }
         } catch {
           errors.push(`Invalid JSON in ${mod}/questions.json`);
         }
@@ -63,7 +103,7 @@ export async function validatePackage(dirPath) {
       errors.push('Missing writing/tasks.json');
     } else {
       try {
-        const tData = JSON.parse(await fs.readFile(tPath, 'utf8'));
+        const tData = await readJsonClean(tPath);
         tCount = Array.isArray(tData) ? tData.length : (tData.tasks?.length || 1);
       } catch {
         errors.push('Invalid JSON in writing/tasks.json');

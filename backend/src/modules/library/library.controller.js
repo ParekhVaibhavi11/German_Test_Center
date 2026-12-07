@@ -1,6 +1,7 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool } from '../../config/db.js';
-import { TESTS_ROOT, computePackageHash, validatePackage } from './packageUtils.js';
+import { TESTS_ROOT, computePackageHash, readJsonClean, resolvePaperDir, validatePackage } from './packageUtils.js';
 
 export async function listLibrary(req, res) {
   try {
@@ -113,14 +114,14 @@ export async function updateDraftPaper(req, res) {
 export async function validatePaper(req, res) {
   try {
     const { id } = req.params;
-    const validation = await validatePackage(path.join(TESTS_ROOT, id));
+    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
+    const dirPath = await resolvePaperDir(id, existing[0].name);
+    const validation = await validatePackage(dirPath);
     const { rows } = await pool.query(
       `UPDATE test_papers SET validation = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
       [JSON.stringify(validation), id]
     );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Test paper not found' });
-    }
     return res.json({ paper: rows[0], validation });
   } catch (err) {
     console.error('Validate paper error:', err);
@@ -131,7 +132,9 @@ export async function validatePaper(req, res) {
 export async function publishPaper(req, res) {
   try {
     const { id } = req.params;
-    const dirPath = path.join(TESTS_ROOT, id);
+    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
+    const dirPath = await resolvePaperDir(id, existing[0].name);
     const validation = await validatePackage(dirPath);
     if (!validation.passed) {
       return res.status(400).json({ error: 'Package validation failed', validation });
@@ -147,13 +150,101 @@ export async function publishPaper(req, res) {
        RETURNING *`,
       [packageHash, JSON.stringify(validation), id]
     );
+    return res.json({ paper: rows[0] });
+  } catch (err) {
+    console.error('Publish paper error:', err);
+    return res.status(500).json({ error: 'Failed to publish test paper' });
+  }
+}
+
+export async function unpublishPaper(req, res) {
+  try {
+    const { id } = req.params;
+    const { rows } = await pool.query(
+      `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id]
+    );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Test paper not found' });
     }
     return res.json({ paper: rows[0] });
   } catch (err) {
-    console.error('Publish paper error:', err);
-    return res.status(500).json({ error: 'Failed to publish test paper' });
+    console.error('Unpublish paper error:', err);
+    return res.status(500).json({ error: 'Failed to unpublish test paper' });
+  }
+}
+
+export async function getModuleQuestions(req, res) {
+  try {
+    const { id, module } = req.params;
+    const modDir = path.join(TESTS_ROOT, id, module);
+    const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
+    const qPath = path.join(modDir, qFile);
+    const aPath = path.join(modDir, 'answers.json');
+
+    const questions = JSON.parse(await fs.readFile(qPath, 'utf8'));
+    let answers = {};
+    try {
+      answers = JSON.parse(await fs.readFile(aPath, 'utf8'));
+    } catch {
+      answers = {};
+    }
+
+    return res.json({ questions, answers });
+  } catch (err) {
+    console.error('Get module questions error:', err);
+    return res.status(404).json({ error: 'Module questions not found' });
+  }
+}
+
+export async function updateModuleQuestion(req, res) {
+  try {
+    const { id, module, questionId } = req.params;
+    const { updatedQuestion, updatedAnswer } = req.body;
+    const modDir = path.join(TESTS_ROOT, id, module);
+    const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
+    const qPath = path.join(modDir, qFile);
+    const aPath = path.join(modDir, 'answers.json');
+
+    const qData = JSON.parse(await fs.readFile(qPath, 'utf8'));
+    const list = Array.isArray(qData) ? qData : (qData.questions || qData.tasks || []);
+    const idx = list.findIndex((item, i) => String(item.id ?? i + 1) === String(questionId));
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Question not found' });
+    }
+
+    list[idx] = { ...list[idx], ...updatedQuestion };
+    if (Array.isArray(qData)) {
+      await fs.writeFile(qPath, JSON.stringify(list, null, 2), 'utf8');
+    } else if (qData.questions) {
+      qData.questions = list;
+      await fs.writeFile(qPath, JSON.stringify(qData, null, 2), 'utf8');
+    } else if (qData.tasks) {
+      qData.tasks = list;
+      await fs.writeFile(qPath, JSON.stringify(qData, null, 2), 'utf8');
+    }
+
+    if (updatedAnswer !== undefined && module !== 'writing') {
+      let aData = {};
+      try {
+        aData = JSON.parse(await fs.readFile(aPath, 'utf8'));
+      } catch {
+        aData = {};
+      }
+      aData[questionId] = updatedAnswer;
+      await fs.writeFile(aPath, JSON.stringify(aData, null, 2), 'utf8');
+    }
+
+    const packageHash = await computePackageHash(baseDir);
+    await pool.query(
+      `UPDATE test_papers SET package_hash = $1, updated_at = NOW() WHERE id = $2`,
+      [packageHash, id]
+    );
+
+    return res.json({ message: 'Question updated in JSON files', question: list[idx] });
+  } catch (err) {
+    console.error('Update module question error:', err);
+    return res.status(500).json({ error: 'Failed to update question' });
   }
 }
 
@@ -204,5 +295,75 @@ export async function deleteCorrection(req, res) {
   } catch (err) {
     console.error('Delete correction error:', err);
     return res.status(500).json({ error: 'Failed to delete correction' });
+  }
+}
+
+export async function getModuleBundle(req, res) {
+  try {
+    const { id, module } = req.params;
+    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    const baseDir = await resolvePaperDir(id, existing[0]?.name || '');
+    const config = await readJsonClean(path.join(baseDir, 'config.json'));
+    const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
+    const data = await readJsonClean(path.join(baseDir, module, qFile));
+    let answers = {};
+    try {
+      answers = await readJsonClean(path.join(baseDir, module, 'answers.json'));
+    } catch {
+      answers = {};
+    }
+    return res.json({ config, data, answers });
+  } catch (err) {
+    console.error('Get module bundle error:', err);
+    return res.status(404).json({ error: 'Module bundle not found' });
+  }
+}
+
+export async function streamPaperAsset(req, res) {
+  try {
+    const { id } = req.params;
+    const relPath = req.params[0] || '';
+    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    const baseDir = path.resolve(await resolvePaperDir(id, existing[0]?.name || ''));
+    const targetPath = path.resolve(baseDir, relPath);
+    if (!targetPath.startsWith(baseDir)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    return res.sendFile(targetPath);
+  } catch {
+    return res.status(404).json({ error: 'Asset not found' });
+  }
+}
+
+export async function updateModuleSection(req, res) {
+  try {
+    const { id, module } = req.params;
+    const { action, sectionIndex, sectionData } = req.body;
+    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    const baseDir = await resolvePaperDir(id, existing[0]?.name || '');
+    const modDir = path.join(baseDir, module);
+    const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
+    const qPath = path.join(modDir, qFile);
+
+    const raw = JSON.parse(await fs.readFile(qPath, 'utf8'));
+    if (Array.isArray(raw.sections)) {
+      if (action === 'remove' && sectionIndex >= 0 && sectionIndex < raw.sections.length) {
+        raw.sections.splice(sectionIndex, 1);
+      } else if (action === 'update' && sectionIndex >= 0 && sectionIndex < raw.sections.length) {
+        raw.sections[sectionIndex] = { ...raw.sections[sectionIndex], ...sectionData };
+      }
+      await fs.writeFile(qPath, JSON.stringify(raw, null, 2), 'utf8');
+    }
+
+    const packageHash = await computePackageHash(baseDir);
+    await pool.query('UPDATE test_papers SET package_hash = $1, updated_at = NOW() WHERE id = $2', [
+      packageHash,
+      id,
+    ]);
+
+    return res.json({ message: 'Section updated', data: raw });
+  } catch (err) {
+    console.error('Update module section error:', err);
+    return res.status(500).json({ error: 'Failed to update section' });
   }
 }

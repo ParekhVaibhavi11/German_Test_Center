@@ -1,9 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, MoreVertical, Upload, XCircle } from 'lucide-react';
+import {
+  Archive,
+  BookOpen,
+  CheckCircle2,
+  Eye,
+  FileText,
+  Info,
+  MoreVertical,
+  Pencil,
+  RotateCcw,
+  Upload,
+  XCircle,
+} from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import { ObjectiveExam } from '../exam/ObjectiveExam.jsx';
+import { WritingExam } from '../writing/WritingExam.jsx';
 
 export default function TestLibraryView() {
   const [papers, setPapers] = useState([]);
@@ -20,12 +34,33 @@ export default function TestLibraryView() {
 
   // Upload modal
   const [showUpload, setShowUpload] = useState(false);
-  const [uploadForm, setUploadForm] = useState({ id: '', name: '', level: 'A1', categoryId: '' });
+  const [uploadForm, setUploadForm] = useState({
+    id: '',
+    name: '',
+    level: 'A1',
+    categoryId: '',
+    replacesTestId: '',
+  });
   const [uploadFiles, setUploadFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
 
-  // Details / Preview modal
+  // Details modal (no hash)
   const [detailsPaper, setDetailsPaper] = useState(null);
+
+  // Preview modal
+  const [previewPaper, setPreviewPaper] = useState(null);
+  const [previewModule, setPreviewModule] = useState(null);
+  const [previewBundle, setPreviewBundle] = useState(null);
+
+  // Correct a question modal
+  const [correctPaper, setCorrectPaper] = useState(null);
+  const [correctModule, setCorrectModule] = useState('');
+  const [moduleData, setModuleData] = useState(null);
+  const [moduleAnswers, setModuleAnswers] = useState({});
+  const [selectedQuestion, setSelectedQuestion] = useState(null);
+  const [editPrompt, setEditPrompt] = useState('');
+  const [editAnswer, setEditAnswer] = useState('');
+  const [savingCorrection, setSavingCorrection] = useState(false);
 
   const loadLibrary = async () => {
     setLoading(true);
@@ -71,6 +106,17 @@ export default function TestLibraryView() {
     }
   };
 
+  const handleUnpublish = async (id) => {
+    setOpenMenuId(null);
+    setError('');
+    try {
+      const res = await apiRequest(`/library/${id}/unpublish`, { method: 'POST' });
+      setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleArchive = async (id) => {
     setOpenMenuId(null);
     setError('');
@@ -92,6 +138,118 @@ export default function TestLibraryView() {
     }
   };
 
+  const openPreviewModal = (paper) => {
+    setOpenMenuId(null);
+    setPreviewPaper(paper);
+    setPreviewModule(null);
+    setPreviewBundle(null);
+  };
+
+  const loadPreviewModule = async (mod) => {
+    if (!previewPaper) return;
+    setPreviewModule(mod);
+    try {
+      const res = await apiRequest(`/library/${previewPaper.id}/bundle/${mod}`);
+      setPreviewBundle(res);
+    } catch {
+      setPreviewBundle(null);
+    }
+  };
+
+  const openCorrectModal = async (paper) => {
+    setOpenMenuId(null);
+    setCorrectPaper(paper);
+    setSelectedQuestion(null);
+    const mods = Object.keys(paper.validation?.modules || {});
+    const firstMod = mods[0] || 'reading';
+    setCorrectModule(firstMod);
+    await loadModuleForCorrection(paper.id, firstMod);
+  };
+
+  const loadModuleForCorrection = async (paperId, mod) => {
+    setCorrectModule(mod);
+    setSelectedQuestion(null);
+    try {
+      const res = await apiRequest(`/library/${paperId}/bundle/${mod}`);
+      setModuleData(res.data || null);
+      setModuleAnswers(res.answers || {});
+    } catch {
+      setModuleData(null);
+      setModuleAnswers({});
+    }
+  };
+
+  const handleSelectQuestion = (q, idx) => {
+    const qId = String(q.id ?? idx + 1);
+    setSelectedQuestion({ ...q, _id: qId });
+    setEditPrompt(q.prompt || q.question || q.text || q.title || '');
+    const ans = moduleAnswers[qId];
+    setEditAnswer(typeof ans === 'object' ? JSON.stringify(ans) : String(ans ?? ''));
+  };
+
+  const handleSectionAction = async (action, sectionIndex, sectionData = null) => {
+    if (!correctPaper) return;
+    await apiRequest(`/library/${correctPaper.id}/sections/${correctModule}`, {
+      method: 'PUT',
+      body: JSON.stringify({ action, sectionIndex, sectionData }),
+    });
+    await loadModuleForCorrection(correctPaper.id, correctModule);
+  };
+
+  const handleSaveCorrection = async (e) => {
+    e.preventDefault();
+    if (!correctPaper || !selectedQuestion) return;
+    setSavingCorrection(true);
+    setError('');
+    try {
+      const qId = selectedQuestion._id;
+      const updatedQuestion = { ...selectedQuestion };
+      delete updatedQuestion._id;
+      if ('prompt' in updatedQuestion) updatedQuestion.prompt = editPrompt;
+      else if ('question' in updatedQuestion) updatedQuestion.question = editPrompt;
+      else if ('text' in updatedQuestion) updatedQuestion.text = editPrompt;
+      else updatedQuestion.prompt = editPrompt;
+
+      let parsedAnswer = editAnswer;
+      try {
+        if (editAnswer.startsWith('{') || editAnswer.startsWith('[')) {
+          parsedAnswer = JSON.parse(editAnswer);
+        }
+      } catch {
+        // keep as string
+      }
+
+      await apiRequest(`/library/${correctPaper.id}/questions/${correctModule}/${qId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          updatedQuestion,
+          updatedAnswer: correctModule !== 'writing' ? parsedAnswer : undefined,
+        }),
+      });
+      setSelectedQuestion(null);
+      await loadModuleForCorrection(correctPaper.id, correctModule);
+      loadLibrary();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingCorrection(false);
+    }
+  };
+
+  const handleFolderSelect = (e) => {
+    const files = Array.from(e.target.files || []);
+    setUploadFiles(files);
+    if (files.length > 0 && files[0].webkitRelativePath) {
+      const folderName = files[0].webkitRelativePath.split('/')[0];
+      const cleanId = folderName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+      setUploadForm((prev) => ({
+        ...prev,
+        id: cleanId,
+        name: prev.name || folderName,
+      }));
+    }
+  };
+
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
     if (uploadFiles.length === 0) {
@@ -106,6 +264,7 @@ export default function TestLibraryView() {
       formData.append('name', uploadForm.name);
       formData.append('level', uploadForm.level);
       if (uploadForm.categoryId) formData.append('categoryId', uploadForm.categoryId);
+      if (uploadForm.replacesTestId) formData.append('replacesTestId', uploadForm.replacesTestId);
 
       for (const file of uploadFiles) {
         const rel = (file.webkitRelativePath || file.name).replace(/\//g, '___');
@@ -117,7 +276,7 @@ export default function TestLibraryView() {
         body: formData,
       });
       setShowUpload(false);
-      setUploadForm({ id: '', name: '', level: 'A1', categoryId: '' });
+      setUploadForm({ id: '', name: '', level: 'A1', categoryId: '', replacesTestId: '' });
       setUploadFiles([]);
       loadLibrary();
     } catch (err) {
@@ -245,18 +404,40 @@ export default function TestLibraryView() {
                           <MoreVertical size={15} />
                         </button>
                         {openMenuId === p.id && (
-                          <div className="portal-menu-dropdown">
-                            <button type="button" className="portal-menu-item" onClick={() => handleViewDetails(p.id)}>
-                              Details &amp; Preview
+                          <div className="portal-menu-dropdown" style={{ minWidth: 190 }}>
+                            <button type="button" className="portal-menu-item" onClick={() => openPreviewModal(p)}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <Eye size={14} /> Preview
+                              </span>
                             </button>
-                            {p.status !== 'published' && (
+                            <button type="button" className="portal-menu-item" onClick={() => handleViewDetails(p.id)}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <Info size={14} /> Details
+                              </span>
+                            </button>
+                            <button type="button" className="portal-menu-item" onClick={() => openCorrectModal(p)}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <Pencil size={14} /> Correct a question
+                              </span>
+                            </button>
+                            {p.status === 'published' ? (
+                              <button type="button" className="portal-menu-item" onClick={() => handleUnpublish(p.id)}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                  <RotateCcw size={14} /> Unpublish
+                                </span>
+                              </button>
+                            ) : (
                               <button type="button" className="portal-menu-item" onClick={() => handlePublish(p.id)}>
-                                Publish
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                  <CheckCircle2 size={14} /> Publish
+                                </span>
                               </button>
                             )}
                             {p.status !== 'archived' && (
                               <button type="button" className="portal-menu-item danger" onClick={() => handleArchive(p.id)}>
-                                Archive
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                  <Archive size={14} /> Archive
+                                </span>
                               </button>
                             )}
                           </div>
@@ -271,29 +452,34 @@ export default function TestLibraryView() {
         </table>
       </div>
 
-      <Modal open={showUpload} onClose={() => setShowUpload(false)} title="Upload Test Package (Folder)" maxWidth={520}>
+      {/* Upload Test Package Modal */}
+      <Modal open={showUpload} onClose={() => setShowUpload(false)} title="Upload test package" maxWidth={540}>
+        <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: 0 }}>
+          Choose one package folder containing <code>config.json</code> and module folders (<code>listening/</code>, <code>reading/</code>, <code>writing/</code>). The folder name becomes the paper&apos;s permanent ID.
+        </p>
         <form onSubmit={handleUploadSubmit}>
+          <div className="auth-field">
+            <label>Package folder</label>
+            <input type="file" webkitdirectory="" multiple onChange={handleFolderSelect} />
+            {uploadFiles.length > 0 && (
+              <div style={{ fontSize: '0.8rem', color: '#047857', marginTop: 6 }}>
+                {uploadFiles.length} files selected (ID: <strong>{uploadForm.id}</strong>)
+              </div>
+            )}
+          </div>
+
+          <div className="auth-field">
+            <label>Paper name</label>
+            <input
+              className="auth-input"
+              placeholder="e.g. Unit 14"
+              required
+              value={uploadForm.name}
+              onChange={(e) => setUploadForm({ ...uploadForm, name: e.target.value })}
+            />
+          </div>
+
           <div className="auth-grid-2">
-            <div className="auth-field">
-              <label>Package ID</label>
-              <input
-                className="auth-input"
-                placeholder="e.g. unit-14"
-                required
-                value={uploadForm.id}
-                onChange={(e) => setUploadForm({ ...uploadForm, id: e.target.value })}
-              />
-            </div>
-            <div className="auth-field">
-              <label>Test Name</label>
-              <input
-                className="auth-input"
-                placeholder="e.g. Unit 14"
-                required
-                value={uploadForm.name}
-                onChange={(e) => setUploadForm({ ...uploadForm, name: e.target.value })}
-              />
-            </div>
             <div className="auth-field">
               <label>Level</label>
               <select
@@ -323,18 +509,19 @@ export default function TestLibraryView() {
           </div>
 
           <div className="auth-field">
-            <label>Select Test Folder (config.json, listening/, reading/, writing/...)</label>
-            <input
-              type="file"
-              webkitdirectory=""
-              multiple
-              onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-            />
-            {uploadFiles.length > 0 && (
-              <div style={{ fontSize: '0.8rem', color: '#047857', marginTop: 6 }}>
-                {uploadFiles.length} files selected
-              </div>
-            )}
+            <label>Corrects an archived paper (optional)</label>
+            <select
+              className="auth-input"
+              value={uploadForm.replacesTestId}
+              onChange={(e) => setUploadForm({ ...uploadForm, replacesTestId: e.target.value })}
+            >
+              <option value="">Not a correction</option>
+              {papers
+                .filter((p) => p.status === 'archived')
+                .map((p) => (
+                  <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
+                ))}
+            </select>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
@@ -346,23 +533,267 @@ export default function TestLibraryView() {
         </form>
       </Modal>
 
+      {/* Details Modal (no hash shown) */}
       <Modal open={Boolean(detailsPaper)} onClose={() => setDetailsPaper(null)} title={detailsPaper?.name || 'Paper Details'} maxWidth={540}>
         {detailsPaper && (
-          <div style={{ fontSize: '0.875rem', lineHeight: 1.7 }}>
-            <div><strong>ID:</strong> {detailsPaper.id}</div>
-            <div><strong>Level:</strong> {detailsPaper.level}</div>
-            <div><strong>Category:</strong> {detailsPaper.category_name || 'Uncategorized'}</div>
-            <div><strong>Status:</strong> {detailsPaper.status}</div>
-            <div><strong>Package Hash:</strong> <code style={{ fontSize: '0.75rem' }}>{detailsPaper.package_hash || 'Not published yet'}</code></div>
-            <div style={{ marginTop: 12 }}>
-              <strong>Modules:</strong>
-              <pre style={{ background: '#f8fafc', padding: 12, borderRadius: 8, fontSize: '0.78rem', overflowX: 'auto' }}>
-                {JSON.stringify(detailsPaper.validation?.modules || {}, null, 2)}
-              </pre>
+          <div style={{ fontSize: '0.875rem', lineHeight: 1.8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '6px 12px' }}>
+              <span style={{ color: '#6b7280', fontWeight: 600 }}>CATEGORY</span>
+              <span>{detailsPaper.level} &bull; {detailsPaper.category_name || 'Uncategorized'} &bull; {detailsPaper.status}</span>
+              <span style={{ color: '#6b7280', fontWeight: 600 }}>PACKAGE ID</span>
+              <span>{detailsPaper.id}</span>
+              <span style={{ color: '#6b7280', fontWeight: 600 }}>QUESTIONS</span>
+              <span>
+                {Object.entries(detailsPaper.validation?.modules || {})
+                  .map(([m, info]) => `${m}: ${info.count}`)
+                  .join(' · ') || 'None'}
+              </span>
+              <span style={{ color: '#6b7280', fontWeight: 600 }}>CHECKS</span>
+              <span>
+                <span className={`portal-badge ${detailsPaper.validation?.passed !== false ? 'green' : 'red'}`}>
+                  {detailsPaper.validation?.passed !== false ? 'Passed every check' : 'Has validation issues'}
+                </span>
+              </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
               <button type="button" className="portal-btn-outline" onClick={() => setDetailsPaper(null)}>Close</button>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Preview Modal (Non-full-width student-style preview) */}
+      <Modal
+        open={Boolean(previewPaper)}
+        onClose={() => {
+          setPreviewPaper(null);
+          setPreviewModule(null);
+          setPreviewBundle(null);
+        }}
+        title={`Preview · ${previewPaper?.name || ''}`}
+        maxWidth={previewBundle ? 1020 : 640}
+      >
+        {previewPaper && !previewBundle && (
+          <div>
+            <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: 0 }}>
+              Choose a module. Answers are never saved in preview, and closing brings you back here.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 16 }}>
+              {Object.keys(previewPaper.validation?.modules || {}).map((mod) => (
+                <button
+                  key={mod}
+                  type="button"
+                  onClick={() => loadPreviewModule(mod)}
+                  style={{
+                    padding: '14px 12px',
+                    borderRadius: 10,
+                    border: '1px solid #e5e7eb',
+                    background: '#ffffff',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <FileText size={16} color="#4f46e5" style={{ marginBottom: 6 }} />
+                  <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{mod}</div>
+                  <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                    {previewPaper.validation.modules[mod].count} items
+                  </div>
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="portal-btn-outline" onClick={() => setPreviewPaper(null)}>Close</button>
+            </div>
+          </div>
+        )}
+
+        {previewPaper && previewBundle && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <span className="portal-badge indigo" style={{ textTransform: 'capitalize' }}>
+                {previewModule} Preview (Read-Only)
+              </span>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                onClick={() => {
+                  setPreviewBundle(null);
+                  setPreviewModule(null);
+                }}
+              >
+                Back to Modules
+              </button>
+            </div>
+            <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', maxHeight: '65vh', overflowY: 'auto' }}>
+              {previewModule === 'writing' ? (
+                <WritingExam
+                  test={{
+                    id: previewPaper.id,
+                    title: previewPaper.name,
+                    config: previewBundle.config,
+                    modules: { writing: previewBundle.data },
+                    assetBaseUrl: `/api/library/${previewPaper.id}/assets`,
+                  }}
+                  studentProfile={{ name: 'Admin Preview', id: 'preview' }}
+                  onComplete={() => {
+                    setPreviewBundle(null);
+                    setPreviewModule(null);
+                  }}
+                  onBack={() => {
+                    setPreviewBundle(null);
+                    setPreviewModule(null);
+                  }}
+                />
+              ) : (
+                <ObjectiveExam
+                  test={{
+                    id: previewPaper.id,
+                    title: previewPaper.name,
+                    config: previewBundle.config,
+                    modules: { [previewModule]: previewBundle.data },
+                    assetBaseUrl: `/api/library/${previewPaper.id}/assets`,
+                  }}
+                  moduleId={previewModule}
+                  studentProfile={{ name: 'Admin Preview', id: 'preview' }}
+                  onComplete={() => {
+                    setPreviewBundle(null);
+                    setPreviewModule(null);
+                  }}
+                  onBack={() => {
+                    setPreviewBundle(null);
+                    setPreviewModule(null);
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Correct a Question / Section Editor Modal */}
+      <Modal
+        open={Boolean(correctPaper)}
+        onClose={() => setCorrectPaper(null)}
+        title={`Edit Sections & Questions · ${correctPaper?.name || ''}`}
+        maxWidth={760}
+      >
+        {correctPaper && (
+          <div>
+            <div className="auth-field">
+              <label>Module</label>
+              <select
+                className="auth-input"
+                value={correctModule}
+                onChange={(e) => loadModuleForCorrection(correctPaper.id, e.target.value)}
+              >
+                {Object.keys(correctPaper.validation?.modules || {}).map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+
+            {selectedQuestion ? (
+              <form onSubmit={handleSaveCorrection} style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <strong>Editing Question {selectedQuestion._id}</strong>
+                  <button type="button" className="portal-btn-outline" onClick={() => setSelectedQuestion(null)}>
+                    Back to List
+                  </button>
+                </div>
+                <div className="auth-field">
+                  <label>Question / Prompt Text</label>
+                  <textarea className="auth-input" rows={3} value={editPrompt} onChange={(e) => setEditPrompt(e.target.value)} />
+                </div>
+                {Array.isArray(selectedQuestion.options) && (
+                  <div className="auth-field">
+                    <label>Options</label>
+                    <div style={{ fontSize: '0.82rem', color: '#4b5563', background: '#f9fafb', padding: 10, borderRadius: 8 }}>
+                      {selectedQuestion.options.map((opt, i) => (
+                        <div key={i}>• {typeof opt === 'object' ? JSON.stringify(opt) : opt}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {correctModule !== 'writing' && (
+                  <div className="auth-field">
+                    <label>Answer Key</label>
+                    <input className="auth-input" value={editAnswer} onChange={(e) => setEditAnswer(e.target.value)} />
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                  <button type="button" className="portal-btn-outline" onClick={() => setSelectedQuestion(null)}>Cancel</button>
+                  <button type="submit" className="portal-btn-primary" disabled={savingCorrection}>
+                    {savingCorrection ? 'Saving...' : 'Save to JSON'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div style={{ maxHeight: 380, overflowY: 'auto' }}>
+                {(moduleData?.sections || [{ title: 'Questions', questions: Array.isArray(moduleData) ? moduleData : moduleData?.questions || moduleData?.tasks || [] }]).map(
+                  (sec, sIdx) => (
+                    <div key={sIdx} style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: 14, marginBottom: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <strong>{sec.title || `Section ${sIdx + 1}`}</strong>
+                          {Array.isArray(moduleData?.sections) && (
+                            <select
+                              className="portal-select"
+                              style={{ padding: '4px 8px', fontSize: '0.78rem' }}
+                              value={sec.type || 'mcq'}
+                              onChange={(e) => handleSectionAction('update', sIdx, { type: e.target.value })}
+                            >
+                              <option value="mcq">Multiple Choice (MCQ)</option>
+                              <option value="text_input">Text Input</option>
+                              <option value="gap_fill">Gap Fill</option>
+                              <option value="matching">Matching</option>
+                              <option value="ordering">Ordering</option>
+                              <option value="note_completion">Note Completion</option>
+                              <option value="notice_choice">Notice Choice</option>
+                              <option value="source_choice">Source Choice</option>
+                              <option value="word_search">Word Search</option>
+                            </select>
+                          )}
+                        </div>
+                        {Array.isArray(moduleData?.sections) && (
+                          <button
+                            type="button"
+                            className="portal-btn-outline"
+                            style={{ color: '#dc2626', padding: '4px 10px', fontSize: '0.78rem' }}
+                            onClick={() => handleSectionAction('remove', sIdx)}
+                          >
+                            Remove Section
+                          </button>
+                        )}
+                      </div>
+                      {(sec.questions || sec.items || []).map((q, qIdx) => (
+                        <div
+                          key={qIdx}
+                          onClick={() => handleSelectQuestion(q, qIdx)}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            border: '1px solid #f3f4f6',
+                            marginBottom: 6,
+                            cursor: 'pointer',
+                            background: '#f9fafb',
+                            fontSize: '0.84rem',
+                          }}
+                        >
+                          <div>
+                            <strong>Q{q.id ?? qIdx + 1}:</strong> {q.prompt || q.question || q.text || q.title || '(Item)'}
+                          </div>
+                          {Array.isArray(q.options) && (
+                            <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: 4 }}>
+                              Options: {q.options.map((o) => (typeof o === 'object' ? o.label || o.text : o)).join(' | ')}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )
+                )}
+              </div>
+            )}
           </div>
         )}
       </Modal>

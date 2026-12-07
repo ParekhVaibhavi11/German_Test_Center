@@ -13,7 +13,7 @@ export async function listCategories(_req, res) {
     const { rows } = await pool.query(
       `SELECT c.*, COUNT(t.id)::int AS test_count
        FROM test_categories c
-       LEFT JOIN tests t ON t.category_id = c.id
+       LEFT JOIN test_papers t ON t.category_id = c.id
        GROUP BY c.id
        ORDER BY c.level ASC, c.id ASC`
     );
@@ -27,15 +27,15 @@ export async function listCategories(_req, res) {
 export async function createCategory(req, res) {
   try {
     const { level, name } = req.body;
-    if (!['A1', 'A2'].includes(level) || !name?.trim()) {
-      return res.status(400).json({ error: 'Valid level (A1/A2) and category name are required' });
+    if (!level?.trim() || !name?.trim()) {
+      return res.status(400).json({ error: 'Level and category name are required' });
     }
     const slug = toSlug(name);
     const { rows } = await pool.query(
       `INSERT INTO test_categories (level, name, slug)
        VALUES ($1, $2, $3)
        RETURNING *`,
-      [level, name.trim(), slug]
+      [level.trim().toUpperCase(), name.trim(), slug]
     );
     return res.status(201).json({ category: rows[0] });
   } catch (err) {
@@ -79,5 +79,29 @@ export async function deleteCategory(req, res) {
   } catch (err) {
     console.error('Delete category error:', err);
     return res.status(500).json({ error: 'Failed to delete category' });
+  }
+}
+
+export async function assignCategoryTests(req, res) {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { testIds = [] } = req.body;
+    await client.query('BEGIN');
+    await client.query('UPDATE test_papers SET category_id = NULL WHERE category_id = $1', [id]);
+    if (Array.isArray(testIds) && testIds.length > 0) {
+      await client.query(
+        'UPDATE test_papers SET category_id = $1, updated_at = NOW() WHERE id = ANY($2::varchar[])',
+        [id, testIds]
+      );
+    }
+    await client.query('COMMIT');
+    return res.json({ message: 'Tests assigned to category' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Assign category tests error:', err);
+    return res.status(500).json({ error: 'Failed to assign tests' });
+  } finally {
+    client.release();
   }
 }

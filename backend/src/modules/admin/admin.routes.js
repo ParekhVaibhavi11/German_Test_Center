@@ -19,6 +19,7 @@ import {
   createCategory,
   updateCategory,
   deleteCategory,
+  assignCategoryTests,
 } from './adminCategories.controller.js';
 import { uploadMiddleware, uploadTestPackage } from './adminUpload.controller.js';
 
@@ -42,6 +43,7 @@ router.get('/categories', listCategories);
 router.post('/categories', createCategory);
 router.patch('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);
+router.put('/categories/:id/tests', assignCategoryTests);
 
 router.post('/upload-test', uploadMiddleware, uploadTestPackage);
 
