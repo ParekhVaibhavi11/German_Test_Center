@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -9,8 +10,10 @@ import {
   History,
   Layers,
   LogOut,
+  Menu,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import UsersView from './UsersView.jsx';
 import BatchesView from './BatchesView.jsx';
@@ -58,12 +61,41 @@ function getInitials(name = '') {
 
 export default function AdminPortal({ user, onLogout }) {
   const [section, setSection] = useState('users');
+  const [history, setHistory] = useState([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const navigateTo = (nextSection) => {
+    if (nextSection !== section) {
+      setHistory((prev) => [...prev, section]);
+      setSection(nextSection);
+    }
+    setSidebarOpen(false);
+  };
+
+  const goBack = () => {
+    if (history.length > 0) {
+      const prev = history[history.length - 1];
+      setHistory((h) => h.slice(0, -1));
+      setSection(prev);
+    } else {
+      setSection('users');
+    }
+    setSidebarOpen(false);
+  };
 
   return (
     <div className="portal-shell">
       <header className="portal-topbar">
         <div className="portal-brand">
+          <button
+            type="button"
+            className="portal-menu-toggle"
+            onClick={() => setSidebarOpen((o) => !o)}
+            aria-label="Toggle navigation menu"
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
           <span className="portal-bff-badge">BFF</span>
           <div>
             <div className="portal-user-title">Bright Future Foundation</div>
@@ -92,7 +124,7 @@ export default function AdminPortal({ user, onLogout }) {
                   type="button"
                   className="portal-menu-item"
                   onClick={() => {
-                    setSection('profile');
+                    navigateTo('profile');
                     setProfileMenuOpen(false);
                   }}
                 >
@@ -118,7 +150,13 @@ export default function AdminPortal({ user, onLogout }) {
       </header>
 
       <div className="portal-body">
-        <aside className="portal-sidebar">
+        {sidebarOpen && (
+          <div
+            className="portal-sidebar-backdrop"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        <aside className={`portal-sidebar ${sidebarOpen ? 'open' : ''}`}>
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="portal-nav-group">
               <div className="portal-nav-label">{group.label}</div>
@@ -129,7 +167,7 @@ export default function AdminPortal({ user, onLogout }) {
                     key={item.id}
                     type="button"
                     className={`portal-nav-item ${section === item.id ? 'active' : ''}`}
-                    onClick={() => setSection(item.id)}
+                    onClick={() => navigateTo(item.id)}
                   >
                     <Icon size={16} />
                     {item.label}
@@ -141,6 +179,12 @@ export default function AdminPortal({ user, onLogout }) {
         </aside>
 
         <main className="portal-main">
+          {section !== 'users' && (
+            <button type="button" className="portal-back-btn" onClick={goBack}>
+              <ArrowLeft size={14} />
+              Back
+            </button>
+          )}
           {section === 'users' && <UsersView />}
           {section === 'batches' && <BatchesView />}
           {section === 'library' && <TestLibraryView />}

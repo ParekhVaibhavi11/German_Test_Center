@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -11,10 +12,15 @@ import {
   LayoutGrid,
   Library,
   LogOut,
+  Menu,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import TeacherDashboardView from './TeacherDashboardView.jsx';
+import TeacherBatchesView from './TeacherBatchesView.jsx';
+import TeacherStudentsView from './TeacherStudentsView.jsx';
+import TestLibraryView from '../admin/TestLibraryView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -64,12 +70,47 @@ function getInitials(name = '') {
 
 export default function TeacherPortal({ user, onLogout }) {
   const [section, setSection] = useState('dashboard');
+  const [history, setHistory] = useState([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [selectedBatchId, setSelectedBatchId] = useState('');
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const navigateTo = (nextSection) => {
+    if (nextSection !== section) {
+      setHistory((prev) => [...prev, section]);
+      setSection(nextSection);
+    }
+    setSidebarOpen(false);
+  };
+
+  const goBack = () => {
+    if (history.length > 0) {
+      const prev = history[history.length - 1];
+      setHistory((h) => h.slice(0, -1));
+      setSection(prev);
+    } else {
+      setSection('dashboard');
+    }
+    setSidebarOpen(false);
+  };
 
   const renderContent = () => {
     switch (section) {
       case 'dashboard':
-        return <TeacherDashboardView onNavigate={setSection} />;
+        return <TeacherDashboardView onNavigate={navigateTo} />;
+      case 'batches':
+        return (
+          <TeacherBatchesView
+            onSelectBatch={(batchId) => {
+              setSelectedBatchId(batchId);
+              navigateTo('students');
+            }}
+          />
+        );
+      case 'students':
+        return <TeacherStudentsView initialBatchId={selectedBatchId} />;
+      case 'library':
+        return <TestLibraryView />;
       case 'profile':
         return (
           <div>
@@ -112,6 +153,14 @@ export default function TeacherPortal({ user, onLogout }) {
     <div className="portal-shell">
       <header className="portal-topbar">
         <div className="portal-brand">
+          <button
+            type="button"
+            className="portal-menu-toggle"
+            onClick={() => setSidebarOpen((o) => !o)}
+            aria-label="Toggle navigation menu"
+          >
+            {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
           <span className="portal-bff-badge">BFF</span>
           <div>
             <div className="portal-user-title">Bright Future Foundation</div>
@@ -140,7 +189,7 @@ export default function TeacherPortal({ user, onLogout }) {
                   type="button"
                   className="portal-menu-item"
                   onClick={() => {
-                    setSection('profile');
+                    navigateTo('profile');
                     setProfileMenuOpen(false);
                   }}
                 >
@@ -166,7 +215,13 @@ export default function TeacherPortal({ user, onLogout }) {
       </header>
 
       <div className="portal-body">
-        <aside className="portal-sidebar">
+        {sidebarOpen && (
+          <div
+            className="portal-sidebar-backdrop"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+        <aside className={`portal-sidebar ${sidebarOpen ? 'open' : ''}`}>
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="portal-nav-group">
               <div className="portal-nav-label">{group.label}</div>
@@ -177,7 +232,7 @@ export default function TeacherPortal({ user, onLogout }) {
                     key={item.id}
                     type="button"
                     className={`portal-nav-item ${section === item.id ? 'active' : ''}`}
-                    onClick={() => setSection(item.id)}
+                    onClick={() => navigateTo(item.id)}
                   >
                     <Icon size={16} />
                     <span>{item.label}</span>
@@ -188,7 +243,15 @@ export default function TeacherPortal({ user, onLogout }) {
           ))}
         </aside>
 
-        <main className="portal-main">{renderContent()}</main>
+        <main className="portal-main">
+          {section !== 'dashboard' && (
+            <button type="button" className="portal-back-btn" onClick={goBack}>
+              <ArrowLeft size={14} />
+              Back
+            </button>
+          )}
+          {renderContent()}
+        </main>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ export default function StudentDashboardView({
   tests = [],
   onSelectTest,
   onNavigate,
+  onOpenLevel,
 }) {
   const featuredTests = tests.slice(0, 2);
 
@@ -39,6 +40,30 @@ export default function StudentDashboardView({
           <div className="portal-kpi-label">Average score</div>
           <div className="portal-kpi-value">78%</div>
           <div className="portal-kpi-sub">Released results</div>
+        </div>
+      </div>
+
+      <div className="portal-section-card">
+        <h2 className="portal-section-title">Quick access</h2>
+        <div className="portal-card-grid-2">
+          <button
+            type="button"
+            className="portal-btn-primary"
+            style={{ width: '100%', justifyContent: 'space-between', padding: '12px 16px' }}
+            onClick={() => onOpenLevel?.('A1')}
+          >
+            <span>Go to A1 Practice Tests</span>
+            <span>&rarr;</span>
+          </button>
+          <button
+            type="button"
+            className="portal-btn-outline"
+            style={{ width: '100%', justifyContent: 'space-between', padding: '12px 16px' }}
+            onClick={() => onOpenLevel?.('A2')}
+          >
+            <span>Go to A2 Practice Tests</span>
+            <span>&rarr;</span>
+          </button>
         </div>
       </div>
 

@@ -1,0 +1,212 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Headphones, PenLine } from 'lucide-react';
+import { apiRequest } from '../../services/api.js';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
+
+export default function StudentTestLibraryView({
+  initialLevel = 'A1',
+  onSelectTest,
+  loadingTestId,
+}) {
+  const [papers, setPapers] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [level, setLevel] = useState(initialLevel);
+  const [categoryId, setCategoryId] = useState('');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLevel(initialLevel);
+    setCategoryId('');
+  }, [initialLevel]);
+
+  const loadData = useCallback(async () => {
+    try {
+      setError('');
+      const [paperRes, catRes] = await Promise.all([
+        apiRequest('/library'),
+        apiRequest('/library/categories'),
+      ]);
+      setPapers(paperRes.papers || []);
+      setCategories(catRes.categories || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load published tests');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+    window.addEventListener('focus', loadData);
+    return () => window.removeEventListener('focus', loadData);
+  }, [loadData]);
+
+  const a1Count = papers.filter((p) => p.level === 'A1').length;
+  const a2Count = papers.filter((p) => p.level === 'A2').length;
+  const levelCategories = categories.filter((c) => c.level === level);
+
+  const filtered = papers.filter((p) => {
+    if (p.level !== level) return false;
+    if (categoryId && String(p.category_id) !== String(categoryId)) return false;
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return (
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.id || '').toLowerCase().includes(q) ||
+      (p.category_name || '').toLowerCase().includes(q)
+    );
+  });
+
+  // Group filtered papers by category (synced with Admin test_categories)
+  const groupsMap = new Map();
+  filtered.forEach((paper) => {
+    const key = paper.category_id ? String(paper.category_id) : 'uncategorized';
+    const catName =
+      levelCategories.find((c) => String(c.id) === key)?.name ||
+      paper.category_name ||
+      'Uncategorized';
+    if (!groupsMap.has(key)) {
+      groupsMap.set(key, { key, name: catName, items: [] });
+    }
+    groupsMap.get(key).items.push(paper);
+  });
+  const groups = Array.from(groupsMap.values());
+
+  return (
+    <div>
+      <div className="portal-page-header">
+        <div>
+          <h1 className="portal-page-title">Practice Area</h1>
+          <p className="portal-page-sub">
+            Practice a section or complete all modules. Categories stay synced with Admin.
+          </p>
+        </div>
+        <button type="button" className="portal-btn-outline" onClick={loadData}>
+          Refresh
+        </button>
+      </div>
+
+      <div className="portal-tabs">
+        <button
+          type="button"
+          className={`portal-tab ${level === 'A1' ? 'active' : ''}`}
+          onClick={() => {
+            setLevel('A1');
+            setCategoryId('');
+          }}
+        >
+          A1 ({a1Count})
+        </button>
+        <button
+          type="button"
+          className={`portal-tab ${level === 'A2' ? 'active' : ''}`}
+          onClick={() => {
+            setLevel('A2');
+            setCategoryId('');
+          }}
+        >
+          A2 ({a2Count})
+        </button>
+      </div>
+
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by test name or category..."
+      >
+        <select
+          className="portal-select"
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+        >
+          <option value="">All Categories</option>
+          {levelCategories.map((cat) => (
+            <option key={cat.id} value={String(cat.id)}>
+              {cat.name}
+            </option>
+          ))}
+        </select>
+      </SearchToolbar>
+
+      {error && (
+        <div
+          className="portal-section-card"
+          style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="portal-section-card" style={{ color: '#6b7280' }}>
+          Loading tests...
+        </div>
+      ) : groups.length === 0 ? (
+        <div className="portal-section-card" style={{ color: '#6b7280' }}>
+          No published {level} tests found.
+        </div>
+      ) : (
+        groups.map((group) => (
+          <div key={group.key} className="practice-group">
+            <div className="practice-group-header">
+              <h2 className="practice-group-title">{group.name}</h2>
+              <span className="practice-group-count">
+                {group.items.length} {group.items.length === 1 ? 'test' : 'tests'}
+              </span>
+            </div>
+
+            <div className="practice-cards-grid">
+              {group.items.map((paper) => (
+                <div key={paper.id} className="practice-test-card">
+                  <div>
+                    <div className="practice-card-kicker">
+                      {paper.level} &middot; {group.name}
+                    </div>
+                    <h3 className="practice-card-title">{paper.name || paper.id}</h3>
+                  </div>
+
+                  <div className="practice-mini-modules">
+                    <div className="practice-mini-mod">
+                      <span className="practice-mini-icon listening">
+                        <Headphones size={14} />
+                      </span>
+                      <span className="practice-mini-name">Listening</span>
+                      <span className="practice-mini-meta">Hören</span>
+                    </div>
+                    <div className="practice-mini-mod">
+                      <span className="practice-mini-icon reading">
+                        <BookOpen size={14} />
+                      </span>
+                      <span className="practice-mini-name">Reading</span>
+                      <span className="practice-mini-meta">Lesen</span>
+                    </div>
+                    <div className="practice-mini-mod">
+                      <span className="practice-mini-icon writing">
+                        <PenLine size={14} />
+                      </span>
+                      <span className="practice-mini-name">Writing</span>
+                      <span className="practice-mini-meta">Schreiben</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="portal-btn-primary"
+                    style={{ width: '100%', justifyContent: 'space-between', padding: '10px 14px' }}
+                    disabled={loadingTestId === paper.id}
+                    onClick={() => onSelectTest?.(paper.id)}
+                  >
+                    <span>{loadingTestId === paper.id ? 'Loading...' : 'Start full practice'}</span>
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}

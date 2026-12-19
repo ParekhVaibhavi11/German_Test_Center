@@ -521,15 +521,189 @@
   transition: width 0.3s ease;
 }
 
+.portal-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #111827;
+  cursor: pointer;
+}
+
+.portal-sidebar-backdrop {
+  display: none;
+}
+
+.portal-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.portal-back-btn:hover {
+  background: #f9fafb;
+  border-color: #d1d5db;
+  color: #111827;
+}
+
+/* Practice Area cards (reference layout) */
+.practice-group {
+  margin-bottom: 24px;
+}
+
+.practice-group-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.practice-group-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.practice-group-count {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.practice-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.practice-test-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.practice-card-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4f46e5;
+  margin-bottom: 4px;
+}
+
+.practice-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #111827;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.practice-mini-modules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.practice-mini-mod {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fcfcfd;
+}
+
+.practice-mini-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.practice-mini-icon.listening { background: #eef2ff; color: #4f46e5; }
+.practice-mini-icon.reading { background: #ecfdf5; color: #059669; }
+.practice-mini-icon.writing { background: #fffbeb; color: #d97706; }
+
+.practice-mini-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.practice-mini-meta {
+  font-size: 0.68rem;
+  color: #6b7280;
+  line-height: 1.25;
+}
+
 @media (max-width: 860px) {
+  .portal-menu-toggle {
+    display: inline-flex;
+  }
   .portal-body {
     grid-template-columns: 1fr;
   }
   .portal-sidebar {
-    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 260px;
+    max-width: 82vw;
+    z-index: 60;
+    overflow-y: auto;
+    border-right: 1px solid #e5e7eb;
+    border-bottom: none;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.16);
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+  .portal-sidebar.open {
+    transform: translateX(0);
+  }
+  .portal-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 50;
+  }
+  .portal-main {
+    padding: 16px;
+  }
+  .portal-page-header {
+    flex-wrap: wrap;
+  }
+  .portal-card {
     overflow-x: auto;
-    border-right: none;
-    border-bottom: 1px solid #e5e7eb;
   }
   .portal-kpi-grid,
   .portal-card-grid-2 {

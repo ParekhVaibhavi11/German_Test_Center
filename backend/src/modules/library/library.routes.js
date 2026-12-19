@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/authMiddleware.js';
 import {
   listLibrary,
+  listLibraryCategories,
   getPaperDetails,
   updateDraftPaper,
   validatePaper,
@@ -21,6 +22,7 @@ const router = Router();
 
 router.use(requireAuth);
 
+router.get('/categories', listLibraryCategories);
 router.get('/', listLibrary);
 router.get('/:id/details', requireRole('admin', 'teacher'), getPaperDetails);
 router.patch('/:id', requireRole('admin', 'teacher'), updateDraftPaper);

@@ -3,6 +3,29 @@ import path from 'node:path';
 import { pool } from '../../config/db.js';
 import { TESTS_ROOT, computePackageHash, readJsonClean, resolvePaperDir, validatePackage } from './packageUtils.js';
 
+export async function listLibraryCategories(req, res) {
+  try {
+    const { level } = req.query;
+    const params = [];
+    let where = '';
+    if (level && ['A1', 'A2'].includes(level)) {
+      params.push(level);
+      where = 'WHERE level = $1';
+    }
+    const { rows } = await pool.query(
+      `SELECT id, level, name, slug
+       FROM test_categories
+       ${where}
+       ORDER BY level ASC, name ASC`,
+      params
+    );
+    return res.json({ categories: rows });
+  } catch (err) {
+    console.error('List library categories error:', err);
+    return res.status(500).json({ error: 'Failed to load categories' });
+  }
+}
+
 export async function listLibrary(req, res) {
   try {
     const { status, level, categoryId, q } = req.query;

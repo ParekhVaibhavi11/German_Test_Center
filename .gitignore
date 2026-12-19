@@ -10,3 +10,6 @@ Thumbs.db
 # Test directories and assets
 tests/
 data/
+
+# Local documentation
+docs/

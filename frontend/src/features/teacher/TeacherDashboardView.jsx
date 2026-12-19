@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { apiRequest } from '../../services/api.js';
 
 const MODULE_PERFORMANCE = [
   { label: 'Listening', pct: 72 },
@@ -8,6 +9,23 @@ const MODULE_PERFORMANCE = [
 ];
 
 export default function TeacherDashboardView({ onNavigate }) {
+  const [studentCount, setStudentCount] = useState(0);
+
+  const loadCounts = useCallback(async () => {
+    try {
+      const data = await apiRequest('/teacher/students');
+      setStudentCount((data.students || []).length);
+    } catch {
+      // Keep previous count if request fails
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCounts();
+    window.addEventListener('focus', loadCounts);
+    return () => window.removeEventListener('focus', loadCounts);
+  }, [loadCounts]);
+
   return (
     <div>
       <div className="portal-page-header">
@@ -20,7 +38,7 @@ export default function TeacherDashboardView({ onNavigate }) {
       <div className="portal-kpi-grid">
         <div className="portal-kpi-card">
           <div className="portal-kpi-label">My students</div>
-          <div className="portal-kpi-value">24</div>
+          <div className="portal-kpi-value">{studentCount}</div>
           <div className="portal-kpi-sub">Assigned roster</div>
         </div>
         <div className="portal-kpi-card">
