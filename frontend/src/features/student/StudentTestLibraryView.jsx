@@ -1,7 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Headphones, PenLine } from 'lucide-react';
+import { ArrowRight, BookOpen, Headphones, PenLine, SpellCheck } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
+
+const MODULE_META = {
+  listening: { label: 'Listening', sub: 'Hören', icon: Headphones, cls: 'listening' },
+  reading: { label: 'Reading', sub: 'Lesen', icon: BookOpen, cls: 'reading' },
+  grammar: { label: 'Grammar', sub: 'Grammatik', icon: SpellCheck, cls: 'grammar' },
+  writing: { label: 'Writing', sub: 'Schreiben', icon: PenLine, cls: 'writing' },
+};
 
 export default function StudentTestLibraryView({
   initialLevel = 'A1',
@@ -168,27 +175,33 @@ export default function StudentTestLibraryView({
                   </div>
 
                   <div className="practice-mini-modules">
-                    <div className="practice-mini-mod">
-                      <span className="practice-mini-icon listening">
-                        <Headphones size={14} />
-                      </span>
-                      <span className="practice-mini-name">Listening</span>
-                      <span className="practice-mini-meta">Hören</span>
-                    </div>
-                    <div className="practice-mini-mod">
-                      <span className="practice-mini-icon reading">
-                        <BookOpen size={14} />
-                      </span>
-                      <span className="practice-mini-name">Reading</span>
-                      <span className="practice-mini-meta">Lesen</span>
-                    </div>
-                    <div className="practice-mini-mod">
-                      <span className="practice-mini-icon writing">
-                        <PenLine size={14} />
-                      </span>
-                      <span className="practice-mini-name">Writing</span>
-                      <span className="practice-mini-meta">Schreiben</span>
-                    </div>
+                    {(Array.isArray(paper.modules) && paper.modules.length > 0
+                      ? paper.modules
+                      : Array.isArray(paper.validation?.modules) && paper.validation.modules.length > 0
+                        ? paper.validation.modules
+                        : ['listening', 'reading', 'writing']
+                    )
+                      .filter((modKey) => MODULE_META[modKey])
+                      .map((modKey) => {
+                        const meta = MODULE_META[modKey];
+                        const Icon = meta.icon;
+                        return (
+                          <button
+                            key={modKey}
+                            type="button"
+                            className="practice-mini-mod"
+                            style={{ textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
+                            disabled={loadingTestId === paper.id}
+                            onClick={() => onSelectTest?.(paper.id, modKey)}
+                          >
+                            <span className={`practice-mini-icon ${meta.cls}`}>
+                              <Icon size={14} />
+                            </span>
+                            <span className="practice-mini-name">{meta.label}</span>
+                            <span className="practice-mini-meta">{meta.sub}</span>
+                          </button>
+                        );
+                      })}
                   </div>
 
                   <button

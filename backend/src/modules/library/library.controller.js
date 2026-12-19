@@ -67,6 +67,51 @@ export async function listLibrary(req, res) {
       params
     );
 
+    const fileExists = async (filePath) => {
+      try {
+        await fs.access(filePath);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const papersWithModules = await Promise.all(
+      rows.map(async (paper) => {
+        if (Array.isArray(paper.validation?.modules) && paper.validation.modules.length > 0) {
+          return { ...paper, modules: paper.validation.modules };
+        }
+        try {
+          const dir = resolvePaperDir(paper.id);
+          const modules = [];
+          if (
+            (await fileExists(path.join(dir, 'listening', 'questions.json'))) &&
+            (await fileExists(path.join(dir, 'listening', 'answers.json')))
+          ) {
+            modules.push('listening');
+          }
+          if (
+            (await fileExists(path.join(dir, 'reading', 'questions.json'))) &&
+            (await fileExists(path.join(dir, 'reading', 'answers.json')))
+          ) {
+            modules.push('reading');
+          }
+          if (
+            (await fileExists(path.join(dir, 'grammar', 'questions.json'))) &&
+            (await fileExists(path.join(dir, 'grammar', 'answers.json')))
+          ) {
+            modules.push('grammar');
+          }
+          if (await fileExists(path.join(dir, 'writing', 'tasks.json'))) {
+            modules.push('writing');
+          }
+          return { ...paper, modules };
+        } catch {
+          return { ...paper, modules: [] };
+        }
+      })
+    );
+
     const countsRes = await pool.query(
       `SELECT
          COUNT(*)::int AS all,
@@ -77,7 +122,7 @@ export async function listLibrary(req, res) {
     );
 
     return res.json({
-      papers: rows,
+      papers: papersWithModules,
       counts: countsRes.rows[0],
     });
   } catch (err) {

@@ -13,12 +13,26 @@ function moduleKey(testId, relativePath) {
   return `../../tests/${testId}/${String(relativePath).replace(/^\.\//, '').replace(/^\//, '')}`;
 }
 
+function normalizeKey(str) {
+  return String(str).toLowerCase().replace(/[\s_-]+/g, '-');
+}
+
+function findKey(map, targetKey) {
+  if (map[targetKey]) return targetKey;
+  const lower = targetKey.toLowerCase();
+  const exact = Object.keys(map).find((k) => k.toLowerCase() === lower);
+  if (exact) return exact;
+  const norm = normalizeKey(targetKey);
+  return Object.keys(map).find((k) => normalizeKey(k) === norm) || null;
+}
+
 function hasJsonFor(testId, relativePath) {
-  return Boolean(jsonModules[moduleKey(testId, relativePath)]);
+  return Boolean(findKey(jsonModules, moduleKey(testId, relativePath)));
 }
 
 async function jsonFor(testId, relativePath) {
-  const importer = jsonModules[moduleKey(testId, relativePath)];
+  const key = findKey(jsonModules, moduleKey(testId, relativePath));
+  const importer = key ? jsonModules[key] : null;
   if (!importer) throw new Error(`Missing test file: tests/${testId}/${relativePath}`);
   const module = await importer();
   const data = module.default ?? module;
@@ -30,7 +44,8 @@ async function jsonFor(testId, relativePath) {
 async function assetFor(testId, relativePath) {
   if (!relativePath || /^(https?:|data:|blob:)/i.test(relativePath)) return relativePath;
   const normalized = String(relativePath).replace(/^\.\//, '').replace(/^\//, '').replace(/^\.\.\//, '');
-  const importer = assetModules[moduleKey(testId, normalized)];
+  const key = findKey(assetModules, moduleKey(testId, normalized));
+  const importer = key ? assetModules[key] : null;
   if (!importer) return relativePath;
   const value = await importer();
   return value.default ?? value;

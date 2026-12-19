@@ -625,7 +625,7 @@
 
 .practice-mini-modules {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
   gap: 8px;
 }
 
@@ -650,6 +650,7 @@
 
 .practice-mini-icon.listening { background: #eef2ff; color: #4f46e5; }
 .practice-mini-icon.reading { background: #ecfdf5; color: #059669; }
+.practice-mini-icon.grammar { background: #f3e8ff; color: #7c3aed; }
 .practice-mini-icon.writing { background: #fffbeb; color: #d97706; }
 
 .practice-mini-name {

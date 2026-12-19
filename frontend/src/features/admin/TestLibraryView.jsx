@@ -68,7 +68,7 @@ export default function TestLibraryView() {
     try {
       const [libData, catData] = await Promise.all([
         apiRequest('/library'),
-        apiRequest('/admin/categories'),
+        apiRequest('/library/categories'),
       ]);
       setPapers(libData.papers || []);
       setCounts(libData.counts || { all: 0, draft: 0, published: 0, archived: 0 });

@@ -121,14 +121,36 @@ function App() {
     );
   }
 
-  const startSelectedTest = async (testId) => {
+  const startSelectedTest = async (testId, targetModule = null) => {
     setLoadingTestId(testId);
     try {
       const loaded = await testService.getTestById(testId);
       attemptService.saveSelectedTestId(testId);
       setCurrentTest(loaded);
       setModuleStatuses(attemptService.getModuleStatuses(loaded));
-      setScreen(studentProfile ? 'home' : 'registration');
+
+      const effectiveProfile =
+        studentProfile ||
+        (authUser?.role === 'student'
+          ? { name: authUser.name, email: authUser.email, mobile: authUser.mobile || '' }
+          : null);
+
+      if (effectiveProfile && !studentProfile) {
+        attemptService.saveProfile(effectiveProfile);
+        setStudentProfile(effectiveProfile);
+      }
+
+      if (!effectiveProfile) {
+        setScreen('registration');
+      } else if (
+        targetModule &&
+        loaded.modules?.includes(targetModule) &&
+        loaded[targetModule]
+      ) {
+        setScreen(targetModule);
+      } else {
+        setScreen('home');
+      }
     } catch (error) {
       console.error(error);
       attemptService.clearSelectedTestId();
@@ -200,7 +222,7 @@ function App() {
     );
   }
 
-  if (screen === 'writing') {
+  if (screen === 'writing' && currentTest.writing) {
     return (
       <WritingExam
         test={currentTest.writing}
@@ -208,6 +230,19 @@ function App() {
         profile={studentProfile}
         onBack={() => setScreen('home')}
         onComplete={(reason) => completeModule('writing', reason)}
+      />
+    );
+  }
+
+  if (!currentTest[screen]) {
+    return (
+      <HomePage
+        profile={studentProfile}
+        selectedTest={currentTest}
+        moduleStatuses={moduleStatuses}
+        onStart={setScreen}
+        onChangeStudent={() => setScreen('registration')}
+        onChangeTest={() => setScreen('select')}
       />
     );
   }
