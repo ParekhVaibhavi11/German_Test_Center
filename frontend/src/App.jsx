@@ -5,6 +5,7 @@ import { attemptService } from './services/attemptService';
 import { apiRequest, getAuthToken, setAuthToken } from './services/api';
 import AuthPage from './features/auth/AuthPage';
 import AdminPortal from './features/admin/AdminPortal';
+import TeacherPortal from './features/teacher/TeacherPortal';
 import StudentPortal from './features/student/StudentPortal';
 import { TestSelectionPage } from './features/catalog/TestSelectionPage';
 import { RegistrationPage } from './features/registration/RegistrationPage';
@@ -55,6 +56,10 @@ function App() {
 
   if (authUser.role === 'admin') {
     return <AdminPortal user={authUser} onLogout={handleLogout} />;
+  }
+
+  if (authUser.role === 'teacher') {
+    return <TeacherPortal user={authUser} onLogout={handleLogout} />;
   }
 
   const topBar = (
