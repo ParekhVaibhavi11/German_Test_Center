@@ -5,6 +5,7 @@ import { attemptService } from './services/attemptService';
 import { apiRequest, getAuthToken, setAuthToken } from './services/api';
 import AuthPage from './features/auth/AuthPage';
 import AdminPortal from './features/admin/AdminPortal';
+import StudentPortal from './features/student/StudentPortal';
 import { TestSelectionPage } from './features/catalog/TestSelectionPage';
 import { RegistrationPage } from './features/registration/RegistrationPage';
 import { HomePage } from './features/dashboard/HomePage';
@@ -152,6 +153,18 @@ function App() {
   };
 
   if (screen === 'select' || !currentTest) {
+    if (authUser.role === 'student') {
+      return (
+        <StudentPortal
+          user={authUser}
+          tests={testService.getAvailableTests()}
+          initialTestId={initialTestId}
+          loadingTestId={loadingTestId}
+          onSelectTest={startSelectedTest}
+          onLogout={handleLogout}
+        />
+      );
+    }
     return (
       <>
         {topBar}
