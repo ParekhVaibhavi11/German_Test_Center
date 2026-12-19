@@ -208,12 +208,11 @@ export default function AuthPage({ onAuthSuccess }) {
   return (
     <div className="auth-split-shell">
       <div className="auth-visual-panel">
-        <div className="auth-visual-placeholder">
-          <h2>BFF German CBT Center</h2>
-          <p>
-            Side illustration placeholder. Replace this panel with your German A1 &amp; A2 CBT artwork.
-          </p>
-        </div>
+        <img
+          src="/auth-hero.jpg"
+          alt="Bright Future Foundation German CBT"
+          className="auth-hero-img"
+        />
       </div>
 
       <div className="auth-form-panel">
