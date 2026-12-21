@@ -16,6 +16,7 @@
     "seed-tests": "npm --workspace=backend run seed-tests"
   },
   "dependencies": {
-    "express-rate-limit": "^8.7.6"
+    "express-rate-limit": "^8.7.6",
+    "zod": "^4.6.7"
   }
 }

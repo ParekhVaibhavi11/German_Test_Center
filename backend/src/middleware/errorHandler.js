@@ -1,7 +1,8 @@
 import multer from 'multer';
 import { env } from '../config/env.js';
+import { logger } from '../utils/logger.js';
 
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, req, res, _next) {
   let status = err.statusCode || err.status || 500;
   let message = err.message || 'Internal server error';
 
@@ -20,7 +21,12 @@ export function errorHandler(err, _req, res, _next) {
   }
 
   if (status >= 500) {
-    console.error('[ErrorHandler]', err);
+    logger.error('unhandled_error', {
+      requestId: req?.id,
+      status,
+      error: err.message,
+      stack: env.isProduction ? undefined : err.stack,
+    });
     if (env.isProduction) {
       message = 'Internal server error';
     }

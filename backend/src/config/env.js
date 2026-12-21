@@ -1,36 +1,63 @@
 import dotenv from 'dotenv';
+import { z } from 'zod';
 
 dotenv.config();
 
-const nodeEnv = process.env.NODE_ENV || 'development';
-const isProduction = nodeEnv === 'production';
-const jwtSecret = process.env.JWT_SECRET || (isProduction ? '' : 'dev_secret_change_me');
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(5000),
+  DATABASE_URL: z.string().optional().default(''),
+  DB_HOST: z.string().default('localhost'),
+  DB_PORT: z.coerce.number().int().positive().default(5432),
+  DB_NAME: z.string().default('german_cbt'),
+  DB_USER: z.string().default('postgres'),
+  DB_PASSWORD: z.string().optional().default(''),
+  JWT_SECRET: z.string().optional().default(''),
+  JWT_EXPIRES_IN_STAFF: z.string().default('8h'),
+  JWT_EXPIRES_IN_STUDENT: z.string().default('24h'),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  SMTP_HOST: z.string().optional().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional().default(''),
+  SMTP_PASS: z.string().optional().default(''),
+  SMTP_FROM: z.string().default('German CBT Center <no-reply@germancbt.local>'),
+});
+
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('FATAL: Invalid environment configuration:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+const raw = parsed.data;
+const isProduction = raw.NODE_ENV === 'production';
+const jwtSecret = raw.JWT_SECRET || (isProduction ? '' : 'dev_secret_change_me');
 
 if (isProduction && (!jwtSecret || jwtSecret === 'dev_secret_change_me')) {
   throw new Error('FATAL: JWT_SECRET must be set to a secure value in production.');
 }
 
 export const env = {
-  nodeEnv,
+  nodeEnv: raw.NODE_ENV,
   isProduction,
-  port: Number(process.env.PORT || 5000),
-  databaseUrl: process.env.DATABASE_URL || '',
+  port: raw.PORT,
+  databaseUrl: raw.DATABASE_URL,
   db: {
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT || 5432),
-    database: process.env.DB_NAME || 'german_cbt',
-    user: process.env.DB_USER || 'postgres',
-    password: process.env.DB_PASSWORD || '',
+    host: raw.DB_HOST,
+    port: raw.DB_PORT,
+    database: raw.DB_NAME,
+    user: raw.DB_USER,
+    password: raw.DB_PASSWORD,
   },
   jwtSecret,
-  jwtExpiresInStaff: process.env.JWT_EXPIRES_IN_STAFF || '8h',
-  jwtExpiresInStudent: process.env.JWT_EXPIRES_IN_STUDENT || '24h',
-  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  jwtExpiresInStaff: raw.JWT_EXPIRES_IN_STAFF,
+  jwtExpiresInStudent: raw.JWT_EXPIRES_IN_STUDENT,
+  corsOrigin: raw.CORS_ORIGIN,
   smtp: {
-    host: process.env.SMTP_HOST || '',
-    port: Number(process.env.SMTP_PORT || 587),
-    user: process.env.SMTP_USER || '',
-    pass: process.env.SMTP_PASS || '',
-    from: process.env.SMTP_FROM || 'German CBT Center <no-reply@germancbt.local>',
+    host: raw.SMTP_HOST,
+    port: raw.SMTP_PORT,
+    user: raw.SMTP_USER,
+    pass: raw.SMTP_PASS,
+    from: raw.SMTP_FROM,
   },
 };
