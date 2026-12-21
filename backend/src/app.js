@@ -6,6 +6,7 @@ import { checkDbConnection } from './config/db.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import libraryRoutes from './modules/library/library.routes.js';
+import { errorHandler } from './middleware/errorHandler.js';
 import teacherRoutes from './modules/teacher/teacher.routes.js';
 import studentRoutes from './modules/student/student.routes.js';
 

@@ -6,22 +6,22 @@ import {
   updateUser,
   updateUserStatus,
   updateUserRole,
-} from './adminUsers.controller.js';
+} from '../users/users.controller.js';
 import {
   listBatches,
   createBatch,
   updateBatch,
   addBatchMember,
   removeBatchMember,
-} from './adminBatches.controller.js';
+} from '../batches/batches.controller.js';
 import {
   listCategories,
   createCategory,
   updateCategory,
   deleteCategory,
   assignCategoryTests,
-} from './adminCategories.controller.js';
-import { uploadMiddleware, uploadTestPackage } from './adminUpload.controller.js';
+} from '../categories/categories.controller.js';
+import { uploadMiddleware, uploadTestPackage } from '../library/upload.controller.js';
 
 const router = Router();
 

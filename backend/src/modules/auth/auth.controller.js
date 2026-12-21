@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../../config/db.js';
 import { env } from '../../config/env.js';
-import { sendOtpEmail } from '../../services/emailService.js';
+import { sendOtpEmail } from '../../integrations/emailService.js';
 
 function generateSixDigitOtp() {
   return String(crypto.randomInt(100000, 1000000));
