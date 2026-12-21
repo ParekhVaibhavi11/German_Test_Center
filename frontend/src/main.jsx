@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { AppProviders } from './app/providers.jsx';
 import './styles/index.css';
 
 class ErrorBoundary extends React.Component {
@@ -52,7 +53,9 @@ if (!rootElement) {
 } else {
   createRoot(rootElement).render(
     <ErrorBoundary>
-      <App />
+      <AppProviders>
+        <App />
+      </AppProviders>
     </ErrorBoundary>
   );
 }

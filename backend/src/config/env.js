@@ -13,7 +13,8 @@ export const env = {
     password: process.env.DB_PASSWORD || '',
   },
   jwtSecret: process.env.JWT_SECRET || 'dev_secret_change_me',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  jwtExpiresInStaff: process.env.JWT_EXPIRES_IN_STAFF || '8h',
+  jwtExpiresInStudent: process.env.JWT_EXPIRES_IN_STUDENT || '24h',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   smtp: {
     host: process.env.SMTP_HOST || '',

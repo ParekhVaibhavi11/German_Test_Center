@@ -47,3 +47,10 @@ Always read `AGENTS.md` and the relevant current sections of `docs/DEVELOPMENT_S
 - Update other docs only when affected by the implementation.
 - Record approved requirement changes and architectural decisions in their canonical documents.
 - Never claim untested or partially implemented functionality is complete.
+
+
+## Frontend Standards
+
+- Use `frontend/src/lib/apiClient.js` (Axios) and feature-scoped `features/<name>/api/*.api.js` for HTTP requests.
+- Use `@tanstack/react-query` for server state, `zustand` (`stores/`) for shared client state, and `react-hook-form` + `zod` (`schemas/`) for form validation.
+- Use `layouts/TopBarLayout.jsx`, `layouts/ProtectedRoute.jsx`, and `components/common/StatusState.jsx` for consistent navigation and UI states.

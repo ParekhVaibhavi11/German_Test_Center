@@ -10,10 +10,15 @@ function generateSixDigitOtp() {
 }
 
 function signToken(user) {
+  const expiresIn =
+    user.role === 'admin' || user.role === 'teacher'
+      ? env.jwtExpiresInStaff
+      : env.jwtExpiresInStudent;
+
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role, status: user.status },
     env.jwtSecret,
-    { expiresIn: env.jwtExpiresIn }
+    { expiresIn }
   );
 }
 
