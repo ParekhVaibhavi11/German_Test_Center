@@ -21,6 +21,7 @@ import TeacherDashboardView from './TeacherDashboardView.jsx';
 import TeacherBatchesView from './TeacherBatchesView.jsx';
 import TeacherStudentsView from './TeacherStudentsView.jsx';
 import TestLibraryView from '../admin/TestLibraryView.jsx';
+import ExamSessionsView from '../sessions/ExamSessionsView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -109,6 +110,8 @@ export default function TeacherPortal({ user, onLogout }) {
         );
       case 'students':
         return <TeacherStudentsView initialBatchId={selectedBatchId} />;
+      case 'sessions':
+        return <ExamSessionsView />;
       case 'library':
         return <TestLibraryView />;
       case 'profile':

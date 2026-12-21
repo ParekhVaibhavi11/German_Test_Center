@@ -11,6 +11,7 @@ import { apiLimiter } from './middleware/rateLimiter.js';
 import { requestId } from './middleware/requestId.js';
 import teacherRoutes from './modules/teacher/teacher.routes.js';
 import studentRoutes from './modules/student/student.routes.js';
+import sessionsRoutes from './modules/sessions/sessions.routes.js';
 
 const app = express();
 
@@ -39,6 +40,7 @@ apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/library', libraryRoutes);
 apiRouter.use('/teacher', teacherRoutes);
 apiRouter.use('/student', studentRoutes);
+apiRouter.use('/sessions', sessionsRoutes);
 
 apiRouter.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });

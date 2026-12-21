@@ -1,0 +1,239 @@
+import React, { useEffect, useState } from 'react';
+import { CalendarClock, Upload } from 'lucide-react';
+import Modal from '../../components/common/Modal.jsx';
+import { apiRequest } from '../../services/api.js';
+import { createExamSession, fetchLibraryPapers } from './api/sessions.api.js';
+
+export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
+  const [source, setSource] = useState('existing'); // 'existing' | 'upload'
+  const [papers, setPapers] = useState([]);
+  const [paperId, setPaperId] = useState('');
+  const [title, setTitle] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState(60);
+
+  // Upload fields for new ZIP / folder
+  const [uploadId, setUploadId] = useState('');
+  const [uploadName, setUploadName] = useState('');
+  const [uploadLevel, setUploadLevel] = useState(batch?.level || 'A1');
+  const [uploadFiles, setUploadFiles] = useState([]);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchLibraryPapers()
+      .then((res) => {
+        const list = res.papers || [];
+        setPapers(list);
+        if (list.length > 0) setPaperId(list[0].id);
+      })
+      .catch(() => {
+        setPapers([]);
+      });
+  }, []);
+
+  const handleFolderPick = (e) => {
+    const files = Array.from(e.target.files || []);
+    setUploadFiles(files);
+    if (files.length > 0 && files[0].webkitRelativePath) {
+      const folderName = files[0].webkitRelativePath.split('/')[0];
+      const cleanId = folderName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+      setUploadId(cleanId);
+      setUploadName((prev) => prev || folderName);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!startTime) {
+      setError('Please select a start date and time.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let targetPaperId = paperId;
+
+      if (source === 'upload') {
+        if (uploadFiles.length === 0) {
+          throw new Error('Please choose a test folder to upload.');
+        }
+        if (!uploadId.trim() || !uploadName.trim()) {
+          throw new Error('Package ID and name are required for upload.');
+        }
+        const formData = new FormData();
+        formData.append('id', uploadId.trim());
+        formData.append('name', uploadName.trim());
+        formData.append('level', uploadLevel);
+        for (const file of uploadFiles) {
+          const rel = (file.webkitRelativePath || file.name).replace(/\//g, '___');
+          formData.append('files', file, rel);
+        }
+        const uploaded = await apiRequest('/admin/upload-test', {
+          method: 'POST',
+          body: formData,
+        });
+        targetPaperId = uploaded?.paper?.id || uploadId.trim();
+      }
+
+      if (!targetPaperId) {
+        throw new Error('Please select a test paper.');
+      }
+
+      await createExamSession({
+        batchId: batch.id,
+        paperId: targetPaperId,
+        title: title.trim() || undefined,
+        startTime: new Date(startTime).toISOString(),
+        durationMinutes: Number(durationMinutes),
+      });
+
+      onScheduled?.();
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Failed to schedule exam.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title={`Schedule exam — ${batch.name}`}>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {error && <div className="auth-alert error">{error}</div>}
+
+        <div className="portal-tabs" style={{ marginBottom: 4 }}>
+          <button
+            type="button"
+            className={`portal-tab ${source === 'existing' ? 'active' : ''}`}
+            onClick={() => setSource('existing')}
+          >
+            Select uploaded test
+          </button>
+          <button
+            type="button"
+            className={`portal-tab ${source === 'upload' ? 'active' : ''}`}
+            onClick={() => setSource('upload')}
+          >
+            <Upload size={14} />
+            Upload new package
+          </button>
+        </div>
+
+        {source === 'existing' ? (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600 }}>
+            Test paper
+            <select
+              className="portal-select"
+              value={paperId}
+              onChange={(e) => setPaperId(e.target.value)}
+              required
+            >
+              <option value="">Choose a test paper...</option>
+              {papers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.level}) — {p.status}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600 }}>
+              Test folder
+              <input
+                type="file"
+                webkitdirectory="true"
+                directory="true"
+                multiple
+                onChange={handleFolderPick}
+              />
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 96px', gap: 10 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', fontWeight: 600, minWidth: 0 }}>
+                Package ID
+                <input
+                  className="portal-input"
+                  value={uploadId}
+                  onChange={(e) => setUploadId(e.target.value)}
+                  placeholder="a1-mock-01"
+                  required
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', fontWeight: 600, minWidth: 0 }}>
+                Paper name
+                <input
+                  className="portal-input"
+                  value={uploadName}
+                  onChange={(e) => setUploadName(e.target.value)}
+                  placeholder="A1 Mock Test 1"
+                  required
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', fontWeight: 600, minWidth: 0 }}>
+                Level
+                <select
+                  className="portal-select"
+                  style={{ width: '100%', boxSizing: 'border-box' }}
+                  value={uploadLevel}
+                  onChange={(e) => setUploadLevel(e.target.value)}
+                >
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        )}
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600, minWidth: 0 }}>
+          Session title (optional)
+          <input
+            className="portal-input"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Defaults to test paper name"
+          />
+        </label>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 12 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600, minWidth: 0 }}>
+            Starts at
+            <input
+              type="datetime-local"
+              className="portal-input"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600, minWidth: 0 }}>
+            Length (minutes)
+            <input
+              type="number"
+              min={5}
+              max={480}
+              className="portal-input"
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(e.target.value)}
+              required
+            />
+          </label>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+          <button type="button" className="portal-btn-outline" onClick={onClose} disabled={submitting}>
+            Cancel
+          </button>
+          <button type="submit" className="portal-btn-primary" disabled={submitting}>
+            <CalendarClock size={15} />
+            {submitting ? 'Scheduling...' : 'Schedule exam'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -13,11 +13,11 @@ function getInitials(name = '') {
     .join('') || 'U';
 }
 
-export default function UsersView({ refreshKey }) {
+export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const [users, setUsers] = useState([]);
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('all'); // 'all' | 'pending' | 'student' | 'teacher' | 'admin'
+  const [tab, setTab] = useState(initialTab); // 'all' | 'pending' | 'student' | 'teacher' | 'admin'
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [removingIds, setRemovingIds] = useState([]);

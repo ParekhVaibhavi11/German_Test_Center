@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+export const batchIdParamSchema = z.object({
+  batchId: z.coerce.number().int().positive(),
+});
+
+export const sessionIdParamSchema = z.object({
+  sessionId: z.coerce.number().int().positive(),
+});
+
+export const sessionStudentParamSchema = z.object({
+  sessionId: z.coerce.number().int().positive(),
+  studentId: z.coerce.number().int().positive(),
+});
+
+export const createSessionSchema = z.object({
+  batchId: z.coerce.number().int().positive(),
+  paperId: z.string().trim().min(1, 'Please select or upload a test paper').max(120),
+  title: z.string().trim().max(200).optional().or(z.literal('')),
+  startTime: z.string().refine((v) => !Number.isNaN(Date.parse(v)), {
+    message: 'Valid start date/time is required',
+  }),
+  durationMinutes: z.coerce.number().int().min(5).max(480),
+});
+
+export const listBatchesQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+});
+
+export const listSessionsQuerySchema = z.object({
+  status: z.enum(['all', 'upcoming', 'open', 'ended', 'cancelled']).optional(),
+  search: z.string().trim().max(120).optional(),
+});

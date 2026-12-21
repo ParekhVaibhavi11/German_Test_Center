@@ -287,7 +287,7 @@ export default function TestLibraryView() {
   };
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Test library</h1>
@@ -303,10 +303,10 @@ export default function TestLibraryView() {
 
       <div className="portal-tabs">
         {[
-          { id: 'all', label: `All (${counts.all})` },
-          { id: 'draft', label: `Drafts (${counts.draft})` },
-          { id: 'published', label: `Published (${counts.published})` },
-          { id: 'archived', label: `Archived (${counts.archived})` },
+          { id: 'all', label: 'All', count: counts.all },
+          { id: 'draft', label: 'Drafts', count: counts.draft },
+          { id: 'published', label: 'Published', count: counts.published },
+          { id: 'archived', label: 'Archived', count: counts.archived },
         ].map((t) => (
           <button
             key={t.id}
@@ -314,7 +314,8 @@ export default function TestLibraryView() {
             className={`portal-tab ${tab === t.id ? 'active' : ''}`}
             onClick={() => setTab(t.id)}
           >
-            {t.label}
+            <span>{t.label}</span>
+            <span className="portal-tab-count">{t.count}</span>
           </button>
         ))}
       </div>
@@ -322,7 +323,7 @@ export default function TestLibraryView() {
       <SearchToolbar
         value={search}
         onChange={setSearch}
-        placeholder="Search name or package ID..."
+        placeholder="Search name or package ID"
       >
         <select className="portal-select" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)}>
           <option value="">All levels</option>
@@ -350,7 +351,7 @@ export default function TestLibraryView() {
               <th>Status</th>
               <th>Checks</th>
               <th>Updated</th>
-              <th style={{ width: 60 }}></th>
+              <th style={{ width: 52 }}></th>
             </tr>
           </thead>
           <tbody>
@@ -361,13 +362,23 @@ export default function TestLibraryView() {
             ) : (
               filteredPapers.map((p) => {
                 const passed = p.validation?.passed !== false;
+                const statusLabel = p.status ? p.status.charAt(0).toUpperCase() + p.status.slice(1) : 'Draft';
+                const updatedLabel = p.updated_at
+                  ? new Date(p.updated_at).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                  : '-';
                 return (
                   <tr key={p.id}>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <BookOpen size={16} color="#4f46e5" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span className="portal-paper-icon">
+                          <BookOpen size={16} />
+                        </span>
                         <div>
-                          <div style={{ fontWeight: 600 }}>{p.name}</div>
+                          <div style={{ fontWeight: 600, color: '#111827' }}>{p.name}</div>
                           <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
                             {p.level} &bull; {p.id}
                           </div>
@@ -381,7 +392,8 @@ export default function TestLibraryView() {
                           p.status === 'published' ? 'green' : p.status === 'draft' ? 'amber' : 'gray'
                         }`}
                       >
-                        {p.status}
+                        <span className="portal-status-dot" />
+                        {statusLabel}
                       </span>
                     </td>
                     <td>
@@ -390,18 +402,18 @@ export default function TestLibraryView() {
                         {passed ? 'Passed' : 'Issues'}
                       </span>
                     </td>
-                    <td style={{ color: '#6b7280', fontSize: '0.8rem' }}>
-                      {new Date(p.updated_at).toLocaleDateString()}
+                    <td style={{ color: '#6b7280', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                      {updatedLabel}
                     </td>
                     <td>
                       <div className="portal-menu-wrap">
                         <button
                           type="button"
-                          className="portal-btn-outline"
-                          style={{ padding: '5px 8px' }}
+                          className="portal-icon-btn"
+                          aria-label="Paper actions"
                           onClick={() => setOpenMenuId(openMenuId === p.id ? null : p.id)}
                         >
-                          <MoreVertical size={15} />
+                          <MoreVertical size={16} />
                         </button>
                         {openMenuId === p.id && (
                           <div className="portal-menu-dropdown" style={{ minWidth: 190 }}>

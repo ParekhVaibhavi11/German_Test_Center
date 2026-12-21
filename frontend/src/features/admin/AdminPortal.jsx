@@ -4,14 +4,15 @@ import {
   BarChart3,
   BookOpen,
   CalendarClock,
-  ChevronDown,
   FileCheck2,
   FolderTree,
+  GraduationCap,
   History,
   Layers,
   LogOut,
   Menu,
-  User,
+  RefreshCw,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import UsersView from './UsersView.jsx';
 import BatchesView from './BatchesView.jsx';
 import CategoriesView from './CategoriesView.jsx';
 import TestLibraryView from './TestLibraryView.jsx';
+import ExamSessionsView from '../sessions/ExamSessionsView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -26,6 +28,8 @@ const NAV_GROUPS = [
     label: 'PEOPLE',
     items: [
       { id: 'users', label: 'Users', icon: Users },
+      { id: 'teachers', label: 'Teachers', icon: GraduationCap },
+      { id: 'students', label: 'Students', icon: UserRound },
       { id: 'batches', label: 'Batches', icon: Layers },
     ],
   },
@@ -60,10 +64,10 @@ function getInitials(name = '') {
 }
 
 export default function AdminPortal({ user, onLogout }) {
-  const [section, setSection] = useState('users');
+  const [section, setSection] = useState('library');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const navigateTo = (nextSection) => {
     if (nextSection !== section) {
@@ -98,54 +102,24 @@ export default function AdminPortal({ user, onLogout }) {
           </button>
           <span className="portal-bff-badge">BFF</span>
           <div>
-            <div className="portal-user-title">Bright Future Foundation</div>
-            <div className="portal-user-sub">German CBT</div>
+            <div className="portal-user-title">{user.name}</div>
+            <div className="portal-user-sub">Admin portal</div>
           </div>
         </div>
 
         <div className="portal-topbar-actions">
-          <div className="portal-menu-wrap">
-            <button
-              type="button"
-              className="portal-btn-outline"
-              onClick={() => setProfileMenuOpen((o) => !o)}
-              style={{ gap: 8 }}
-            >
-              <span className="portal-avatar" style={{ width: 26, height: 26, fontSize: '0.72rem' }}>
-                {getInitials(user.name)}
-              </span>
-              <span>{user.name}</span>
-              <ChevronDown size={14} />
-            </button>
-
-            {profileMenuOpen && (
-              <div className="portal-menu-dropdown" style={{ minWidth: 190 }}>
-                <button
-                  type="button"
-                  className="portal-menu-item"
-                  onClick={() => {
-                    navigateTo('profile');
-                    setProfileMenuOpen(false);
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <User size={14} />
-                    My Profile
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="portal-menu-item danger"
-                  onClick={onLogout}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <LogOut size={14} />
-                    Sign out
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            className="portal-btn-outline"
+            onClick={() => setRefreshKey((k) => k + 1)}
+          >
+            <RefreshCw size={14} />
+            Refresh
+          </button>
+          <button type="button" className="portal-btn-logout" onClick={onLogout}>
+            <LogOut size={15} />
+            Log out
+          </button>
         </div>
       </header>
 
@@ -185,10 +159,13 @@ export default function AdminPortal({ user, onLogout }) {
               Back
             </button>
           )}
-          {section === 'users' && <UsersView />}
-          {section === 'batches' && <BatchesView />}
-          {section === 'library' && <TestLibraryView />}
-          {section === 'categories' && <CategoriesView />}
+          {section === 'users' && <UsersView key={`users-${refreshKey}`} initialTab="all" />}
+          {section === 'teachers' && <UsersView key={`teachers-${refreshKey}`} initialTab="teacher" />}
+          {section === 'students' && <UsersView key={`students-${refreshKey}`} initialTab="student" />}
+          {section === 'batches' && <BatchesView key={`batches-${refreshKey}`} />}
+          {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
+          {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} />}
+          {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}
           {section === 'profile' && (
             <div className="portal-card" style={{ padding: 28, maxWidth: 640 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
@@ -222,7 +199,7 @@ export default function AdminPortal({ user, onLogout }) {
               </div>
             </div>
           )}
-          {!['users', 'batches', 'library', 'categories', 'profile'].includes(section) && (
+          {!['users', 'teachers', 'students', 'batches', 'sessions', 'library', 'categories', 'profile'].includes(section) && (
             <div className="portal-card" style={{ padding: 32 }}>
               <h2 style={{ marginTop: 0 }}>Coming Next</h2>
               <p style={{ color: '#6b7280', marginBottom: 0 }}>

@@ -13,3 +13,7 @@ data/
 
 # Local documentation
 docs/
+
+# Local Antigravity skill creator and generated skills
+antigravity-skill-creator.md
+.agent/skills/
