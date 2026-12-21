@@ -67,6 +67,19 @@ export async function listLibrary(req, res) {
       params
     );
 
+    const normalizeSlug = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, '-');
+    let dirEntries = [];
+    try {
+      dirEntries = await fs.readdir(TESTS_ROOT, { withFileTypes: true });
+    } catch {
+      dirEntries = [];
+    }
+    const dirMap = new Map(
+      dirEntries
+        .filter((e) => e.isDirectory() && e.name !== '.kilo')
+        .map((e) => [normalizeSlug(e.name), path.join(TESTS_ROOT, e.name)])
+    );
+
     const fileExists = async (filePath) => {
       try {
         await fs.access(filePath);
@@ -82,7 +95,7 @@ export async function listLibrary(req, res) {
           return { ...paper, modules: paper.validation.modules };
         }
         try {
-          const dir = resolvePaperDir(paper.id);
+          const dir = dirMap.get(normalizeSlug(paper.id)) || resolvePaperDir(paper.id);
           const modules = [];
           if (
             (await fileExists(path.join(dir, 'listening', 'questions.json'))) &&

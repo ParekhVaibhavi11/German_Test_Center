@@ -175,33 +175,44 @@ export default function StudentTestLibraryView({
                   </div>
 
                   <div className="practice-mini-modules">
-                    {(Array.isArray(paper.modules) && paper.modules.length > 0
-                      ? paper.modules
-                      : Array.isArray(paper.validation?.modules) && paper.validation.modules.length > 0
-                        ? paper.validation.modules
-                        : ['listening', 'reading', 'writing']
-                    )
-                      .filter((modKey) => MODULE_META[modKey])
-                      .map((modKey) => {
+                    {(() => {
+                      const available = Array.isArray(paper.modules)
+                        ? paper.modules
+                        : Array.isArray(paper.validation?.modules)
+                          ? paper.validation.modules
+                          : [];
+                      const slots = ['listening', 'reading', 'grammar', 'writing'];
+
+                      return slots.map((modKey) => {
                         const meta = MODULE_META[modKey];
                         const Icon = meta.icon;
+                        const isIncluded = available.includes(modKey);
+
                         return (
                           <button
                             key={modKey}
                             type="button"
-                            className="practice-mini-mod"
-                            style={{ textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
-                            disabled={loadingTestId === paper.id}
-                            onClick={() => onSelectTest?.(paper.id, modKey)}
+                            className={`practice-mini-mod ${isIncluded ? '' : 'unavailable'}`}
+                            style={{
+                              textAlign: 'left',
+                              cursor: isIncluded ? 'pointer' : 'not-allowed',
+                              fontFamily: 'inherit',
+                            }}
+                            disabled={!isIncluded || loadingTestId === paper.id}
+                            title={isIncluded ? `Start ${meta.label}` : `${meta.label} not included in this test`}
+                            onClick={() => isIncluded && onSelectTest?.(paper.id, modKey)}
                           >
                             <span className={`practice-mini-icon ${meta.cls}`}>
                               <Icon size={14} />
                             </span>
                             <span className="practice-mini-name">{meta.label}</span>
-                            <span className="practice-mini-meta">{meta.sub}</span>
+                            <span className="practice-mini-meta">
+                              {isIncluded ? meta.sub : 'Not included'}
+                            </span>
                           </button>
                         );
-                      })}
+                      });
+                    })()}
                   </div>
 
                   <button

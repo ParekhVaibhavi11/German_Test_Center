@@ -625,7 +625,7 @@
 
 .practice-mini-modules {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -637,6 +637,33 @@
   flex-direction: column;
   gap: 6px;
   background: #fcfcfd;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.practice-mini-mod:not(:disabled):hover {
+  border-color: #c7d2fe;
+  background: #f5f7ff;
+}
+
+.practice-mini-mod.unavailable {
+  background: #f3f4f6;
+  border-style: dashed;
+  border-color: #d1d5db;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.practice-mini-mod.unavailable .practice-mini-icon {
+  background: #e5e7eb;
+  color: #9ca3af;
+}
+
+.practice-mini-mod.unavailable .practice-mini-name {
+  color: #6b7280;
+}
+
+.practice-mini-mod.unavailable .practice-mini-meta {
+  color: #9ca3af;
 }
 
 .practice-mini-icon {

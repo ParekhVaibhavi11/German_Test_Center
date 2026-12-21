@@ -11,6 +11,7 @@ import { TestSelectionPage } from './features/catalog/TestSelectionPage';
 import { RegistrationPage } from './features/registration/RegistrationPage';
 import { HomePage } from './features/dashboard/HomePage';
 import { ObjectiveExam } from './features/exam/ObjectiveExam';
+import TestInstructionsPage from './features/exam/TestInstructionsPage';
 import { WritingExam } from './features/writing/WritingExam';
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
   const [authChecking, setAuthChecking] = useState(() => Boolean(getAuthToken()));
   const [studentProfile, setStudentProfile] = useState(() => attemptService.getProfile());
   const [screen, setScreen] = useState('select');
+  const [pendingModule, setPendingModule] = useState(null);
   const [initialTestId] = useState(() => attemptService.getSelectedTestId());
   const [currentTest, setCurrentTest] = useState(null);
   const [loadingTestId, setLoadingTestId] = useState(null);
@@ -147,9 +149,11 @@ function App() {
         loaded.modules?.includes(targetModule) &&
         loaded[targetModule]
       ) {
-        setScreen(targetModule);
+        setPendingModule(targetModule);
+        setScreen('instructions');
       } else {
-        setScreen('home');
+        setPendingModule(null);
+        setScreen('instructions');
       }
     } catch (error) {
       console.error(error);
@@ -207,6 +211,23 @@ function App() {
 
   if (screen === 'registration') {
     return <RegistrationPage initialProfile={studentProfile} onSubmit={saveProfile} />;
+  }
+
+  if (screen === 'instructions') {
+    return (
+      <TestInstructionsPage
+        testBundle={currentTest}
+        targetModule={pendingModule}
+        onBack={() => setScreen('select')}
+        onProceed={() => {
+          if (pendingModule && currentTest[pendingModule]) {
+            setScreen(pendingModule);
+          } else {
+            setScreen('home');
+          }
+        }}
+      />
+    );
   }
 
   if (screen === 'home') {
