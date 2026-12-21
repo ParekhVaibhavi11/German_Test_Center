@@ -14,5 +14,8 @@
     "test:frontend": "npm --workspace=frontend run test",
     "migrate": "npm --workspace=backend run migrate",
     "seed-tests": "npm --workspace=backend run seed-tests"
+  },
+  "dependencies": {
+    "express-rate-limit": "^8.7.6"
   }
 }

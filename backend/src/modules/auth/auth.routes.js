@@ -9,15 +9,16 @@ import {
   getMe,
 } from './auth.controller.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
+import { authLimiter } from '../../middleware/rateLimiter.js';
 
 const router = Router();
 
-router.post('/signup', signup);
-router.post('/verify-otp', verifyOtp);
-router.post('/resend-otp', resendOtp);
-router.post('/login', login);
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password', resetPassword);
+router.post('/signup', authLimiter, signup);
+router.post('/verify-otp', authLimiter, verifyOtp);
+router.post('/resend-otp', authLimiter, resendOtp);
+router.post('/login', authLimiter, login);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password', authLimiter, resetPassword);
 router.get('/me', requireAuth, getMe);
 
 export default router;

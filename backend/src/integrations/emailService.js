@@ -87,11 +87,16 @@ export async function sendOtpEmail({ to, name, otp, purpose }) {
 </body>
 </html>`;
 
-  // Always log OTP to terminal for dev/dummy email verification
-  console.log(`[OTP] ${to} (${purpose}): ${otp}`);
+  if (!env.isProduction) {
+    console.log(`[OTP] ${to} (${purpose}): ${otp}`);
+  }
 
   const mailTransport = getTransporter();
   if (!mailTransport) {
+    if (env.isProduction) {
+      console.warn(`[Email] SMTP not configured; OTP email for ${purpose} was not delivered.`);
+      return { delivered: false };
+    }
     return { delivered: false, devOtp: otp };
   }
 

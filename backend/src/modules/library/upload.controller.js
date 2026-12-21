@@ -4,10 +4,33 @@ import path from 'node:path';
 import multer from 'multer';
 import { pool } from '../../config/db.js';
 import { TESTS_ROOT, validatePackage } from '../library/packageUtils.js';
+import { BadRequestError } from '../../errors/AppError.js';
+
+const ALLOWED_EXTENSIONS = new Set([
+  '.json',
+  '.mp3',
+  '.wav',
+  '.ogg',
+  '.m4a',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.svg',
+  '.pdf',
+  '.txt',
+]);
 
 export const uploadMiddleware = multer({
   storage: multer.memoryStorage(),
   limits: { files: 500, fileSize: 50 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
+      return cb(new BadRequestError(`Unsupported file type: ${ext || 'unknown'}`));
+    }
+    return cb(null, true);
+  },
 }).array('files', 500);
 
 function safeRelativePath(encodedName) {

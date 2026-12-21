@@ -7,6 +7,7 @@ import authRoutes from './modules/auth/auth.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
 import libraryRoutes from './modules/library/library.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { apiLimiter } from './middleware/rateLimiter.js';
 import teacherRoutes from './modules/teacher/teacher.routes.js';
 import studentRoutes from './modules/student/student.routes.js';
 
@@ -21,14 +22,25 @@ app.get('/api/health', async (_req, res) => {
     const db = await checkDbConnection();
     res.json({ status: 'ok', db: 'connected', timestamp: db.now });
   } catch (err) {
-    res.status(500).json({ status: 'error', db: 'disconnected', message: err.message });
+    res.status(500).json({
+      status: 'error',
+      db: 'disconnected',
+      message: env.isProduction ? 'Database unavailable' : err.message,
+    });
   }
 });
 
+app.use('/api', apiLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/library', libraryRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/student', studentRoutes);
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Route not found' });
+});
+
+app.use(errorHandler);
 
 export default app;
