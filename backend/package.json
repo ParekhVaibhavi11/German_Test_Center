@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
     "migrate": "node ../database/migrate.js",
     "seed-admin": "node ../database/seedAdmin.js",
     "seed-data": "node ../database/seedData.js",

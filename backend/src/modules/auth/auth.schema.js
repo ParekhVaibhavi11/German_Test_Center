@@ -31,7 +31,7 @@ export const resendOtpSchema = {
 
 export const loginSchema = {
   body: z.object({
-    email: emailField,
+    identifier: z.string().trim().min(1, 'Email/Username is required'),
     password: z.string().min(1, 'Password is required'),
   }),
 };

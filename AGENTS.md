@@ -49,6 +49,14 @@ Always read `AGENTS.md` and the relevant current sections of `docs/DEVELOPMENT_S
 - Never claim untested or partially implemented functionality is complete.
 
 
+## Backend Standards
+
+- Use layered architecture for new/refactored modules: `Routes → Controllers → Services → Repositories → Database` (`*.routes.js`, `*.controller.js`, `*.service.js`, `*.repository.js`, `*.schema.js`).
+- Wrap async route handlers with `utils/asyncHandler.js` and throw `errors/AppError.js` subclasses so errors flow through the centralized `middleware/errorHandler.js`.
+- Validate request bodies, params, and queries with `zod` via `middleware/validate.js`; validate environment variables in `config/env.js`.
+- Use parameterized SQL (`pg`), `withTransaction` in `config/db.js` for multi-step writes, `middleware/rateLimiter.js`, `middleware/requestId.js`, and `utils/logger.js` (never log OTPs, tokens, or secrets).
+- Mount new endpoints under `apiRouter` (served at both `/api/v1` and `/api` alias) and verify changes with `npm --prefix backend test`.
+
 ## Frontend Standards
 
 - Use `frontend/src/lib/apiClient.js` (Axios) and feature-scoped `features/<name>/api/*.api.js` for HTTP requests.

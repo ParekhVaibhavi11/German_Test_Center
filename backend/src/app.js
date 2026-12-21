@@ -32,16 +32,20 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
-app.use('/api', apiLimiter);
-app.use('/api/auth', authRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/library', libraryRoutes);
-app.use('/api/teacher', teacherRoutes);
-app.use('/api/student', studentRoutes);
+const apiRouter = express.Router();
+apiRouter.use(apiLimiter);
+apiRouter.use('/auth', authRoutes);
+apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/library', libraryRoutes);
+apiRouter.use('/teacher', teacherRoutes);
+apiRouter.use('/student', studentRoutes);
 
-app.use('/api', (_req, res) => {
+apiRouter.use((_req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
+
+app.use('/api/v1', apiRouter);
+app.use('/api', apiRouter);
 
 app.use(errorHandler);
 
