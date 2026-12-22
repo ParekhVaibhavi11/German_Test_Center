@@ -12,6 +12,10 @@ export function fetchMyAttempts() {
   return apiClient.get('/attempts/my');
 }
 
+export function fetchAllResults() {
+  return apiClient.get('/attempts/all');
+}
+
 export function fetchAttemptDetail(attemptId) {
   return apiClient.get(`/attempts/${attemptId}`);
 }

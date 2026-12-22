@@ -21,6 +21,7 @@ import BatchesView from './BatchesView.jsx';
 import CategoriesView from './CategoriesView.jsx';
 import TestLibraryView from './TestLibraryView.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsView.jsx';
+import ResultsOverviewView from '../reports/ResultsOverviewView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -166,6 +167,7 @@ export default function AdminPortal({ user, onLogout }) {
           {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
           {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} />}
           {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}
+          {section === 'results' && <ResultsOverviewView key={`results-${refreshKey}`} />}
           {section === 'profile' && (
             <div className="portal-card" style={{ padding: 28, maxWidth: 640 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
@@ -199,7 +201,7 @@ export default function AdminPortal({ user, onLogout }) {
               </div>
             </div>
           )}
-          {!['users', 'teachers', 'students', 'batches', 'sessions', 'library', 'categories', 'profile'].includes(section) && (
+          {!['users', 'teachers', 'students', 'batches', 'sessions', 'library', 'categories', 'results', 'profile'].includes(section) && (
             <div className="portal-card" style={{ padding: 32 }}>
               <h2 style={{ marginTop: 0 }}>Coming Next</h2>
               <p style={{ color: '#6b7280', marginBottom: 0 }}>

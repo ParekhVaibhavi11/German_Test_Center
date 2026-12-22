@@ -232,9 +232,9 @@ function App() {
     if (activeAttempt?.id) {
       try {
         const answers =
-          typeof attemptService.getAnswers === 'function'
-            ? attemptService.getAnswers(currentTest, moduleId) || {}
-            : {};
+          moduleId === 'writing'
+            ? attemptService.getWritingResponses(currentTest.writing) || {}
+            : attemptService.getModuleAnswers(currentTest[moduleId]) || {};
         const subRes = await submitAttemptModule(activeAttempt.id, {
           module: moduleId,
           responses: answers,

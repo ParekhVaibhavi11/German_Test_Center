@@ -21,6 +21,7 @@ router.post(
   controller.submitModule
 );
 router.get('/my', requireRole('student'), controller.listMyAttempts);
+router.get('/all', requireRole('admin', 'teacher'), controller.listAllAttempts);
 router.get(
   '/review/queue',
   requireRole('teacher', 'admin'),

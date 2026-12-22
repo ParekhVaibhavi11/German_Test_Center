@@ -20,6 +20,11 @@ export const listMyAttempts = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+export const listAllAttempts = asyncHandler(async (req, res) => {
+  const result = await service.listAllAttemptsForRole(req.user);
+  res.json(result);
+});
+
 export const getAttempt = asyncHandler(async (req, res) => {
   const result = await service.getAttemptDetail(req.user, Number(req.params.attemptId));
   res.json(result);

@@ -1,7 +1,15 @@
-import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 import * as repo from './attempts.repository.js';
 
 export async function startOrResumeAttempt(user, { paperId, sessionId, mode }) {
+  // Enforce single attempt per scheduled exam session
+  if (mode === 'exam' && sessionId) {
+    const finalized = await repo.findFinalizedSessionAttempt(user.id, sessionId);
+    if (finalized) {
+      throw new ConflictError('You have already completed this exam session.');
+    }
+  }
+
   const existing = await repo.findActiveAttempt({
     userId: user.id,
     paperId,
@@ -28,8 +36,14 @@ export async function submitModuleForAttempt(user, attemptId, payload) {
   if (existing.user_id !== user.id && user.role !== 'admin') {
     throw new ForbiddenError('You do not own this attempt');
   }
+  if (existing.status !== 'in_progress') {
+    throw new ConflictError('This attempt has already been submitted.');
+  }
 
   const prevResponses = existing.responses_json || {};
+  if (prevResponses[payload.module]?.submittedAt) {
+    throw new ConflictError(`The ${payload.module} module has already been submitted.`);
+  }
   const nextResponses = {
     ...prevResponses,
     [payload.module]: {
@@ -68,6 +82,11 @@ export async function submitModuleForAttempt(user, attemptId, payload) {
 
 export async function listMyAttempts(user) {
   const attempts = await repo.findMyAttempts(user.id);
+  return { attempts };
+}
+
+export async function listAllAttemptsForRole(user) {
+  const attempts = await repo.findAllAttempts({ userId: user.id, role: user.role });
   return { attempts };
 }
 

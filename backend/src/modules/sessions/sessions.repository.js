@@ -213,7 +213,7 @@ export async function findStudentSessions(studentId) {
        att.started_at AS attempt_started_at,
        att.submitted_at AS attempt_submitted_at,
        CASE
-         WHEN att.status IN ('submitted', 'pending_review', 'graded') THEN TRUE
+         WHEN att.status IS NOT NULL THEN TRUE
          ELSE FALSE
        END AS attended
      FROM exam_sessions es
@@ -285,8 +285,7 @@ export async function findSessionParticipants(sessionId) {
        att.writing_score,
        att.writing_max,
        CASE
-         WHEN att.status IN ('submitted', 'pending_review', 'graded') THEN 'attended'
-         WHEN att.status = 'in_progress' THEN 'in_progress'
+         WHEN att.status IS NOT NULL THEN 'attended'
          ELSE 'not_attended'
        END AS attendance_status
      FROM exam_sessions es

@@ -1,5 +1,19 @@
 import { pool } from '../../config/db.js';
 
+export async function findFinalizedSessionAttempt(userId, sessionId) {
+  const { rows } = await pool.query(
+    `SELECT *
+     FROM attempts
+     WHERE user_id = $1
+       AND session_id = $2
+       AND status IN ('submitted', 'pending_review', 'graded')
+     ORDER BY submitted_at DESC NULLS LAST, started_at DESC
+     LIMIT 1`,
+    [userId, sessionId]
+  );
+  return rows[0] || null;
+}
+
 export async function findActiveAttempt({ userId, paperId, sessionId, mode }) {
   const params = [userId, paperId, mode];
   let sessionCond = 'AND a.session_id IS NULL';
@@ -192,6 +206,59 @@ export async function gradeAttemptWriting({
     [attemptId, writingScore, writingMax || null, writingFeedback || null, gradedBy]
   );
   return rows[0] || null;
+}
+
+export async function findAllAttempts({ userId, role }) {
+  const params = [];
+  let roleFilter = '';
+  if (role === 'teacher') {
+    params.push(userId);
+    roleFilter = `WHERE (
+      EXISTS (
+        SELECT 1 FROM exam_sessions es2
+        INNER JOIN batch_members tm ON tm.batch_id = es2.batch_id
+        WHERE es2.id = a.session_id AND tm.user_id = $1 AND tm.member_role = 'teacher'
+      )
+      OR EXISTS (
+        SELECT 1 FROM batch_members sm
+        INNER JOIN batch_members tm ON tm.batch_id = sm.batch_id
+        WHERE sm.user_id = a.user_id AND sm.member_role = 'student'
+          AND tm.user_id = $1 AND tm.member_role = 'teacher'
+      )
+    )`;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       a.id,
+       a.user_id,
+       u.name AS student_name,
+       u.email AS student_email,
+       a.paper_id,
+       tp.name AS paper_name,
+       tp.level AS paper_level,
+       a.session_id,
+       b.name AS batch_name,
+       a.mode,
+       a.status,
+       a.objective_score,
+       a.objective_max,
+       a.writing_score,
+       a.writing_max,
+       a.writing_feedback,
+       a.started_at,
+       a.submitted_at,
+       a.graded_at
+     FROM attempts a
+     INNER JOIN users u ON u.id = a.user_id
+     LEFT JOIN test_papers tp ON tp.id = a.paper_id
+     LEFT JOIN exam_sessions es ON es.id = a.session_id
+     LEFT JOIN batches b ON b.id = es.batch_id
+     ${roleFilter}
+     ORDER BY a.submitted_at DESC NULLS LAST, a.started_at DESC`,
+    params
+  );
+  return rows;
 }
 
 export async function isTeacherForAttempt(teacherId, attempt) {

@@ -23,6 +23,7 @@ import TeacherStudentsView from './TeacherStudentsView.jsx';
 import TestLibraryView from '../admin/TestLibraryView.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsView.jsx';
 import WritingReviewView from './WritingReviewView.jsx';
+import ResultsOverviewView from '../reports/ResultsOverviewView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -115,6 +116,8 @@ export default function TeacherPortal({ user, onLogout }) {
         return <ExamSessionsView />;
       case 'writing':
         return <WritingReviewView />;
+      case 'results':
+        return <ResultsOverviewView />;
       case 'library':
         return <TestLibraryView />;
       case 'profile':
