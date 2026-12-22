@@ -3,15 +3,49 @@ import path from 'node:path';
 import { pool } from '../../config/db.js';
 import { TESTS_ROOT, computePackageHash, readJsonClean, resolvePaperDir, validatePackage } from './packageUtils.js';
 
+async function getStudentAllowedLevels(userId) {
+  const { rows: userRows } = await pool.query(
+    'SELECT course_level FROM users WHERE id = $1',
+    [userId]
+  );
+  const individualLevel = userRows[0]?.course_level;
+  if (individualLevel && ['A1', 'A2'].includes(individualLevel)) {
+    return [individualLevel];
+  }
+
+  const { rows } = await pool.query(
+    `SELECT DISTINCT b.level
+     FROM batches b
+     INNER JOIN batch_members bm ON bm.batch_id = b.id
+     WHERE bm.user_id = $1
+       AND bm.member_role = 'student'
+       AND b.is_active = TRUE`,
+    [userId]
+  );
+  return rows.map((r) => r.level).filter((lvl) => ['A1', 'A2'].includes(lvl));
+}
+
 export async function listLibraryCategories(req, res) {
   try {
     const { level } = req.query;
+    const isStudent = req.user.role === 'student';
+    const allowedLevels = isStudent ? await getStudentAllowedLevels(req.user.id) : null;
+
+    if (isStudent && allowedLevels.length === 0) {
+      return res.json({ categories: [], allowedLevels: [] });
+    }
+
     const params = [];
-    let where = '';
+    const conditions = [];
+    if (isStudent) {
+      params.push(allowedLevels);
+      conditions.push(`level = ANY($${params.length}::text[])`);
+    }
     if (level && ['A1', 'A2'].includes(level)) {
       params.push(level);
-      where = 'WHERE level = $1';
+      conditions.push(`level = $${params.length}`);
     }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await pool.query(
       `SELECT id, level, name, slug
        FROM test_categories
@@ -19,7 +53,10 @@ export async function listLibraryCategories(req, res) {
        ORDER BY level ASC, name ASC`,
       params
     );
-    return res.json({ categories: rows });
+    return res.json({
+      categories: rows,
+      ...(isStudent ? { allowedLevels } : {}),
+    });
   } catch (err) {
     console.error('List library categories error:', err);
     return res.status(500).json({ error: 'Failed to load categories' });
@@ -30,12 +67,19 @@ export async function listLibrary(req, res) {
   try {
     const { status, level, categoryId, q } = req.query;
     const isStudent = req.user.role === 'student';
+    const allowedLevels = isStudent ? await getStudentAllowedLevels(req.user.id) : null;
+
+    if (isStudent && allowedLevels.length === 0) {
+      return res.json({ papers: [], allowedLevels: [] });
+    }
 
     const conditions = [];
     const params = [];
 
     if (isStudent) {
       conditions.push(`tp.status = 'published'`);
+      params.push(allowedLevels);
+      conditions.push(`tp.level = ANY($${params.length}::text[])`);
     } else if (status && ['draft', 'published', 'archived'].includes(status)) {
       params.push(status);
       conditions.push(`tp.status = $${params.length}`);
@@ -137,6 +181,7 @@ export async function listLibrary(req, res) {
     return res.json({
       papers: papersWithModules,
       counts: countsRes.rows[0],
+      ...(isStudent ? { allowedLevels } : {}),
     });
   } catch (err) {
     console.error('List library error:', err);
@@ -391,20 +436,24 @@ export async function getPaperBundle(req, res) {
     }
     const paper = paperRows[0];
 
-    if (req.user.role === 'student' && paper.status !== 'published') {
-      const { rows: assigned } = await pool.query(
-        `SELECT 1
-         FROM exam_sessions es
-         INNER JOIN batch_members bm
-           ON bm.batch_id = es.batch_id AND bm.user_id = $1 AND bm.member_role = 'student'
-         WHERE es.paper_id = $2
-           AND es.status <> 'cancelled'
-           AND es.is_active = TRUE
-         LIMIT 1`,
-        [req.user.id, id]
-      );
-      if (assigned.length === 0) {
-        return res.status(403).json({ error: 'This test paper is not available for you' });
+    if (req.user.role === 'student') {
+      const allowedLevels = await getStudentAllowedLevels(req.user.id);
+      const canPractice = paper.status === 'published' && allowedLevels.includes(paper.level);
+      if (!canPractice) {
+        const { rows: assigned } = await pool.query(
+          `SELECT 1
+           FROM exam_sessions es
+           INNER JOIN batch_members bm
+             ON bm.batch_id = es.batch_id AND bm.user_id = $1 AND bm.member_role = 'student'
+           WHERE es.paper_id = $2
+             AND es.status <> 'cancelled'
+             AND es.is_active = TRUE
+           LIMIT 1`,
+          [req.user.id, id]
+        );
+        if (assigned.length === 0) {
+          return res.status(403).json({ error: 'This test paper is not available for your assigned course' });
+        }
       }
     }
 

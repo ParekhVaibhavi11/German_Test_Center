@@ -164,7 +164,7 @@ export function WritingExam({
           title="Submit writing module?"
           onClose={() => setConfirmSubmitOpen(false)}
         >
-          <p style={{ margin: '0 0 20px 0', color: '#4b5563', lineHeight: 1.55 }}>
+          <p style={{ margin: '0 0 20px 0', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
             Are you sure you want to submit this module? You will not be able to change your answers afterwards.
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>

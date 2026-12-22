@@ -4,6 +4,14 @@ import App from './App.jsx';
 import { AppProviders } from './app/providers.jsx';
 import './styles/index.css';
 
+try {
+  if (localStorage.getItem('bff_theme') === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+} catch {
+  // ignore storage errors
+}
+
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);

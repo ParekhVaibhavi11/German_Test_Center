@@ -81,11 +81,11 @@ export default function TeacherBatchesView({ onSelectBatch }) {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: '#6b7280' }}>Loading batches...</td>
+                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Loading batches...</td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: '#6b7280' }}>
+                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
                   {batches.length === 0 ? 'No batches assigned yet.' : 'No batches match your search.'}
                 </td>
               </tr>
@@ -93,13 +93,13 @@ export default function TeacherBatchesView({ onSelectBatch }) {
               filtered.map((b) => (
                 <tr key={b.id}>
                   <td>
-                    <div style={{ fontWeight: 600, color: '#111827' }}>{b.name}</div>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{b.name}</div>
                     {b.description && (
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{b.description}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{b.description}</div>
                     )}
                   </td>
                   <td><span className="portal-pill">{b.level}</span></td>
-                  <td style={{ color: '#4b5563' }}>{b.timing || '-'}</td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{b.timing || '-'}</td>
                   <td>{b.student_count ?? 0}</td>
                   <td>{b.is_active ? 'Active' : 'Inactive'}</td>
                   <td style={{ textAlign: 'right' }}>

@@ -197,7 +197,7 @@ export default function WritingReviewView() {
     const onFocus = () => {
       fetchWritingReviewQueue()
         .then((res) => setQueue(res.queue || []))
-        .catch(() => {});
+        .catch(() => { });
     };
     window.addEventListener('focus', onFocus);
     const timer = setInterval(onFocus, 20000);
@@ -264,7 +264,7 @@ export default function WritingReviewView() {
         <button
           type="button"
           className="portal-back-btn"
-          style={{ color: '#4f46e5', paddingLeft: 0, marginBottom: 10 }}
+          style={{ color: 'var(--accent-blue)', paddingLeft: 0, marginBottom: 10 }}
           onClick={() => setSelected(null)}
         >
           <ChevronLeft size={15} />
@@ -288,7 +288,7 @@ export default function WritingReviewView() {
         {error && <div className="auth-alert error">{error}</div>}
 
         {loadingPaper ? (
-          <div className="portal-section-card" style={{ color: '#6b7280', marginBottom: 16 }}>
+          <div className="portal-section-card" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
             Loading writing questions and answers...
           </div>
         ) : (
@@ -306,18 +306,18 @@ export default function WritingReviewView() {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#111827' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)' }}>
                       {qItem.qLabel} — {qItem.title}
                     </div>
                     {qItem.instruction && (
-                      <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
                         {qItem.instruction}
                       </div>
                     )}
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#374151' }}>
+                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                       Marks:
                     </label>
                     <input
@@ -331,7 +331,7 @@ export default function WritingReviewView() {
                       onChange={(e) => updateQuestionMark(idx, 'score', e.target.value)}
                       required
                     />
-                    <span style={{ color: '#6b7280', fontWeight: 600 }}>/</span>
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>/</span>
                     <input
                       type="number"
                       min={1}
@@ -347,7 +347,7 @@ export default function WritingReviewView() {
 
                 {qItem.type === 'form' ? (
                   qItem.formRows.length === 0 ? (
-                    <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
                       No form answers submitted.
                     </div>
                   ) : (
@@ -372,11 +372,11 @@ export default function WritingReviewView() {
                             return (
                               <tr key={row.q}>
                                 <td style={{ fontWeight: 700 }}>Q{row.q}</td>
-                                <td style={{ color: '#374151' }}>{row.label}</td>
+                                <td style={{ color: 'var(--text-secondary)' }}>{row.label}</td>
                                 <td style={{ fontWeight: 600, color: isEmpty ? '#9ca3af' : '#111827' }}>
                                   {isEmpty ? <em>Empty</em> : row.given}
                                 </td>
-                                <td style={{ fontWeight: 600, color: '#065f46' }}>{row.correct || '-'}</td>
+                                <td style={{ fontWeight: 600, color: 'var(--text-success)' }}>{row.correct || '-'}</td>
                                 <td>
                                   <span className={`portal-badge ${statusTone}`}>
                                     <span className="portal-status-dot" />
@@ -393,8 +393,8 @@ export default function WritingReviewView() {
                 ) : (
                   <div
                     style={{
-                      background: '#f8fafc',
-                      border: '1px solid #e5e7eb',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-color)',
                       borderRadius: 8,
                       padding: 14,
                       whiteSpace: 'pre-wrap',
@@ -411,7 +411,7 @@ export default function WritingReviewView() {
 
             <div className="portal-section-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
                   Total Writing Score
                 </div>
                 <span className="portal-pill" style={{ fontSize: '0.95rem' }}>
@@ -499,7 +499,7 @@ export default function WritingReviewView() {
               <tr><td colSpan={6}>Loading writing review queue...</td></tr>
             ) : filteredQueue.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ color: '#6b7280' }}>
+                <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
                   {queue.length === 0
                     ? 'No writing submissions awaiting review.'
                     : 'No submissions match your filters.'}
@@ -510,11 +510,11 @@ export default function WritingReviewView() {
                 <tr key={item.id}>
                   <td>
                     <div style={{ fontWeight: 600 }}>{item.student_name}</div>
-                    <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{item.student_email}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{item.student_email}</div>
                   </td>
                   <td>{item.paper_name || item.paper_id}</td>
                   <td>{item.batch_name || 'Practice'}</td>
-                  <td style={{ color: '#6b7280', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                     {formatDateTime(item.submitted_at)}
                   </td>
                   <td>

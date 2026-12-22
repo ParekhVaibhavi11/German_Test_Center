@@ -25,6 +25,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [showCreate, setShowCreate] = useState(false);
   const [manageUser, setManageUser] = useState(null);
+  const [approveTarget, setApproveTarget] = useState(null);
   const [createForm, setCreateForm] = useState({
     username: '',
     name: '',
@@ -33,6 +34,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     qualification: '',
     password: '',
     role: 'student',
+    courseLevel: 'A1',
   });
   const [error, setError] = useState('');
 
@@ -104,13 +106,32 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     }
   };
 
-  const handleStatusChange = async (userId, status) => {
+  const handleStatusChange = async (userId, status, courseLevel) => {
     setOpenMenuId(null);
-    await apiRequest(`/admin/users/${userId}/status`, {
+    const body = { status };
+    if (courseLevel !== undefined) {
+      body.courseLevel = courseLevel || null;
+    }
+    const res = await apiRequest(`/admin/users/${userId}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(body),
     });
-    applyRowUpdate(userId, { status });
+    applyRowUpdate(userId, {
+      status,
+      ...(res?.user?.course_level !== undefined ? { course_level: res.user.course_level } : {}),
+    });
+  };
+
+  const handleConfirmApprove = async (e) => {
+    e.preventDefault();
+    if (!approveTarget) return;
+    setError('');
+    try {
+      await handleStatusChange(approveTarget.user.id, 'approved', approveTarget.courseLevel);
+      setApproveTarget(null);
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const handleRoleChange = async (userId, role) => {
@@ -134,6 +155,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       address: u.address || '',
       subject: u.subject || '',
       role: u.role || 'student',
+      courseLevel: u.course_level || '',
       status: u.status || 'approved',
       batchIds: (u.batches || []).map((b) => b.id),
     });
@@ -177,7 +199,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
         body: JSON.stringify(createForm),
       });
       setShowCreate(false);
-      setCreateForm({ username: '', name: '', email: '', mobile: '', qualification: '', password: '', role: 'student' });
+      setCreateForm({ username: '', name: '', email: '', mobile: '', qualification: '', password: '', role: 'student', courseLevel: 'A1' });
       loadUsers();
     } catch (err) {
       setError(err.message);
@@ -223,7 +245,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
           justifyContent: 'space-between',
           gap: 12,
           flexWrap: 'wrap',
-          borderBottom: '1px solid #e5e7eb',
+          borderBottom: '1px solid var(--border-color)',
           marginBottom: 16,
           paddingBottom: 6,
         }}
@@ -296,17 +318,22 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                       <span className="portal-avatar">{getInitials(u.name)}</span>
                       <div>
                         <div style={{ fontWeight: 600 }}>{u.name}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{u.email}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{u.email}</div>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <span className="portal-badge indigo">{u.role}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="portal-badge indigo">{u.role}</span>
+                      {u.role === 'student' && u.course_level && (
+                        <span className="portal-badge green">{u.course_level}</span>
+                      )}
+                    </div>
                   </td>
                   <td>
                     {u.batches?.length > 0
                       ? u.batches.map((b) => b.name).join(', ')
-                      : <span style={{ color: '#9ca3af' }}>Unassigned</span>}
+                      : <span style={{ color: 'var(--text-muted)' }}>Unassigned</span>}
                   </td>
                   <td>
                     <span
@@ -316,7 +343,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                       {u.status}
                     </span>
                   </td>
-                  <td style={{ color: '#6b7280', fontSize: '0.8rem' }}>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                     {new Date(u.created_at).toLocaleDateString()}
                   </td>
                   <td>
@@ -335,7 +362,18 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                             Manage User
                           </button>
                           {u.status !== 'approved' && (
-                            <button type="button" className="portal-menu-item" onClick={() => handleStatusChange(u.id, 'approved')}>
+                            <button
+                              type="button"
+                              className="portal-menu-item"
+                              onClick={() => {
+                                if (u.role === 'student') {
+                                  setOpenMenuId(null);
+                                  setApproveTarget({ user: u, courseLevel: u.course_level || 'A1' });
+                                } else {
+                                  handleStatusChange(u.id, 'approved');
+                                }
+                              }}
+                            >
                               Approve User
                             </button>
                           )}
@@ -408,6 +446,20 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                     <option value="rejected">Rejected / Deactivated</option>
                   </select>
                 </div>
+                {manageUser.role === 'student' && (
+                  <div className="auth-field">
+                    <label>Student Course (Priority over Batch)</label>
+                    <select
+                      className="auth-input"
+                      value={manageUser.courseLevel}
+                      onChange={(e) => setManageUser({ ...manageUser, courseLevel: e.target.value })}
+                    >
+                      <option value="">Use Batch Level</option>
+                      <option value="A1">A1</option>
+                      <option value="A2">A2</option>
+                    </select>
+                  </div>
+                )}
                 <div className="auth-field">
                   <label>Qualification</label>
                   <input className="auth-input" placeholder="e.g. MA German / Graduate" value={manageUser.qualification} onChange={(e) => setManageUser({ ...manageUser, qualification: e.target.value })} />
@@ -437,8 +489,8 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                           gap: 6,
                           padding: '6px 10px',
                           borderRadius: 8,
-                          border: `1px solid ${checked ? '#4f46e5' : '#d1d5db'}`,
-                          background: checked ? '#eef2ff' : '#ffffff',
+                          border: `1px solid ${checked ? 'var(--accent-blue)' : 'var(--border-strong)'}`,
+                          background: checked ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
                           fontSize: '0.82rem',
                           cursor: 'pointer',
                         }}
@@ -494,6 +546,20 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                     <option value="admin">Admin</option>
                   </select>
                 </div>
+                {createForm.role === 'student' && (
+                  <div className="auth-field">
+                    <label>Student Course</label>
+                    <select
+                      className="auth-input"
+                      value={createForm.courseLevel}
+                      onChange={(e) => setCreateForm({ ...createForm, courseLevel: e.target.value })}
+                    >
+                      <option value="">Use Batch Level</option>
+                      <option value="A1">A1</option>
+                      <option value="A2">A2</option>
+                    </select>
+                  </div>
+                )}
                 <div className="auth-field">
                   <label>Password</label>
                   <input className="auth-input" type="password" required value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} />
@@ -502,6 +568,39 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
                 <button type="button" className="portal-btn-outline" onClick={() => setShowCreate(false)}>Cancel</button>
                 <button type="submit" className="portal-btn-primary">Create</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {approveTarget && (
+        <div className="portal-modal-backdrop" onClick={() => setApproveTarget(null)}>
+          <div className="portal-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <h3>Approve Student — {approveTarget.user.name}</h3>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
+              Select the student&apos;s individual course level. Individual course takes priority over batch level.
+            </p>
+            <form onSubmit={handleConfirmApprove}>
+              <div className="auth-field">
+                <label>Course Level</label>
+                <select
+                  className="auth-input"
+                  value={approveTarget.courseLevel}
+                  onChange={(e) => setApproveTarget({ ...approveTarget, courseLevel: e.target.value })}
+                >
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                  <option value="">Use Batch Level</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
+                <button type="button" className="portal-btn-outline" onClick={() => setApproveTarget(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="portal-btn-primary">
+                  Approve Student
+                </button>
               </div>
             </form>
           </div>

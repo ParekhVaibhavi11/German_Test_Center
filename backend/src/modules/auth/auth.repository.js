@@ -30,7 +30,7 @@ export async function findUserByEmailOrUsername(identifier, client) {
 
 export async function findUserProfileById(id, client) {
   const { rows } = await getDb(client).query(
-    `SELECT id, username, name, email, mobile, qualification, address, subject, role, status, is_verified, created_at
+    `SELECT id, username, name, email, mobile, qualification, address, subject, role, course_level, status, is_verified, created_at
      FROM users WHERE id = $1`,
     [id]
   );

@@ -16,16 +16,16 @@ export function StatusState({ type = 'loading', title, message, onRetry }) {
       style={{
         padding: '32px 24px',
         textAlign: 'center',
-        background: '#ffffff',
+        background: 'var(--bg-surface)',
         borderRadius: '12px',
-        border: '1px solid #e5e7eb',
-        color: '#374151',
+        border: '1px solid var(--border-color)',
+        color: 'var(--text-secondary)',
       }}
     >
-      <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem', color: '#111827' }}>
+      <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem', color: 'var(--text-primary)' }}>
         {title || resolved.title}
       </h3>
-      <p style={{ margin: 0, fontSize: '0.9rem', color: '#6b7280' }}>
+      <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
         {message || resolved.message}
       </p>
       {onRetry && (

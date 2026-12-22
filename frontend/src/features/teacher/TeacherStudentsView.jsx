@@ -97,17 +97,17 @@ export default function TeacherStudentsView({ initialBatchId = '' }) {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={4} style={{ textAlign: 'center', color: '#6b7280' }}>Loading students...</td>
+                <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Loading students...</td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} style={{ textAlign: 'center', color: '#6b7280' }}>No students found.</td>
+                <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No students found.</td>
               </tr>
             ) : (
               filtered.map((s) => (
                 <tr key={s.id}>
-                  <td style={{ fontWeight: 600, color: '#111827' }}>{s.name}</td>
-                  <td style={{ color: '#4b5563' }}>{s.email}</td>
+                  <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.name}</td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{s.email}</td>
                   <td>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {(s.batches || []).map((b) => (

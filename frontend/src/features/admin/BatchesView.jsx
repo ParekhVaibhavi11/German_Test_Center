@@ -194,15 +194,15 @@ export default function BatchesView() {
                         <div>
                           <div style={{ fontWeight: 600 }}>{b.name}</div>
                           {b.description && (
-                            <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{b.description}</div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{b.description}</div>
                           )}
                         </div>
                       </div>
                     </td>
                     <td><span className="portal-badge indigo">{b.level}</span></td>
-                    <td style={{ color: '#4b5563', fontSize: '0.82rem' }}>{b.timing || <span style={{ color: '#9ca3af' }}>Not set</span>}</td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>{b.timing || <span style={{ color: 'var(--text-muted)' }}>Not set</span>}</td>
                     <td>{students.length}</td>
-                    <td>{teachers.map((t) => t.name).join(', ') || <span style={{ color: '#9ca3af' }}>None</span>}</td>
+                    <td>{teachers.map((t) => t.name).join(', ') || <span style={{ color: 'var(--text-muted)' }}>None</span>}</td>
                     <td>
                       <span className={`portal-badge ${b.is_active ? 'green' : 'gray'}`}>
                         {b.is_active ? 'Active' : 'Archived'}
@@ -337,9 +337,9 @@ export default function BatchesView() {
               <button type="submit" className="portal-btn-primary">Assign</button>
             </form>
 
-            <div style={{ maxHeight: 280, overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: 8 }}>
+            <div style={{ maxHeight: 280, overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 8 }}>
               {(manageBatch.members || []).length === 0 ? (
-                <div style={{ padding: 16, color: '#6b7280', fontSize: '0.875rem' }}>No members assigned yet.</div>
+                <div style={{ padding: 16, color: 'var(--text-muted)', fontSize: '0.875rem' }}>No members assigned yet.</div>
               ) : (
                 manageBatch.members.map((m) => (
                   <div
@@ -349,12 +349,12 @@ export default function BatchesView() {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       padding: '10px 14px',
-                      borderBottom: '1px solid #f3f4f6',
+                      borderBottom: '1px solid var(--border-color)',
                     }}
                   >
                     <div>
                       <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{m.name}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                         {m.email} &bull; <span className="portal-badge indigo">{m.member_role}</span>
                       </div>
                     </div>

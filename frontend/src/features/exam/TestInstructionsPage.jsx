@@ -97,7 +97,7 @@ export default function TestInstructionsPage({
   const targetLabel = isSingle ? MODULE_INFO[targetModule]?.label || targetModule : 'Full Exam';
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '28px 20px' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg-subtle)', padding: '28px 20px' }}>
       <div style={{ maxWidth: 860, margin: '0 auto' }}>
         <button type="button" className="portal-back-btn" onClick={onBack}>
           <ArrowLeft size={14} />
@@ -113,15 +113,15 @@ export default function TestInstructionsPage({
             )}
           </div>
 
-          <h1 style={{ margin: '0 0 6px 0', fontSize: '1.5rem', fontWeight: 800, color: '#111827' }}>
+          <h1 style={{ margin: '0 0 6px 0', fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-primary)' }}>
             {title}
           </h1>
           {paperName && paperName !== title && (
-            <div style={{ fontSize: '0.85rem', color: '#4b5563', marginBottom: 6 }}>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
               Assigned Paper: <strong>{paperName}</strong>
             </div>
           )}
-          <p style={{ margin: '0 0 22px 0', fontSize: '0.9rem', color: '#6b7280' }}>
+          <p style={{ margin: '0 0 22px 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
             Please review the complete test structure, module details, and exam rules carefully before you begin.
           </p>
 
@@ -138,7 +138,7 @@ export default function TestInstructionsPage({
                 <Clock size={14} />
                 Total Duration
               </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {totalMinutes > 0 ? `${totalMinutes} minutes` : 'Timed by module'}
               </div>
             </div>
@@ -148,7 +148,7 @@ export default function TestInstructionsPage({
                 <ShieldAlert size={14} />
                 Modules Included
               </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {includedModules.length} {includedModules.length === 1 ? 'module' : 'modules'}
               </div>
             </div>
@@ -158,7 +158,7 @@ export default function TestInstructionsPage({
                 <ListChecks size={14} />
                 Questions &amp; Tasks
               </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {totalItems > 0 ? `${totalItems} items` : 'See modules'}
               </div>
             </div>
@@ -168,7 +168,7 @@ export default function TestInstructionsPage({
                 <Maximize2 size={14} />
                 Display Mode
               </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Fullscreen required
               </div>
             </div>
@@ -192,7 +192,7 @@ export default function TestInstructionsPage({
                   <div
                     key={modKey}
                     style={{
-                      border: '1px solid #e5e7eb',
+                      border: '1px solid var(--border-color)',
                       borderRadius: 12,
                       padding: '14px 16px',
                       background: '#fcfcfd',
@@ -213,11 +213,11 @@ export default function TestInstructionsPage({
                           <Icon size={16} />
                         </span>
                         <div>
-                          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#111827' }}>
+                          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                             {idx + 1}. {modData.title || info.label}
                           </div>
                           {modData.subtitle && (
-                            <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                               {modData.subtitle}
                             </div>
                           )}
@@ -237,13 +237,13 @@ export default function TestInstructionsPage({
                     </div>
 
                     {modData.intro && (
-                      <p style={{ margin: '0 0 10px 0', fontSize: '0.84rem', color: '#374151', lineHeight: 1.55 }}>
+                      <p style={{ margin: '0 0 10px 0', fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
                         {modData.intro}
                       </p>
                     )}
 
                     {modKey === 'listening' && (modData.audioMode || modData.readingTimeSeconds) && (
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280', marginBottom: sections.length > 0 ? 8 : 0 }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: sections.length > 0 ? 8 : 0 }}>
                         Audio mode: <strong>{modData.audioMode === 'perTask' ? 'Per-part audio' : 'Single audio track'}</strong>
                         {modData.readingTimeSeconds ? ` • Reading time: ${modData.readingTimeSeconds}s` : ''}
                       </div>
@@ -264,16 +264,16 @@ export default function TestInstructionsPage({
                               key={`${modKey}-sec-${sIdx}`}
                               style={{
                                 padding: '8px 10px',
-                                background: '#ffffff',
-                                border: '1px solid #e5e7eb',
+                                background: 'var(--bg-surface)',
+                                border: '1px solid var(--border-color)',
                                 borderRadius: 8,
                                 fontSize: '0.8rem',
                               }}
                             >
-                              <div style={{ fontWeight: 600, color: '#111827' }}>
+                              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                                 {sec.title || sec.passageTitle || `Part ${sIdx + 1}`}
                               </div>
-                              <div style={{ color: '#6b7280', marginTop: 2 }}>
+                              <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
                                 {[sec.source, qCount > 0 ? `${qCount} Qs` : null].filter(Boolean).join(' • ') || 'Objective section'}
                               </div>
                             </div>
@@ -295,16 +295,16 @@ export default function TestInstructionsPage({
                             key={`${modKey}-task-${task.id || tIdx}`}
                             style={{
                               padding: '8px 10px',
-                              background: '#ffffff',
-                              border: '1px solid #e5e7eb',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
                               borderRadius: 8,
                               fontSize: '0.8rem',
                             }}
                           >
-                            <div style={{ fontWeight: 600, color: '#111827' }}>
+                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                               {task.title || `Task ${tIdx + 1}`}
                             </div>
-                            <div style={{ color: '#6b7280', marginTop: 2 }}>
+                            <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
                               {task.formTitle || (task.type ? `Type: ${task.type}` : 'Writing task')}
                             </div>
                           </div>
@@ -319,8 +319,8 @@ export default function TestInstructionsPage({
 
           <div
             style={{
-              background: '#f9fafb',
-              border: '1px solid #e5e7eb',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-color)',
               borderRadius: 12,
               padding: '16px 18px',
               marginBottom: 20,
@@ -329,7 +329,7 @@ export default function TestInstructionsPage({
             <h2 className="portal-section-title" style={{ fontSize: '0.95rem', marginBottom: 8 }}>
               Important Instructions
             </h2>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.875rem', color: '#374151', lineHeight: 1.7 }}>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
               <li>The exam runs in <strong>fullscreen mode</strong>. Exiting fullscreen may trigger a warning lock.</li>
               <li>Once you start a module, the countdown timer begins and auto-submits when time expires.</li>
               <li>For <strong>Listening</strong>, audio playback is restricted according to exam rules.</li>
@@ -343,7 +343,7 @@ export default function TestInstructionsPage({
               alignItems: 'center',
               gap: 10,
               fontSize: '0.875rem',
-              color: '#111827',
+              color: 'var(--text-primary)',
               fontWeight: 600,
               marginBottom: 20,
               cursor: 'pointer',

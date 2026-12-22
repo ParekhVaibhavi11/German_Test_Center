@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import UsersView from './UsersView.jsx';
+import PortalNavbarActions from '../../components/common/PortalNavbarActions.jsx';
 import BatchesView from './BatchesView.jsx';
 import CategoriesView from './CategoriesView.jsx';
 import TestLibraryView from './TestLibraryView.jsx';
@@ -129,6 +130,8 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
             Refresh
           </button>
 
+          <PortalNavbarActions user={user} />
+
           <div className="portal-menu-wrap">
             <button
               type="button"
@@ -148,8 +151,8 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
             {profileMenuOpen && (
               <div className="portal-menu-dropdown" style={{ minWidth: 215 }}>
                 <div className="portal-menu-header">
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#111827' }}>{user.name}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{user.email}</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)' }}>{user.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user.email}</div>
                 </div>
                 <button
                   type="button"
@@ -223,7 +226,7 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
           {!['users', 'teachers', 'students', 'batches', 'sessions', 'library', 'categories', 'results', 'analysis', 'history', 'profile'].includes(section) && (
             <div className="portal-card" style={{ padding: 32 }}>
               <h2 style={{ marginTop: 0 }}>Coming Next</h2>
-              <p style={{ color: '#6b7280', marginBottom: 0 }}>
+              <p style={{ color: 'var(--text-muted)', marginBottom: 0 }}>
                 This section ({section}) will be built next after you verify Users &amp; Approvals.
               </p>
             </div>

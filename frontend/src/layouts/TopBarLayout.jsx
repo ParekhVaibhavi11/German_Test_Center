@@ -3,15 +3,15 @@ import { LogOut } from 'lucide-react';
 
 export function TopBarLayout({ user, onLogout, children }) {
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--bg-subtle)' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '10px 24px',
-          background: '#ffffff',
-          borderBottom: '1px solid #e5e7eb',
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border-color)',
           fontSize: '0.875rem',
         }}
       >
@@ -27,9 +27,9 @@ export function TopBarLayout({ user, onLogout, children }) {
             gap: '6px',
             padding: '6px 12px',
             borderRadius: '8px',
-            border: '1px solid #d1d5db',
-            background: '#ffffff',
-            color: '#111827',
+            border: '1px solid var(--border-strong)',
+            background: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
             cursor: 'pointer',
             fontWeight: 600,
           }}

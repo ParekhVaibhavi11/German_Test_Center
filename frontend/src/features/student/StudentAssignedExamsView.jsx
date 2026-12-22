@@ -114,7 +114,7 @@ export default function StudentAssignedExamsView({ onStartExam }) {
               <tr><td colSpan={7}>Loading assigned exams...</td></tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ color: '#6b7280', padding: '24px 16px' }}>
+                <td colSpan={7} style={{ color: 'var(--text-muted)', padding: '24px 16px' }}>
                   <CalendarClock size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
                   {sessions.length === 0 ? 'No exams scheduled for your batch yet.' : 'No exams match your filters.'}
                 </td>
@@ -139,18 +139,18 @@ export default function StudentAssignedExamsView({ onStartExam }) {
                           <ClipboardList size={16} />
                         </span>
                         <div>
-                          <div style={{ fontWeight: 600, color: '#111827' }}>{s.title}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.title}</div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             {s.paper_level || s.batch_level}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td style={{ color: '#4b5563' }}>{s.batch_name}</td>
-                    <td style={{ color: '#4b5563', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-secondary)' }}>{s.batch_name}</td>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
                       {formatDateTime(s.start_time)}
                     </td>
-                    <td style={{ color: '#4b5563', fontSize: '0.85rem' }}>
+                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                       {s.duration_minutes} min
                     </td>
                     <td>

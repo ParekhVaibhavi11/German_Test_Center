@@ -147,11 +147,11 @@ export default function StudentTestLibraryView({
       )}
 
       {loading ? (
-        <div className="portal-section-card" style={{ color: '#6b7280' }}>
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
           Loading tests...
         </div>
       ) : groups.length === 0 ? (
-        <div className="portal-section-card" style={{ color: '#6b7280' }}>
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
           No published {level} tests found.
         </div>
       ) : (

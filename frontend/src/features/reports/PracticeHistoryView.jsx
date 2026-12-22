@@ -195,7 +195,7 @@ export default function PracticeHistoryView({ role = 'admin' }) {
               </tr>
             ) : attempts.length === 0 ? (
               <tr>
-                <td colSpan={isStudent ? 7 : 8} style={{ color: '#6b7280', padding: '24px 16px' }}>
+                <td colSpan={isStudent ? 7 : 8} style={{ color: 'var(--text-muted)', padding: '24px 16px' }}>
                   <History size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
                   No attempts found for the selected filters.
                 </td>
@@ -219,24 +219,24 @@ export default function PracticeHistoryView({ role = 'admin' }) {
                   <tr key={a.id}>
                     {!isStudent && (
                       <td>
-                        <div style={{ fontWeight: 600, color: '#111827' }}>{a.student_name}</div>
-                        <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>{a.student_email}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.student_name}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{a.student_email}</div>
                       </td>
                     )}
                     <td>
-                      <div style={{ fontWeight: 600, color: '#111827' }}>{a.paper_name || a.paper_id}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.paper_name || a.paper_id}</div>
                       {paperSub && (
-                        <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>{paperSub}</div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{paperSub}</div>
                       )}
                     </td>
-                    <td style={{ textTransform: 'capitalize', color: '#4b5563', whiteSpace: 'nowrap' }}>
+                    <td style={{ textTransform: 'capitalize', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                       {a.mode}
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ fontWeight: 700, color: '#111827' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                         {formatScore(a.total_score)} / {formatScore(a.total_max)}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         Obj {formatScore(a.objective_score)}/{formatScore(a.objective_max)} · Wri {writingText}
                       </div>
                     </td>
@@ -256,7 +256,7 @@ export default function PracticeHistoryView({ role = 'admin' }) {
                         {badge.label}
                       </span>
                     </td>
-                    <td style={{ color: '#6b7280', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                       {formatDateTime(a.submitted_at || a.started_at)}
                     </td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>

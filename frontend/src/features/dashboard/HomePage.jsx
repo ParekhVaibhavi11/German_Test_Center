@@ -59,7 +59,7 @@ export function HomePage({ profile, selectedTest, moduleStatuses, onStart, onCha
                     </button>
                   </>
                 ) : (
-                  <span className="portal-badge" style={{ background: '#f1f5f9', color: '#64748b', border: '1px solid #cbd5e1', padding: '8px 14px', borderRadius: '8px', fontSize: '0.85rem' }}>
+                  <span className="portal-badge" style={{ background: 'var(--bg-subtle)', color: 'var(--text-muted)', border: '1px solid var(--border-strong)', padding: '8px 14px', borderRadius: '8px', fontSize: '0.85rem' }}>
                     🔒 Report locked until all modules are completed ({completedCount}/{activeModules.length})
                   </span>
                 )}

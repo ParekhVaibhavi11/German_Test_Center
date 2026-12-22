@@ -98,8 +98,8 @@ function App() {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '10px 24px',
-        background: '#ffffff',
-        borderBottom: '1px solid #e5e7eb',
+        background: 'var(--bg-surface)',
+        borderBottom: '1px solid var(--border-color)',
         fontSize: '0.875rem',
       }}
     >
@@ -115,9 +115,9 @@ function App() {
           gap: '6px',
           padding: '6px 12px',
           borderRadius: '8px',
-          border: '1px solid #d1d5db',
-          background: '#ffffff',
-          color: '#111827',
+          border: '1px solid var(--border-strong)',
+          background: 'var(--bg-surface)',
+          color: 'var(--text-primary)',
           cursor: 'pointer',
           fontWeight: 600,
         }}
@@ -130,15 +130,15 @@ function App() {
 
   if (authUser.role === 'student' && authUser.status === 'pending') {
     return (
-      <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+      <div style={{ minHeight: '100vh', background: 'var(--bg-subtle)' }}>
         {topBar}
-        <div style={{ maxWidth: 540, margin: '48px auto', padding: '28px', background: '#ffffff', borderRadius: 16, border: '1px solid #e5e7eb' }}>
+        <div style={{ maxWidth: 540, margin: '48px auto', padding: '28px', background: 'var(--bg-surface)', borderRadius: 16, border: '1px solid var(--border-color)' }}>
           <h2 style={{ marginTop: 0 }}>Profile &amp; Approval Status</h2>
-          <p style={{ color: '#4b5563', lineHeight: 1.6 }}>
+          <p style={{ color: 'var(--text-secondary)', lineHeight: 1.6 }}>
             Your email is verified, and your account is currently <strong>pending admin approval</strong>.
             Once an administrator approves your account, you will see your assigned tests here.
           </p>
-          <div style={{ marginTop: 16, fontSize: '0.9rem', color: '#374151', lineHeight: 1.8 }}>
+          <div style={{ marginTop: 16, fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
             <div><strong>Name:</strong> {authUser.name}</div>
             <div><strong>Username:</strong> {authUser.username || '-'}</div>
             <div><strong>Email:</strong> {authUser.email}</div>
@@ -467,7 +467,7 @@ function App() {
       (modData?.durationSeconds ? Math.round(modData.durationSeconds / 60) : null) ||
       (nextModule === 'writing' ? 20 : 25);
     return (
-      <div style={{ minHeight: '100vh', background: '#f8fafc' }}>
+      <div style={{ minHeight: '100vh', background: 'var(--bg-subtle)' }}>
         <ModuleTransitionPage
           moduleName={nextModule}
           durationMinutes={durationMinutes}
@@ -483,7 +483,7 @@ function App() {
 
   if (screen === 'result' && completedAttempt) {
     return (
-      <div style={{ minHeight: '100vh', background: '#f8fafc', padding: 24 }}>
+      <div style={{ minHeight: '100vh', background: 'var(--bg-subtle)', padding: 24 }}>
         <div style={{ maxWidth: 960, margin: '0 auto' }}>
           <AttemptResultPage
             attempt={completedAttempt}

@@ -32,7 +32,7 @@ export async function listUsers(req, res) {
 
     const { rows } = await pool.query(
       `SELECT u.id, u.username, u.name, u.email, u.mobile, u.qualification,
-              u.role, u.status, u.is_verified, u.created_at, u.updated_at,
+              u.role, u.course_level, u.status, u.is_verified, u.created_at, u.updated_at,
               COALESCE(
                 json_agg(json_build_object('id', b.id, 'name', b.name, 'level', b.level))
                 FILTER (WHERE b.id IS NOT NULL),
@@ -58,10 +58,12 @@ export async function listUsers(req, res) {
 
 export async function createUser(req, res) {
   try {
-    const { username, name, email, mobile, qualification, password, role = 'student', status = 'approved' } = req.body;
+    const { username, name, email, mobile, qualification, password, role = 'student', status = 'approved', courseLevel } = req.body;
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
     }
+    const normalizedCourseLevel =
+      courseLevel && ['A1', 'A2'].includes(courseLevel) ? courseLevel : null;
 
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedUsername = username ? username.trim().toLowerCase() : normalizedEmail.split('@')[0];
@@ -76,10 +78,10 @@ export async function createUser(req, res) {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, status, is_verified)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)
-       RETURNING id, username, name, email, mobile, qualification, role, status, is_verified, created_at`,
-      [normalizedUsername, name.trim(), normalizedEmail, mobile || null, qualification || null, passwordHash, role, status]
+      `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, course_level, status, is_verified)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
+       RETURNING id, username, name, email, mobile, qualification, role, course_level, status, is_verified, created_at`,
+      [normalizedUsername, name.trim(), normalizedEmail, mobile || null, qualification || null, passwordHash, role, normalizedCourseLevel, status]
     );
 
     return res.status(201).json({ user: rows[0] });
@@ -92,16 +94,25 @@ export async function createUser(req, res) {
 export async function updateUserStatus(req, res) {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, courseLevel } = req.body;
     if (!['pending', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
+    if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2'].includes(courseLevel)) {
+      return res.status(400).json({ error: 'Invalid course level (must be A1 or A2)' });
+    }
+    const updateCourse = courseLevel !== undefined;
+    const normalizedCourseLevel =
+      courseLevel && ['A1', 'A2'].includes(courseLevel) ? courseLevel : null;
 
     const { rows } = await pool.query(
-      `UPDATE users SET status = $1, updated_at = NOW()
-       WHERE id = $2
-       RETURNING id, username, name, email, role, status`,
-      [status, id]
+      `UPDATE users
+       SET status = $1,
+           course_level = CASE WHEN $2::boolean THEN $3 ELSE course_level END,
+           updated_at = NOW()
+       WHERE id = $4
+       RETURNING id, username, name, email, role, course_level, status`,
+      [status, updateCourse, normalizedCourseLevel, id]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'User not found' });
@@ -141,7 +152,14 @@ export async function updateUser(req, res) {
   const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { name, username, email, mobile, qualification, address, subject, role, status, batchIds } = req.body;
+    const { name, username, email, mobile, qualification, address, subject, role, status, batchIds, courseLevel } = req.body;
+    if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2'].includes(courseLevel)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Invalid course level (must be A1 or A2)' });
+    }
+    const updateCourse = courseLevel !== undefined;
+    const normalizedCourseLevel =
+      courseLevel && ['A1', 'A2'].includes(courseLevel) ? courseLevel : null;
 
     await client.query('BEGIN');
     const { rows } = await client.query(
@@ -155,9 +173,10 @@ export async function updateUser(req, res) {
            subject = COALESCE($7, subject),
            role = COALESCE($8, role),
            status = COALESCE($9, status),
+           course_level = CASE WHEN $10::boolean THEN $11 ELSE course_level END,
            updated_at = NOW()
-       WHERE id = $10
-       RETURNING id, username, name, email, mobile, qualification, address, subject, role, status`,
+       WHERE id = $12
+       RETURNING id, username, name, email, mobile, qualification, address, subject, role, course_level, status`,
       [
         name?.trim() || null,
         username?.trim() ? username.trim().toLowerCase() : null,
@@ -168,6 +187,8 @@ export async function updateUser(req, res) {
         subject || null,
         role || null,
         status || null,
+        updateCourse,
+        normalizedCourseLevel,
         id,
       ]
     );

@@ -68,9 +68,9 @@ export default function StudentCoursesView() {
       )}
 
       {loading ? (
-        <div className="portal-section-card" style={{ color: '#6b7280' }}>Loading courses...</div>
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>Loading courses...</div>
       ) : filtered.length === 0 ? (
-        <div className="portal-section-card" style={{ color: '#6b7280' }}>
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
           {courses.length === 0
             ? 'You are not assigned to any batch yet. Please contact your administrator.'
             : 'No courses match your search.'}
@@ -83,16 +83,16 @@ export default function StudentCoursesView() {
                 <span className="portal-pill">{course.level}</span>
                 <span className="portal-version">{course.is_active ? 'Active' : 'Inactive'}</span>
               </div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#111827' }}>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>
                 {course.name}
               </div>
               {course.description && (
-                <div style={{ fontSize: '0.85rem', color: '#4b5563' }}>{course.description}</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{course.description}</div>
               )}
-              <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
+              <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
                 <strong>Timing:</strong> {course.timing || 'TBA'}
               </div>
-              <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
+              <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
                 <strong>Teacher:</strong>{' '}
                 {course.teachers?.length
                   ? course.teachers.map((t) => t.name).join(', ')

@@ -145,7 +145,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
       {error && <div className="auth-alert error">{error}</div>}
 
       {loading && !data ? (
-        <div className="portal-section-card" style={{ color: '#6b7280' }}>
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
           Generating analysis report...
         </div>
       ) : isStudent ? (
@@ -191,14 +191,14 @@ export default function AnalysisReportView({ role = 'admin' }) {
                 <tbody>
                   {recentAttempts.length === 0 ? (
                     <tr>
-                      <td colSpan={6} style={{ color: '#6b7280', padding: 20 }}>
+                      <td colSpan={6} style={{ color: 'var(--text-muted)', padding: 20 }}>
                         No attempts recorded for {month}.
                       </td>
                     </tr>
                   ) : (
                     recentAttempts.map((a) => (
                       <tr key={a.id}>
-                        <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: '#4b5563' }}>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                           {formatDateTime(a.submitted_at || a.started_at)}
                         </td>
                         <td style={{ fontWeight: 600 }}>{a.paper_name || a.paper_id}</td>
@@ -240,7 +240,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                 <Award size={14} style={{ color: '#4f46e5' }} />
                 Highest Marked Student
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827', marginTop: 6 }}>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: 6 }}>
                 {top ? top.student_name : 'No scored attempts'}
               </div>
               <div className="portal-kpi-sub">
@@ -299,23 +299,23 @@ export default function AnalysisReportView({ role = 'admin' }) {
                   <tbody>
                     {monthlyTests.length === 0 ? (
                       <tr>
-                        <td colSpan={6} style={{ color: '#6b7280', padding: 20 }}>
+                        <td colSpan={6} style={{ color: 'var(--text-muted)', padding: 20 }}>
                           No scheduled tests found for {month}.
                         </td>
                       </tr>
                     ) : (
                       monthlyTests.map((t) => (
                         <tr key={t.session_id}>
-                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: '#4b5563' }}>
+                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                             {formatDateTime(t.start_time)}
                           </td>
                           <td>
                             <div style={{ fontWeight: 600 }}>{t.title}</div>
-                            <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                               {t.paper_name} ({t.paper_level || '-'})
                             </div>
                           </td>
-                          <td style={{ color: '#4b5563' }}>{t.batch_name}</td>
+                          <td style={{ color: 'var(--text-secondary)' }}>{t.batch_name}</td>
                           <td>
                             <span className="portal-badge indigo">
                               <span className="portal-status-dot" />
@@ -328,13 +328,13 @@ export default function AnalysisReportView({ role = 'admin' }) {
                           <td>
                             {t.top_student_name ? (
                               <div>
-                                <div style={{ fontWeight: 700, color: '#111827' }}>{t.top_student_name}</div>
+                                <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{t.top_student_name}</div>
                                 <div style={{ fontSize: '0.78rem', color: '#065f46', fontWeight: 600 }}>
                                   {t.top_score}/{t.top_max} ({t.top_pct}%)
                                 </div>
                               </div>
                             ) : (
-                              <span style={{ color: '#9ca3af' }}>-</span>
+                              <span style={{ color: 'var(--text-muted)' }}>-</span>
                             )}
                           </td>
                         </tr>
@@ -364,7 +364,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                   <tbody>
                     {batchSummary.length === 0 ? (
                       <tr>
-                        <td colSpan={6} style={{ color: '#6b7280', padding: 20 }}>
+                        <td colSpan={6} style={{ color: 'var(--text-muted)', padding: 20 }}>
                           No batch data available for {month}.
                         </td>
                       </tr>
@@ -373,7 +373,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                         <tr key={b.batch_id}>
                           <td>
                             <div style={{ fontWeight: 600 }}>{b.batch_name}</div>
-                            <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>{b.level}</div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{b.level}</div>
                           </td>
                           <td>{b.total_students}</td>
                           <td>
@@ -389,13 +389,13 @@ export default function AnalysisReportView({ role = 'admin' }) {
                           <td>
                             {b.top_student_name ? (
                               <div>
-                                <div style={{ fontWeight: 700, color: '#111827' }}>{b.top_student_name}</div>
+                                <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{b.top_student_name}</div>
                                 <div style={{ fontSize: '0.78rem', color: '#065f46', fontWeight: 600 }}>
                                   {b.top_score}/{b.top_max} ({b.top_pct}%)
                                 </div>
                               </div>
                             ) : (
-                              <span style={{ color: '#9ca3af' }}>-</span>
+                              <span style={{ color: 'var(--text-muted)' }}>-</span>
                             )}
                           </td>
                         </tr>
@@ -427,7 +427,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                   <tbody>
                     {studentSummary.length === 0 ? (
                       <tr>
-                        <td colSpan={8} style={{ color: '#6b7280', padding: 20 }}>
+                        <td colSpan={8} style={{ color: 'var(--text-muted)', padding: 20 }}>
                           No student data available for {month}.
                         </td>
                       </tr>
@@ -436,9 +436,9 @@ export default function AnalysisReportView({ role = 'admin' }) {
                         <tr key={s.student_id}>
                           <td>
                             <div style={{ fontWeight: 600 }}>{s.student_name}</div>
-                            <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>{s.student_email}</div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{s.student_email}</div>
                           </td>
-                          <td style={{ color: '#4b5563', fontSize: '0.84rem' }}>{s.batch_names || '-'}</td>
+                          <td style={{ color: 'var(--text-secondary)', fontSize: '0.84rem' }}>{s.batch_names || '-'}</td>
                           <td>{s.exams_attended}</td>
                           <td>{s.practice_attempts}</td>
                           <td style={{ fontWeight: 600 }}>
@@ -453,7 +453,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                               {s.total_warnings}
                             </span>
                           </td>
-                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: '#6b7280' }}>
+                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                             {formatDateTime(s.last_attempt_at)}
                           </td>
                         </tr>

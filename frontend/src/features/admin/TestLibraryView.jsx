@@ -367,10 +367,10 @@ export default function TestLibraryView() {
                 const statusLabel = p.status ? p.status.charAt(0).toUpperCase() + p.status.slice(1) : 'Draft';
                 const updatedLabel = p.updated_at
                   ? new Date(p.updated_at).toLocaleDateString('en-GB', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })
                   : '-';
                 return (
                   <tr key={p.id}>
@@ -380,19 +380,18 @@ export default function TestLibraryView() {
                           <BookOpen size={16} />
                         </span>
                         <div>
-                          <div style={{ fontWeight: 600, color: '#111827' }}>{p.name}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.name}</div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             {p.level} &bull; {p.id}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td>{p.category_name || <span style={{ color: '#9ca3af' }}>Uncategorized</span>}</td>
+                    <td>{p.category_name || <span style={{ color: 'var(--text-muted)' }}>Uncategorized</span>}</td>
                     <td>
                       <span
-                        className={`portal-badge ${
-                          p.status === 'published' ? 'green' : p.status === 'draft' ? 'amber' : 'gray'
-                        }`}
+                        className={`portal-badge ${p.status === 'published' ? 'green' : p.status === 'draft' ? 'amber' : 'gray'
+                          }`}
                       >
                         <span className="portal-status-dot" />
                         {statusLabel}
@@ -404,7 +403,7 @@ export default function TestLibraryView() {
                         {passed ? 'Passed' : 'Issues'}
                       </span>
                     </td>
-                    <td style={{ color: '#6b7280', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                       {updatedLabel}
                     </td>
                     <td>
@@ -468,7 +467,7 @@ export default function TestLibraryView() {
 
       {/* Upload Test Package Modal */}
       <Modal open={showUpload} onClose={() => setShowUpload(false)} title="Upload test package" maxWidth={540}>
-        <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: 0 }}>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
           Choose one package folder containing <code>config.json</code> and module folders (<code>listening/</code>, <code>reading/</code>, <code>writing/</code>). The folder name becomes the paper&apos;s permanent ID.
         </p>
         <form onSubmit={handleUploadSubmit}>
@@ -552,17 +551,17 @@ export default function TestLibraryView() {
         {detailsPaper && (
           <div style={{ fontSize: '0.875rem', lineHeight: 1.8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '6px 12px' }}>
-              <span style={{ color: '#6b7280', fontWeight: 600 }}>CATEGORY</span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>CATEGORY</span>
               <span>{detailsPaper.level} &bull; {detailsPaper.category_name || 'Uncategorized'} &bull; {detailsPaper.status}</span>
-              <span style={{ color: '#6b7280', fontWeight: 600 }}>PACKAGE ID</span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>PACKAGE ID</span>
               <span>{detailsPaper.id}</span>
-              <span style={{ color: '#6b7280', fontWeight: 600 }}>QUESTIONS</span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>QUESTIONS</span>
               <span>
                 {Object.entries(detailsPaper.validation?.modules || {})
                   .map(([m, info]) => `${m}: ${info.count}`)
                   .join(' · ') || 'None'}
               </span>
-              <span style={{ color: '#6b7280', fontWeight: 600 }}>CHECKS</span>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>CHECKS</span>
               <span>
                 <span className={`portal-badge ${detailsPaper.validation?.passed !== false ? 'green' : 'red'}`}>
                   {detailsPaper.validation?.passed !== false ? 'Passed every check' : 'Has validation issues'}
@@ -589,7 +588,7 @@ export default function TestLibraryView() {
       >
         {previewPaper && !previewBundle && (
           <div>
-            <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: 0 }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
               Choose a module. Answers are never saved in preview, and closing brings you back here.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 16 }}>
@@ -601,15 +600,15 @@ export default function TestLibraryView() {
                   style={{
                     padding: '14px 12px',
                     borderRadius: 10,
-                    border: '1px solid #e5e7eb',
-                    background: '#ffffff',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-surface)',
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
                 >
                   <FileText size={16} color="#4f46e5" style={{ marginBottom: 6 }} />
                   <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{mod}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     {previewPaper.validation.modules[mod].count} items
                   </div>
                 </button>
@@ -638,7 +637,7 @@ export default function TestLibraryView() {
                 Back to Modules
               </button>
             </div>
-            <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', maxHeight: '65vh', overflowY: 'auto' }}>
+            <div style={{ border: '1px solid var(--border-color)', borderRadius: 10, overflow: 'hidden', maxHeight: '65vh', overflowY: 'auto' }}>
               {previewModule === 'writing' ? (
                 <WritingExam
                   test={{
@@ -707,7 +706,7 @@ export default function TestLibraryView() {
             </div>
 
             {selectedQuestion ? (
-              <form onSubmit={handleSaveCorrection} style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: 16 }}>
+              <form onSubmit={handleSaveCorrection} style={{ border: '1px solid var(--border-color)', borderRadius: 10, padding: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
                   <strong>Editing Question {selectedQuestion._id}</strong>
                   <button type="button" className="portal-btn-outline" onClick={() => setSelectedQuestion(null)}>
@@ -721,7 +720,7 @@ export default function TestLibraryView() {
                 {Array.isArray(selectedQuestion.options) && (
                   <div className="auth-field">
                     <label>Options</label>
-                    <div style={{ fontSize: '0.82rem', color: '#4b5563', background: '#f9fafb', padding: 10, borderRadius: 8 }}>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', background: 'var(--bg-subtle)', padding: 10, borderRadius: 8 }}>
                       {selectedQuestion.options.map((opt, i) => (
                         <div key={i}>• {typeof opt === 'object' ? JSON.stringify(opt) : opt}</div>
                       ))}
@@ -745,7 +744,7 @@ export default function TestLibraryView() {
               <div style={{ maxHeight: 380, overflowY: 'auto' }}>
                 {(moduleData?.sections || [{ title: 'Questions', questions: Array.isArray(moduleData) ? moduleData : moduleData?.questions || moduleData?.tasks || [] }]).map(
                   (sec, sIdx) => (
-                    <div key={sIdx} style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: 14, marginBottom: 12 }}>
+                    <div key={sIdx} style={{ border: '1px solid var(--border-color)', borderRadius: 10, padding: 14, marginBottom: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <strong>{sec.title || `Section ${sIdx + 1}`}</strong>
@@ -786,10 +785,10 @@ export default function TestLibraryView() {
                           style={{
                             padding: '8px 10px',
                             borderRadius: 8,
-                            border: '1px solid #f3f4f6',
+                            border: '1px solid var(--border-color)',
                             marginBottom: 6,
                             cursor: 'pointer',
-                            background: '#f9fafb',
+                            background: 'var(--bg-subtle)',
                             fontSize: '0.84rem',
                           }}
                         >
@@ -797,7 +796,7 @@ export default function TestLibraryView() {
                             <strong>Q{q.id ?? qIdx + 1}:</strong> {q.prompt || q.question || q.text || q.title || '(Item)'}
                           </div>
                           {Array.isArray(q.options) && (
-                            <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: 4 }}>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 4 }}>
                               Options: {q.options.map((o) => (typeof o === 'object' ? o.label || o.text : o)).join(' | ')}
                             </div>
                           )}

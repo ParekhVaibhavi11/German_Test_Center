@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import TeacherDashboardView from './TeacherDashboardView.jsx';
+import PortalNavbarActions from '../../components/common/PortalNavbarActions.jsx';
 import TeacherBatchesView from './TeacherBatchesView.jsx';
 import TeacherStudentsView from './TeacherStudentsView.jsx';
 import TestLibraryView from '../admin/TestLibraryView.jsx';
@@ -144,7 +145,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
                 <p className="portal-page-sub">This module will be connected next.</p>
               </div>
             </div>
-            <div className="portal-section-card" style={{ color: '#6b7280', fontSize: '0.9rem' }}>
+            <div className="portal-section-card" style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               No items to display yet.
             </div>
           </div>
@@ -173,6 +174,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
         </div>
 
         <div className="portal-topbar-actions">
+          <PortalNavbarActions user={user} />
           <div className="portal-menu-wrap">
             <button
               type="button"
@@ -192,8 +194,8 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
             {profileMenuOpen && (
               <div className="portal-menu-dropdown" style={{ minWidth: 215 }}>
                 <div className="portal-menu-header">
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#111827' }}>{user.name}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{user.email}</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)' }}>{user.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user.email}</div>
                 </div>
                 <button
                   type="button"

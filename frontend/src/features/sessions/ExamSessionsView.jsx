@@ -180,7 +180,7 @@ export default function ExamSessionsView() {
             <ChevronLeft size={15} />
             Back to attendees
           </button>
-          <div style={{ padding: 24, color: '#6b7280' }}>Loading student result...</div>
+          <div style={{ padding: 24, color: 'var(--text-muted)' }}>Loading student result...</div>
         </div>
       );
     }
@@ -299,8 +299,8 @@ export default function ExamSessionsView() {
                   return (
                     <tr key={p.student_id}>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#111827' }}>{p.student_name}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{p.student_email}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.student_name}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{p.student_email}</div>
                       </td>
                       <td>
                         <span className={`portal-badge ${att.tone}`}>
@@ -308,10 +308,10 @@ export default function ExamSessionsView() {
                           {att.label}
                         </span>
                       </td>
-                      <td style={{ color: '#4b5563', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {p.started_at ? formatDateTime(p.started_at) : '-'}
                       </td>
-                      <td style={{ color: '#4b5563', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {p.submitted_at ? formatDateTime(p.submitted_at) : '-'}
                       </td>
                       <td style={{ color: '#4f46e5', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
@@ -327,7 +327,7 @@ export default function ExamSessionsView() {
                           '-'
                         )}
                       </td>
-                      <td style={{ color: '#111827', fontWeight: 600, fontSize: '0.85rem' }}>
+                      <td style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.85rem' }}>
                         {scoreText}
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -453,21 +453,21 @@ export default function ExamSessionsView() {
                             <ClipboardList size={16} />
                           </span>
                           <div>
-                            <div style={{ fontWeight: 600, color: '#111827' }}>{s.title}</div>
-                            <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>Whole batch</div>
+                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.title}</div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Whole batch</div>
                           </div>
                         </div>
                       </td>
-                      <td style={{ color: '#4b5563', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {formatDateTime(s.start_time)}
                       </td>
-                      <td style={{ color: '#4b5563', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {formatDateTime(s.end_time)}
                       </td>
-                      <td style={{ color: '#4b5563', fontSize: '0.85rem' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                         {s.duration_minutes} min
                       </td>
-                      <td style={{ color: '#4b5563', fontSize: '0.85rem' }}>
+                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                         {s.participant_count} {s.participant_count === 1 ? 'student' : 'students'}
                       </td>
                       <td>
@@ -581,20 +581,20 @@ export default function ExamSessionsView() {
                         <Layers size={16} />
                       </span>
                       <div>
-                        <div style={{ fontWeight: 600, color: '#111827' }}>{b.name}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{b.level}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{b.name}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{b.level}</div>
                       </div>
                     </div>
                   </td>
-                  <td style={{ color: '#4b5563' }}>
+                  <td style={{ color: 'var(--text-secondary)' }}>
                     {b.student_count} {b.student_count === 1 ? 'student' : 'students'}
                   </td>
-                  <td style={{ color: '#4b5563' }}>
+                  <td style={{ color: 'var(--text-secondary)' }}>
                     {b.exam_count > 0
                       ? `${b.exam_count} ${b.exam_count === 1 ? 'exam' : 'exams'}`
                       : 'None yet'}
                   </td>
-                  <td style={{ color: '#6b7280', fontSize: '0.85rem' }}>
+                  <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                     {formatDateTime(b.next_exam_at)}
                   </td>
                   <td style={{ textAlign: 'right' }}>

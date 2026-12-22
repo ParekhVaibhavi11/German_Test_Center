@@ -149,7 +149,7 @@ export default function ResultsOverviewView() {
               <tr><td colSpan={8}>Loading results...</td></tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ color: '#6b7280', padding: '24px 16px' }}>
+                <td colSpan={8} style={{ color: 'var(--text-muted)', padding: '24px 16px' }}>
                   <FileCheck2 size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
                   {attempts.length === 0 ? 'No results available yet.' : 'No results match your filters.'}
                 </td>
@@ -161,17 +161,17 @@ export default function ResultsOverviewView() {
                   <tr key={a.id}>
                     <td>
                       <div style={{ fontWeight: 600 }}>{a.student_name}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{a.student_email}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.student_email}</div>
                     </td>
                     <td>
                       <div style={{ fontWeight: 600 }}>{a.paper_name || a.paper_id}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>{a.paper_level || ''}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.paper_level || ''}</div>
                     </td>
-                    <td style={{ color: '#4b5563' }}>{a.batch_name || 'Practice'}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{a.batch_name || 'Practice'}</td>
                     <td style={{ fontWeight: 600 }}>
                       {a.objective_score ?? 0} / {a.objective_max ?? 0}
                     </td>
-                    <td style={{ color: '#4b5563' }}>
+                    <td style={{ color: 'var(--text-secondary)' }}>
                       {a.writing_score !== null && a.writing_score !== undefined
                         ? `${a.writing_score} / ${a.writing_max ?? 0}`
                         : 'Pending'}
@@ -182,7 +182,7 @@ export default function ResultsOverviewView() {
                         {badge.label}
                       </span>
                     </td>
-                    <td style={{ color: '#6b7280', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                       {formatDateTime(a.submitted_at || a.started_at)}
                     </td>
                     <td style={{ textAlign: 'right' }}>

@@ -81,7 +81,7 @@ export function InteractiveReportModal({ profile, selectedTest, onClose }) {
                 return (
                   <div className="report-summary-score-card" key={m.id}>
                     <span className="card-label">{m.id}</span>
-                    <div className="card-marks" style={{ fontSize: '18px', color: '#64748b' }}>Manual Review</div>
+                    <div className="card-marks" style={{ fontSize: '18px', color: 'var(--text-muted)' }}>Manual Review</div>
                     <div className="card-progress-bar light">
                       <div className="card-progress-fill accent" style={{ width: '0%' }} />
                     </div>
@@ -183,7 +183,7 @@ export function InteractiveReportModal({ profile, selectedTest, onClose }) {
                             <tr key={row.q} className={row.ok ? 'row-pass' : 'row-fail'}>
                               <td><strong className="q-badge">Q{row.q}</strong></td>
                               <td className="cell-prompt">
-                                {row.questionText ? row.questionText : <em style={{ color: '#94a3b8' }}>Frage {row.q}</em>}
+                                {row.questionText ? row.questionText : <em style={{ color: 'var(--text-muted)' }}>Frage {row.q}</em>}
                               </td>
                               <td className="cell-student">
                                 {row.student ? String(row.student) : <span className="empty-response">[No Answer Submitted]</span>}

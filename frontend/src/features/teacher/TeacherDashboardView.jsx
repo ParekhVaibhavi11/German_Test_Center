@@ -80,7 +80,7 @@ export default function TeacherDashboardView({ onNavigate }) {
         <h2 className="portal-section-title">Action queue</h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="portal-next-exam">
-            <span style={{ fontSize: '0.92rem', color: '#111827', fontWeight: 500 }}>
+            <span style={{ fontSize: '0.92rem', color: 'var(--text-primary)', fontWeight: 500 }}>
               Writing evaluations awaiting review ({writingPendingCount})
             </span>
             <button
@@ -92,7 +92,7 @@ export default function TeacherDashboardView({ onNavigate }) {
             </button>
           </div>
           <div className="portal-next-exam">
-            <span style={{ fontSize: '0.92rem', color: '#111827', fontWeight: 500 }}>
+            <span style={{ fontSize: '0.92rem', color: 'var(--text-primary)', fontWeight: 500 }}>
               Exam sessions ({liveExamsCount} live)
             </span>
             <button
@@ -104,7 +104,7 @@ export default function TeacherDashboardView({ onNavigate }) {
             </button>
           </div>
           <div className="portal-next-exam">
-            <span style={{ fontSize: '0.92rem', color: '#111827', fontWeight: 500 }}>
+            <span style={{ fontSize: '0.92rem', color: 'var(--text-primary)', fontWeight: 500 }}>
               Test library
             </span>
             <button

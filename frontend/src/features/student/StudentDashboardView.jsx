@@ -126,10 +126,10 @@ export default function StudentDashboardView({
         {nextExam ? (
           <div className="portal-next-exam">
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#111827', marginBottom: 4 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.98rem', color: 'var(--text-primary)', marginBottom: 4 }}>
                 {nextExam.title}
               </div>
-              <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
+              <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
                 {formatDateTime(nextExam.start_time)} &middot; {nextExam.duration_minutes} minutes &middot; {nextExam.batch_name}
               </div>
             </div>
@@ -142,7 +142,7 @@ export default function StudentDashboardView({
             </button>
           </div>
         ) : (
-          <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
             No upcoming exams scheduled for your batch right now.
           </div>
         )}
@@ -162,10 +162,10 @@ export default function StudentDashboardView({
                     </span>
                     <span className="portal-version">{modCount} modules</span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '1rem', color: '#111827' }}>
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
                     {paper.name || paper.id}
                   </div>
-                  <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
+                  <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
                     Published test &middot; Ready for practice
                   </div>
                   <button
@@ -180,7 +180,7 @@ export default function StudentDashboardView({
               );
             })
           ) : (
-            <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
               No published practice tests available yet.
             </div>
           )}

@@ -11,12 +11,12 @@ export function StructuredWritingPart({ task, answers, setAnswer }) {
         <h2>{task.title}</h2>
         {task.instruction && <p>{task.instruction}</p>}
         {task.example && (
-          <p className="instruction-example" style={{ marginTop: '8px', color: '#475569' }}>
+          <p className="instruction-example" style={{ marginTop: '8px', color: 'var(--text-secondary)' }}>
             <strong>Beispiel:</strong> {task.example}
           </p>
         )}
         {task.exampleNote && (
-          <p className="instruction-example-note" style={{ fontSize: '13px', color: '#64748b' }}>
+          <p className="instruction-example-note" style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
             <em>{task.exampleNote}</em>
           </p>
         )}

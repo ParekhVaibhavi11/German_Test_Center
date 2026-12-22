@@ -247,7 +247,14 @@ export default function ProfilePage({ user, onUserUpdated }) {
   ];
 
   const institutionalRows = [
-    { label: 'Course', value: levels.length ? `German ${levels.join(', ')}` : 'German CBT' },
+    {
+      label: 'Course',
+      value: user?.course_level
+        ? `German ${user.course_level}`
+        : levels.length
+          ? `German ${levels.join(', ')}`
+          : 'German CBT',
+    },
     { label: 'Batches', value: batches.length ? batches.map((b) => b.name).join(', ') : 'Not assigned yet' },
     { label: 'Teachers', value: batchTeachers.length ? batchTeachers.join(', ') : 'Not assigned yet' },
     { label: 'Timings', value: batchTimings.length ? batchTimings.join(' • ') : 'TBA' },
@@ -288,10 +295,10 @@ export default function ProfilePage({ user, onUserUpdated }) {
               {getInitials(user?.name)}
             </span>
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700, color: '#111827' }}>
+              <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {user?.name}
               </h2>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '0.84rem', color: '#64748b', marginTop: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 2 }}>
                 <span>{subtitle}</span>
                 <span className="portal-badge green" style={{ textTransform: 'capitalize', padding: '2px 8px' }}>
                   <CheckCircle2 size={12} />
@@ -392,8 +399,8 @@ export default function ProfilePage({ user, onUserUpdated }) {
                     alignItems: 'center',
                   }}
                 >
-                  <span style={{ color: '#64748b' }}>{row.label}</span>
-                  <span style={{ fontWeight: 500, color: '#111827', wordBreak: 'break-word' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>{row.label}</span>
+                  <span style={{ fontWeight: 500, color: 'var(--text-primary)', wordBreak: 'break-word' }}>
                     {row.value}
                   </span>
                 </div>
@@ -421,7 +428,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                       alignItems: 'center',
                     }}
                   >
-                    <span style={{ color: '#64748b' }}>{row.label}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{row.label}</span>
                     {row.activeBadge ? (
                       <div>
                         <span className="portal-badge green" style={{ padding: '2px 8px' }}>
@@ -430,7 +437,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                         </span>
                       </div>
                     ) : (
-                      <span style={{ fontWeight: 500, color: '#111827' }}>{row.value}</span>
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{row.value}</span>
                     )}
                   </div>
                 ))}
@@ -447,7 +454,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                     alignItems: 'center',
                     gap: 8,
                     fontSize: '0.75rem',
-                    color: '#475569',
+                    color: 'var(--text-muted)',
                   }}
                 >
                   <Info size={14} style={{ color: '#2563eb', flexShrink: 0 }} />
@@ -481,7 +488,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                   justifyContent: 'space-between',
                   padding: '8px 2px',
                   border: 'none',
-                  borderBottom: '1px solid #f1f5f9',
+                  borderBottom: '1px solid var(--border-color)',
                   background: 'transparent',
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -490,10 +497,10 @@ export default function ProfilePage({ user, onUserUpdated }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <KeyRound size={16} color="#475569" />
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#111827' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: 'var(--text-primary)' }}>
                       Change password
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                       Update your account password.
                     </div>
                   </div>
@@ -507,16 +514,16 @@ export default function ProfilePage({ user, onUserUpdated }) {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   padding: '8px 2px',
-                  borderBottom: '1px solid #f1f5f9',
+                  borderBottom: '1px solid var(--border-color)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <ShieldCheck size={16} color="#475569" />
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#111827' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: 'var(--text-primary)' }}>
                       Email verification
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                       {user?.is_verified ? 'Your email address is verified.' : 'Verification pending.'}
                     </div>
                   </div>
@@ -537,10 +544,10 @@ export default function ProfilePage({ user, onUserUpdated }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Monitor size={16} color="#475569" />
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#111827' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.84rem', color: 'var(--text-primary)' }}>
                       Active session
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                       Signed in as {user?.role} ({user?.email})
                     </div>
                   </div>
@@ -556,7 +563,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
         <div className="portal-section-card" style={{ marginBottom: 0 }}>
           <h3 className="portal-section-title">Academic Details</h3>
           {batches.length === 0 ? (
-            <div style={{ color: '#6b7280', fontSize: '0.9rem' }}>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
               No batches assigned yet. Please contact the BFF administration.
             </div>
           ) : (
@@ -577,9 +584,9 @@ export default function ProfilePage({ user, onUserUpdated }) {
                     <tr key={b.id}>
                       <td style={{ fontWeight: 600 }}>{b.name}</td>
                       <td><span className="portal-badge indigo">{b.level}</span></td>
-                      <td style={{ color: '#4b5563' }}>{b.timing || 'TBA'}</td>
-                      <td style={{ color: '#4b5563' }}>{b.teachers || 'Not assigned yet'}</td>
-                      <td style={{ fontWeight: 600, color: '#111827' }}>{b.student_count ?? 0}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{b.timing || 'TBA'}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{b.teachers || 'Not assigned yet'}</td>
+                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{b.student_count ?? 0}</td>
                       <td>
                         <span className={`portal-badge ${b.is_active ? 'green' : 'gray'}`}>
                           {b.is_active ? 'Active' : 'Inactive'}
@@ -708,10 +715,10 @@ export default function ProfilePage({ user, onUserUpdated }) {
                 value={form.email}
                 onChange={(e) => isAdmin && setForm((p) => ({ ...p, email: e.target.value }))}
                 disabled={!isAdmin}
-                style={!isAdmin ? { background: '#f3f4f6', color: '#6b7280', cursor: 'not-allowed' } : undefined}
+                style={!isAdmin ? { background: 'var(--bg-subtle)', color: 'var(--text-muted)', cursor: 'not-allowed' } : undefined}
               />
               {!isAdmin && (
-                <span style={{ fontSize: '0.73rem', fontWeight: 400, color: '#6b7280' }}>
+                <span style={{ fontSize: '0.73rem', fontWeight: 400, color: 'var(--text-muted)' }}>
                   Registered email cannot be changed.
                 </span>
               )}

@@ -53,7 +53,7 @@ export default function ModuleTransitionPage({
       <div className="portal-panel" style={{ maxWidth: 520, width: '100%', textAlign: 'center', padding: 36 }}>
         <div
           className="portal-paper-icon"
-          style={{ width: 56, height: 56, borderRadius: 14, margin: '0 auto 16px auto', background: '#eef2ff', color: '#4f46e5' }}
+          style={{ width: 56, height: 56, borderRadius: 14, margin: '0 auto 16px auto', background: 'var(--accent-blue-soft)', color: '#4f46e5' }}
         >
           <Icon size={26} />
         </div>
@@ -73,8 +73,8 @@ export default function ModuleTransitionPage({
             marginTop: 12,
             padding: '6px 14px',
             borderRadius: 999,
-            background: '#f3f4f6',
-            color: '#374151',
+            background: 'var(--bg-subtle)',
+            color: 'var(--text-secondary)',
             fontSize: '0.85rem',
             fontWeight: 600,
           }}
@@ -83,7 +83,7 @@ export default function ModuleTransitionPage({
           {durationMinutes} minutes
         </div>
 
-        <p style={{ color: '#6b7280', fontSize: '0.9rem', lineHeight: 1.6, margin: '18px 0 24px 0' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.6, margin: '18px 0 24px 0' }}>
           {meta.description}
         </p>
 

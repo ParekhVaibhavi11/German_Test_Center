@@ -244,7 +244,7 @@ export default function AttemptResultPage({
             {objScore} / {objMax}
           </div>
           {moduleBreakdowns.length > 0 && (
-            <div style={{ fontSize: '0.78rem', color: '#4b5563', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
               {moduleBreakdowns.map((m) => (
                 <span key={m.key}>
                   <strong>{m.short}:</strong> {m.obtained ?? 0}/{m.max ?? 0}
@@ -263,7 +263,7 @@ export default function AttemptResultPage({
                 : 'Not included'}
           </div>
           {writingQuestionMarks.length > 0 && (
-            <div style={{ fontSize: '0.78rem', color: '#4b5563', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
               {writingQuestionMarks.map((qm, idx) => (
                 <span key={qm.id || idx}>
                   <strong>{qm.label || `Q.${idx + 1}`}:</strong> {qm.score}/{qm.maxScore}
@@ -277,7 +277,7 @@ export default function AttemptResultPage({
           <div style={{ fontSize: '0.82rem', fontWeight: 600, marginTop: 6 }}>
             Started: {formatDateTime(attempt.started_at)}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#6b7280', marginTop: 2 }}>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 2 }}>
             Submitted: {formatDateTime(attempt.submitted_at)}
           </div>
           <div style={{ fontSize: '0.82rem', color: '#4f46e5', fontWeight: 600, marginTop: 2 }}>
@@ -297,7 +297,7 @@ export default function AttemptResultPage({
       </div>
 
       {loadingBundle && (
-        <div className="portal-section-card" style={{ color: '#6b7280', marginBottom: 16 }}>
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
           Loading question-by-question answer breakdown...
         </div>
       )}
@@ -329,7 +329,7 @@ export default function AttemptResultPage({
           </div>
 
           {mod.rows.length === 0 ? (
-            <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
               No questions recorded for this module.
             </div>
           ) : (
@@ -354,7 +354,7 @@ export default function AttemptResultPage({
                     return (
                       <tr key={`${mod.key}-${row.q}`}>
                         <td style={{ fontWeight: 700 }}>Q{row.q}</td>
-                        <td style={{ color: '#374151', maxWidth: 320 }}>
+                        <td style={{ color: 'var(--text-secondary)', maxWidth: 320 }}>
                           {row.questionText || '-'}
                         </td>
                         <td style={{ fontWeight: 600, color: isEmpty ? '#9ca3af' : '#111827' }}>
@@ -412,7 +412,7 @@ export default function AttemptResultPage({
 
           {writingDetails.formRows.length > 0 && (
             <div style={{ marginBottom: 14, overflowX: 'auto' }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase', marginBottom: 6 }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
                 Form Answers (Teil 1)
               </div>
               <table className="portal-table" style={{ fontSize: '0.84rem' }}>
@@ -435,7 +435,7 @@ export default function AttemptResultPage({
                     return (
                       <tr key={`writing-form-${row.q}`}>
                         <td style={{ fontWeight: 700 }}>Q{row.q}</td>
-                        <td style={{ color: '#374151' }}>{row.label}</td>
+                        <td style={{ color: 'var(--text-secondary)' }}>{row.label}</td>
                         <td style={{ fontWeight: 600, color: isEmpty ? '#9ca3af' : '#111827' }}>
                           {isEmpty ? <em>Empty</em> : row.given}
                         </td>
@@ -460,13 +460,13 @@ export default function AttemptResultPage({
                 <div
                   key={task.id}
                   style={{
-                    background: '#f9fafb',
-                    border: '1px solid #e5e7eb',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-color)',
                     borderRadius: 10,
                     padding: '12px 14px',
                   }}
                 >
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#374151', marginBottom: 6 }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     {task.title}
                   </div>
                   <div style={{ fontSize: '0.88rem', color: task.text ? '#111827' : '#9ca3af', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>

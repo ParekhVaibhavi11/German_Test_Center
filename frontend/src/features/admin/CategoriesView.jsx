@@ -163,8 +163,8 @@ export default function CategoriesView() {
           alignItems: 'center',
           gap: 10,
           flexWrap: 'wrap',
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-color)',
           borderRadius: 12,
           padding: 12,
           marginBottom: 20,
@@ -219,7 +219,7 @@ export default function CategoriesView() {
                     gap: 10,
                     marginBottom: 14,
                     paddingBottom: 12,
-                    borderBottom: '1px solid #f1f5f9',
+                    borderBottom: '1px solid var(--border-color)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -228,7 +228,7 @@ export default function CategoriesView() {
                         width: 32,
                         height: 32,
                         borderRadius: 8,
-                        background: '#eef2ff',
+                        background: 'var(--accent-blue-soft)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -236,21 +236,21 @@ export default function CategoriesView() {
                     >
                       <FolderTree size={16} color="#4f46e5" />
                     </span>
-                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#111827' }}>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {lvl} Categories
                     </h3>
                   </div>
                   <span
                     className="portal-pill"
-                    style={{ background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0' }}
+                    style={{ background: 'var(--bg-subtle)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' }}
                   >
                     {items.length} {items.length === 1 ? 'category' : 'categories'} • {totalTests} tests
                   </span>
                 </div>
                 {loading ? (
-                  <div style={{ color: '#6b7280', fontSize: '0.875rem', padding: '8px 0' }}>Loading...</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', padding: '8px 0' }}>Loading...</div>
                 ) : items.length === 0 ? (
-                  <div style={{ color: '#6b7280', fontSize: '0.875rem', padding: '8px 0' }}>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', padding: '8px 0' }}>
                     No categories match {q ? `"${catSearch.trim()}"` : `for ${lvl}`}.
                   </div>
                 ) : (
@@ -263,7 +263,7 @@ export default function CategoriesView() {
                         justifyContent: 'space-between',
                         gap: 10,
                         padding: '10px 8px',
-                        borderBottom: idx === items.length - 1 ? 'none' : '1px solid #f1f5f9',
+                        borderBottom: idx === items.length - 1 ? 'none' : '1px solid var(--border-color)',
                         borderRadius: 8,
                       }}
                     >
@@ -294,10 +294,10 @@ export default function CategoriesView() {
                         </div>
                       ) : (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                          <span style={{ fontWeight: 600, color: '#111827' }}>{c.name}</span>
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.name}</span>
                           <span
                             className="portal-pill"
-                            style={{ background: '#eef2ff', color: '#4f46e5', fontSize: '0.74rem' }}
+                            style={{ background: 'var(--accent-blue-soft)', color: '#4f46e5', fontSize: '0.74rem' }}
                           >
                             {c.test_count} {Number(c.test_count) === 1 ? 'test' : 'tests'}
                           </span>
@@ -355,7 +355,7 @@ export default function CategoriesView() {
               value={testSearch}
               onChange={(e) => setTestSearch(e.target.value)}
             />
-            <div style={{ maxHeight: 320, overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: 8 }}>
+            <div style={{ maxHeight: 320, overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 8 }}>
               {filteredModalPapers.map((p) => {
                 const checked = selectedTestIds.includes(p.id);
                 return (
@@ -366,7 +366,7 @@ export default function CategoriesView() {
                       alignItems: 'center',
                       gap: 10,
                       padding: '9px 12px',
-                      borderBottom: '1px solid #f3f4f6',
+                      borderBottom: '1px solid var(--border-color)',
                       cursor: 'pointer',
                       background: checked ? '#eef2ff' : '#ffffff',
                       fontSize: '0.86rem',
