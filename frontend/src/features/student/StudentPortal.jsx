@@ -19,6 +19,8 @@ import StudentCoursesView from './StudentCoursesView.jsx';
 import StudentTestLibraryView from './StudentTestLibraryView.jsx';
 import StudentAssignedExamsView from './StudentAssignedExamsView.jsx';
 import StudentResultsView from './StudentResultsView.jsx';
+import PracticeHistoryView from '../reports/PracticeHistoryView.jsx';
+import AnalysisReportView from '../reports/AnalysisReportView.jsx';
 import { TestSelectionPage } from '../catalog/TestSelectionPage.jsx';
 import '../../styles/portal.css';
 
@@ -127,8 +129,11 @@ export default function StudentPortal({
           />
         );
       case 'results':
-      case 'history':
         return <StudentResultsView />;
+      case 'history':
+        return <PracticeHistoryView role="student" />;
+      case 'performance':
+        return <AnalysisReportView role="student" />;
       case 'practice':
         return (
           <StudentTestLibraryView

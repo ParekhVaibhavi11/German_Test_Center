@@ -31,3 +31,23 @@ export function gradeAttemptWriting(attemptId, payload) {
 export function recordAttemptWarning(attemptId, reason) {
   return apiClient.post(`/attempts/${attemptId}/warning`, { reason });
 }
+
+export function fetchAttemptsHistory(params = {}) {
+  const clean = {};
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '' && v !== 'all') {
+      clean[k] = v;
+    }
+  });
+  return apiClient.get('/attempts/history', { params: clean });
+}
+
+export function fetchAttemptsAnalysis(params = {}) {
+  const clean = {};
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      clean[k] = v;
+    }
+  });
+  return apiClient.get('/attempts/analysis', { params: clean });
+}

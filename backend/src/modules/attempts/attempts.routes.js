@@ -3,8 +3,10 @@ import { requireApproved, requireAuth, requireRole } from '../../middleware/auth
 import { validate } from '../../middleware/validate.js';
 import * as controller from './attempts.controller.js';
 import {
+  analysisQuerySchema,
   attemptIdParamSchema,
   gradeWritingSchema,
+  historyQuerySchema,
   recordWarningSchema,
   startAttemptSchema,
   submitModuleSchema,
@@ -23,6 +25,8 @@ router.post(
 );
 router.get('/my', requireRole('student'), controller.listMyAttempts);
 router.get('/all', requireRole('admin', 'teacher'), controller.listAllAttempts);
+router.get('/history', validate(historyQuerySchema, 'query'), controller.getHistory);
+router.get('/analysis', validate(analysisQuerySchema, 'query'), controller.getAnalysis);
 router.get(
   '/review/queue',
   requireRole('teacher', 'admin'),

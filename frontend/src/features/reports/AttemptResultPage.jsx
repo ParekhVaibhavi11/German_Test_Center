@@ -195,6 +195,9 @@ export default function AttemptResultPage({
 
   const hasWritingModule = Boolean(bundle?.writing || responses?.writing);
   const hasWritingScore = attempt.writing_score !== null && attempt.writing_score !== undefined;
+  const writingQuestionMarks = Array.isArray(responses?.writing?.questionMarks)
+    ? responses.writing.questionMarks
+    : [];
   const timeTaken = formatElapsedDuration(attempt.started_at, attempt.submitted_at);
 
   return (
@@ -259,6 +262,15 @@ export default function AttemptResultPage({
                 ? 'Pending'
                 : 'Not included'}
           </div>
+          {writingQuestionMarks.length > 0 && (
+            <div style={{ fontSize: '0.78rem', color: '#4b5563', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 10px' }}>
+              {writingQuestionMarks.map((qm, idx) => (
+                <span key={qm.id || idx}>
+                  <strong>{qm.label || `Q.${idx + 1}`}:</strong> {qm.score}/{qm.maxScore}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="portal-kpi-card">
           <div className="portal-user-sub">Timestamps, Time Taken &amp; Warnings</div>
@@ -387,6 +399,16 @@ export default function AttemptResultPage({
               {hasWritingScore ? `${attempt.writing_score} / ${attempt.writing_max ?? 0}` : 'Pending'}
             </span>
           </div>
+
+          {writingQuestionMarks.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {writingQuestionMarks.map((qm, idx) => (
+                <span key={qm.id || idx} className="portal-pill">
+                  {qm.label || `Q.${idx + 1}`}: {qm.score} / {qm.maxScore}
+                </span>
+              ))}
+            </div>
+          )}
 
           {writingDetails.formRows.length > 0 && (
             <div style={{ marginBottom: 14, overflowX: 'auto' }}>

@@ -206,6 +206,7 @@ export async function gradeAttemptWriting({
   writingScore,
   writingMax,
   writingFeedback,
+  questionMarks,
   gradedBy,
 }) {
   const { rows } = await pool.query(
@@ -214,12 +215,29 @@ export async function gradeAttemptWriting({
        writing_score = $2,
        writing_max = COALESCE($3, writing_max),
        writing_feedback = $4,
-       graded_by = $5,
+       responses_json = CASE
+         WHEN $5::jsonb IS NOT NULL THEN
+           jsonb_set(
+             COALESCE(responses_json, '{}'::jsonb),
+             '{writing}',
+             COALESCE(responses_json->'writing', '{}'::jsonb) || jsonb_build_object('questionMarks', $5::jsonb),
+             true
+           )
+         ELSE responses_json
+       END,
+       graded_by = $6,
        graded_at = NOW(),
        status = 'graded'
      WHERE id = $1
      RETURNING *`,
-    [attemptId, writingScore, writingMax || null, writingFeedback || null, gradedBy]
+    [
+      attemptId,
+      writingScore,
+      writingMax || null,
+      writingFeedback || null,
+      questionMarks ? JSON.stringify(questionMarks) : null,
+      gradedBy,
+    ]
   );
   return rows[0] || null;
 }
@@ -275,6 +293,377 @@ export async function findAllAttempts({ userId, role }) {
      ORDER BY a.submitted_at DESC NULLS LAST, a.started_at DESC`,
     params
   );
+  return rows;
+}
+
+export async function findAccessibleFilterOptions({ userId, role }) {
+  if (role === 'student') {
+    return { batches: [], students: [] };
+  }
+  const batchParams = [];
+  let batchWhere = '';
+  if (role === 'teacher') {
+    batchParams.push(userId);
+    batchWhere = `WHERE EXISTS (
+      SELECT 1 FROM batch_members tm
+      WHERE tm.batch_id = b.id AND tm.user_id = $1 AND tm.member_role = 'teacher'
+    )`;
+  }
+  const { rows: batches } = await pool.query(
+    `SELECT b.id, b.name, b.level
+     FROM batches b
+     ${batchWhere}
+     ORDER BY b.name ASC`,
+    batchParams
+  );
+
+  const studentParams = [];
+  let studentWhere = `WHERE u.role = 'student'`;
+  if (role === 'teacher') {
+    studentParams.push(userId);
+    studentWhere += ` AND EXISTS (
+      SELECT 1 FROM batch_members sm
+      INNER JOIN batch_members tm ON tm.batch_id = sm.batch_id
+      WHERE sm.user_id = u.id AND sm.member_role = 'student'
+        AND tm.user_id = $1 AND tm.member_role = 'teacher'
+    )`;
+  }
+  const { rows: students } = await pool.query(
+    `SELECT DISTINCT u.id, u.name, u.email
+     FROM users u
+     ${studentWhere}
+     ORDER BY u.name ASC`,
+    studentParams
+  );
+
+  return { batches, students };
+}
+
+export async function findAttemptsHistory({ userId, role, batchId, studentId, mode, monthStart, monthEnd, search }) {
+  const params = [];
+  const conditions = [];
+
+  if (role === 'student') {
+    params.push(userId);
+    conditions.push(`a.user_id = $${params.length}`);
+  } else if (role === 'teacher') {
+    params.push(userId);
+    conditions.push(`(
+      EXISTS (
+        SELECT 1 FROM exam_sessions es2
+        INNER JOIN batch_members tm ON tm.batch_id = es2.batch_id
+        WHERE es2.id = a.session_id AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+      )
+      OR EXISTS (
+        SELECT 1 FROM batch_members sm
+        INNER JOIN batch_members tm ON tm.batch_id = sm.batch_id
+        WHERE sm.user_id = a.user_id AND sm.member_role = 'student'
+          AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+      )
+    )`);
+  }
+
+  if (batchId && role !== 'student') {
+    params.push(batchId);
+    conditions.push(`(
+      es.batch_id = $${params.length}
+      OR (a.session_id IS NULL AND EXISTS (
+        SELECT 1 FROM batch_members sm
+        WHERE sm.user_id = a.user_id AND sm.member_role = 'student' AND sm.batch_id = $${params.length}
+      ))
+    )`);
+  }
+
+  if (studentId && role !== 'student') {
+    params.push(studentId);
+    conditions.push(`a.user_id = $${params.length}`);
+  }
+
+  if (mode && mode !== 'all') {
+    params.push(mode);
+    conditions.push(`a.mode = $${params.length}`);
+  }
+
+  if (monthStart && monthEnd) {
+    params.push(monthStart, monthEnd);
+    conditions.push(`COALESCE(a.submitted_at, a.started_at) >= $${params.length - 1} AND COALESCE(a.submitted_at, a.started_at) < $${params.length}`);
+  }
+
+  if (search) {
+    params.push(`%${search.toLowerCase()}%`);
+    conditions.push(`(
+      LOWER(u.name) LIKE $${params.length}
+      OR LOWER(u.email) LIKE $${params.length}
+      OR LOWER(COALESCE(tp.name, a.paper_id, '')) LIKE $${params.length}
+    )`);
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const { rows } = await pool.query(
+    `SELECT
+       a.id,
+       a.user_id,
+       u.name AS student_name,
+       u.email AS student_email,
+       a.paper_id,
+       COALESCE(tp.name, a.paper_id) AS paper_name,
+       tp.level AS paper_level,
+       a.session_id,
+       COALESCE(b.name, sb.batch_names) AS batch_name,
+       a.mode,
+       a.status,
+       COALESCE(a.objective_score, 0) AS objective_score,
+       COALESCE(a.objective_max, 0) AS objective_max,
+       a.writing_score,
+       COALESCE(a.writing_max, 0) AS writing_max,
+       (COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) AS total_score,
+       (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) AS total_max,
+       COALESCE(a.warning_count, 0) AS warning_count,
+       a.started_at,
+       a.submitted_at,
+       a.graded_at
+     FROM attempts a
+     INNER JOIN users u ON u.id = a.user_id
+     LEFT JOIN test_papers tp ON tp.id = a.paper_id
+     LEFT JOIN exam_sessions es ON es.id = a.session_id
+     LEFT JOIN batches b ON b.id = es.batch_id
+     LEFT JOIN LATERAL (
+       SELECT STRING_AGG(b2.name, ', ' ORDER BY b2.name) AS batch_names
+       FROM batch_members sm2
+       INNER JOIN batches b2 ON b2.id = sm2.batch_id
+       WHERE sm2.user_id = a.user_id AND sm2.member_role = 'student'
+     ) sb ON TRUE
+     ${whereSql}
+     ORDER BY COALESCE(a.submitted_at, a.started_at) DESC
+     LIMIT 300`,
+    params
+  );
+
+  return rows;
+}
+
+export async function findMonthlySessionsReport({ userId, role, batchId, monthStart, monthEnd }) {
+  if (role === 'student') return [];
+  const params = [monthStart, monthEnd];
+  const conditions = [
+    `es.status <> 'cancelled'`,
+    `es.is_active = TRUE`,
+    `es.start_time >= $1`,
+    `es.start_time < $2`,
+  ];
+
+  if (role === 'teacher') {
+    params.push(userId);
+    conditions.push(`EXISTS (
+      SELECT 1 FROM batch_members tm
+      WHERE tm.batch_id = es.batch_id AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+    )`);
+  }
+  if (batchId) {
+    params.push(batchId);
+    conditions.push(`es.batch_id = $${params.length}`);
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       es.id AS session_id,
+       COALESCE(NULLIF(es.title, ''), tp.name, es.paper_id) AS title,
+       es.paper_id,
+       COALESCE(tp.name, es.paper_id) AS paper_name,
+       tp.level AS paper_level,
+       b.id AS batch_id,
+       b.name AS batch_name,
+       es.start_time,
+       es.end_time,
+       es.duration_minutes,
+       (
+         SELECT COUNT(*)::int FROM batch_members sm
+         WHERE sm.batch_id = es.batch_id AND sm.member_role = 'student'
+       ) AS total_students,
+       (
+         SELECT COUNT(DISTINCT a.user_id)::int FROM attempts a
+         WHERE a.session_id = es.id
+       ) AS attended_count,
+       (
+         SELECT ROUND(AVG(
+           CASE WHEN (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) > 0
+             THEN ((COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) * 100.0) /
+                  (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END)
+             ELSE NULL END
+         ), 1)
+         FROM attempts a
+         WHERE a.session_id = es.id
+       ) AS avg_pct,
+       top_att.student_name AS top_student_name,
+       top_att.total_score AS top_score,
+       top_att.total_max AS top_max,
+       top_att.pct AS top_pct
+     FROM exam_sessions es
+     INNER JOIN batches b ON b.id = es.batch_id
+     LEFT JOIN test_papers tp ON tp.id = es.paper_id
+     LEFT JOIN LATERAL (
+       SELECT
+         u.name AS student_name,
+         (COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) AS total_score,
+         (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) AS total_max,
+         CASE WHEN (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) > 0
+           THEN ROUND(((COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) * 100.0) /
+                (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END), 1)
+           ELSE 0 END AS pct
+       FROM attempts a
+       INNER JOIN users u ON u.id = a.user_id
+       WHERE a.session_id = es.id
+       ORDER BY pct DESC, total_score DESC, a.submitted_at ASC NULLS LAST
+       LIMIT 1
+     ) top_att ON TRUE
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY es.start_time DESC`,
+    params
+  );
+
+  return rows;
+}
+
+export async function findBatchAnalysis({ userId, role, batchId, monthStart, monthEnd }) {
+  if (role === 'student') return [];
+  const params = [monthStart, monthEnd];
+  const conditions = [];
+
+  if (role === 'teacher') {
+    params.push(userId);
+    conditions.push(`EXISTS (
+      SELECT 1 FROM batch_members tm
+      WHERE tm.batch_id = b.id AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+    )`);
+  }
+  if (batchId) {
+    params.push(batchId);
+    conditions.push(`b.id = $${params.length}`);
+  }
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const { rows } = await pool.query(
+    `SELECT
+       b.id AS batch_id,
+       b.name AS batch_name,
+       b.level,
+       (
+         SELECT COUNT(*)::int FROM batch_members sm
+         WHERE sm.batch_id = b.id AND sm.member_role = 'student'
+       ) AS total_students,
+       COUNT(DISTINCT CASE WHEN a.mode = 'exam' THEN a.user_id END)::int AS attended_students,
+       COUNT(CASE WHEN a.mode = 'exam' THEN 1 END)::int AS exam_attempts,
+       COUNT(CASE WHEN a.mode = 'practice' THEN 1 END)::int AS practice_attempts,
+       ROUND(AVG(
+         CASE WHEN (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) > 0
+           THEN ((COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) * 100.0) /
+                (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END)
+           ELSE NULL END
+       ), 1) AS avg_pct,
+       top_b.student_name AS top_student_name,
+       top_b.total_score AS top_score,
+       top_b.total_max AS top_max,
+       top_b.pct AS top_pct
+     FROM batches b
+     LEFT JOIN batch_members sm_all ON sm_all.batch_id = b.id AND sm_all.member_role = 'student'
+     LEFT JOIN attempts a ON a.user_id = sm_all.user_id
+       AND COALESCE(a.submitted_at, a.started_at) >= $1
+       AND COALESCE(a.submitted_at, a.started_at) < $2
+       AND (a.session_id IS NULL OR EXISTS (SELECT 1 FROM exam_sessions es3 WHERE es3.id = a.session_id AND es3.batch_id = b.id))
+     LEFT JOIN LATERAL (
+       SELECT
+         u.name AS student_name,
+         (COALESCE(a2.objective_score, 0) + COALESCE(a2.writing_score, 0)) AS total_score,
+         (COALESCE(a2.objective_max, 0) + CASE WHEN a2.writing_score IS NOT NULL THEN COALESCE(a2.writing_max, 0) ELSE 0 END) AS total_max,
+         CASE WHEN (COALESCE(a2.objective_max, 0) + CASE WHEN a2.writing_score IS NOT NULL THEN COALESCE(a2.writing_max, 0) ELSE 0 END) > 0
+           THEN ROUND(((COALESCE(a2.objective_score, 0) + COALESCE(a2.writing_score, 0)) * 100.0) /
+                (COALESCE(a2.objective_max, 0) + CASE WHEN a2.writing_score IS NOT NULL THEN COALESCE(a2.writing_max, 0) ELSE 0 END), 1)
+           ELSE 0 END AS pct
+       FROM attempts a2
+       INNER JOIN users u ON u.id = a2.user_id
+       INNER JOIN batch_members sm2 ON sm2.user_id = a2.user_id AND sm2.batch_id = b.id AND sm2.member_role = 'student'
+       WHERE COALESCE(a2.submitted_at, a2.started_at) >= $1
+         AND COALESCE(a2.submitted_at, a2.started_at) < $2
+       ORDER BY pct DESC, total_score DESC
+       LIMIT 1
+     ) top_b ON TRUE
+     ${whereSql}
+     GROUP BY b.id, b.name, b.level, top_b.student_name, top_b.total_score, top_b.total_max, top_b.pct
+     ORDER BY b.name ASC`,
+    params
+  );
+
+  return rows;
+}
+
+export async function findStudentAnalysis({ userId, role, batchId, studentId, monthStart, monthEnd }) {
+  const params = [monthStart, monthEnd];
+  const conditions = [`u.role = 'student'`];
+
+  if (role === 'student') {
+    params.push(userId);
+    conditions.push(`u.id = $${params.length}`);
+  } else if (role === 'teacher') {
+    params.push(userId);
+    conditions.push(`EXISTS (
+      SELECT 1 FROM batch_members sm
+      INNER JOIN batch_members tm ON tm.batch_id = sm.batch_id
+      WHERE sm.user_id = u.id AND sm.member_role = 'student'
+        AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+    )`);
+  }
+
+  if (batchId && role !== 'student') {
+    params.push(batchId);
+    conditions.push(`EXISTS (
+      SELECT 1 FROM batch_members sm
+      WHERE sm.user_id = u.id AND sm.member_role = 'student' AND sm.batch_id = $${params.length}
+    )`);
+  }
+
+  if (studentId && role !== 'student') {
+    params.push(studentId);
+    conditions.push(`u.id = $${params.length}`);
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       u.id AS student_id,
+       u.name AS student_name,
+       u.email AS student_email,
+       (
+         SELECT STRING_AGG(b.name, ', ' ORDER BY b.name)
+         FROM batch_members sm
+         INNER JOIN batches b ON b.id = sm.batch_id
+         WHERE sm.user_id = u.id AND sm.member_role = 'student'
+       ) AS batch_names,
+       COUNT(CASE WHEN a.mode = 'exam' THEN 1 END)::int AS exams_attended,
+       COUNT(CASE WHEN a.mode = 'practice' THEN 1 END)::int AS practice_attempts,
+       ROUND(AVG(
+         CASE WHEN (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) > 0
+           THEN ((COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) * 100.0) /
+                (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END)
+           ELSE NULL END
+       ), 1) AS avg_pct,
+       MAX(
+         CASE WHEN (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) > 0
+           THEN ROUND(((COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) * 100.0) /
+                (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END), 1)
+           ELSE NULL END
+       ) AS highest_pct,
+       COALESCE(SUM(a.warning_count), 0)::int AS total_warnings,
+       MAX(COALESCE(a.submitted_at, a.started_at)) AS last_attempt_at
+     FROM users u
+     LEFT JOIN attempts a ON a.user_id = u.id
+       AND COALESCE(a.submitted_at, a.started_at) >= $1
+       AND COALESCE(a.submitted_at, a.started_at) < $2
+     WHERE ${conditions.join(' AND ')}
+     GROUP BY u.id, u.name, u.email
+     ORDER BY avg_pct DESC NULLS LAST, exams_attended DESC, u.name ASC`,
+    params
+  );
+
   return rows;
 }
 

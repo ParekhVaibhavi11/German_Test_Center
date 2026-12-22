@@ -52,3 +52,13 @@ export const recordWarning = asyncHandler(async (req, res) => {
   );
   res.json(result);
 });
+
+export const getHistory = asyncHandler(async (req, res) => {
+  const result = await service.getAttemptsHistory(req.user, req.query);
+  res.json(result);
+});
+
+export const getAnalysis = asyncHandler(async (req, res) => {
+  const result = await service.getAttemptsAnalysis(req.user, req.query);
+  res.json(result);
+});

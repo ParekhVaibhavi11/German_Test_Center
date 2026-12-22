@@ -22,8 +22,32 @@ export const gradeWritingSchema = z.object({
   writingScore: z.coerce.number().min(0).max(100),
   writingMax: z.coerce.number().min(1).max(100).optional(),
   writingFeedback: z.string().trim().max(2000).optional().or(z.literal('')),
+  questionMarks: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(60),
+        label: z.string().trim().max(160).optional(),
+        score: z.coerce.number().min(0).max(100),
+        maxScore: z.coerce.number().min(0).max(100),
+      })
+    )
+    .optional(),
 });
 
 export const recordWarningSchema = z.object({
   reason: z.enum(['fullscreen_exit', 'tab_switch', 'leave_attempt']),
+});
+
+export const historyQuerySchema = z.object({
+  batchId: z.coerce.number().int().positive().optional(),
+  studentId: z.coerce.number().int().positive().optional(),
+  mode: z.enum(['all', 'practice', 'exam']).default('all'),
+  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  search: z.string().trim().max(120).optional(),
+});
+
+export const analysisQuerySchema = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+  batchId: z.coerce.number().int().positive().optional(),
+  studentId: z.coerce.number().int().positive().optional(),
 });

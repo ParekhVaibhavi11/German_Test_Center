@@ -24,6 +24,8 @@ import TestLibraryView from '../admin/TestLibraryView.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsView.jsx';
 import WritingReviewView from './WritingReviewView.jsx';
 import ResultsOverviewView from '../reports/ResultsOverviewView.jsx';
+import PracticeHistoryView from '../reports/PracticeHistoryView.jsx';
+import AnalysisReportView from '../reports/AnalysisReportView.jsx';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -118,6 +120,10 @@ export default function TeacherPortal({ user, onLogout }) {
         return <WritingReviewView />;
       case 'results':
         return <ResultsOverviewView />;
+      case 'analysis':
+        return <AnalysisReportView role="teacher" />;
+      case 'history':
+        return <PracticeHistoryView role="teacher" />;
       case 'library':
         return <TestLibraryView />;
       case 'profile':

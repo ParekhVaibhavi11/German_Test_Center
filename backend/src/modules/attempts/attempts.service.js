@@ -126,11 +126,20 @@ export async function gradeWritingSubmission(user, attemptId, payload) {
     }
   }
 
+  const hasQuestionMarks = Array.isArray(payload.questionMarks) && payload.questionMarks.length > 0;
+  const computedScore = hasQuestionMarks
+    ? payload.questionMarks.reduce((sum, q) => sum + Number(q.score || 0), 0)
+    : payload.writingScore;
+  const computedMax = hasQuestionMarks
+    ? payload.questionMarks.reduce((sum, q) => sum + Number(q.maxScore || 0), 0) || payload.writingMax
+    : payload.writingMax;
+
   const updated = await repo.gradeAttemptWriting({
     attemptId,
-    writingScore: payload.writingScore,
-    writingMax: payload.writingMax,
+    writingScore: computedScore,
+    writingMax: computedMax,
     writingFeedback: payload.writingFeedback,
+    questionMarks: hasQuestionMarks ? payload.questionMarks : null,
     gradedBy: user.id,
   });
 
@@ -156,4 +165,122 @@ export async function recordAttemptWarning(user, attemptId, payload) {
   }
   const updated = await repo.appendAttemptWarning(attemptId, payload.reason);
   return { attempt: updated };
+}
+
+function resolveMonthRange(monthStr) {
+  const now = new Date();
+  let year = now.getUTCFullYear();
+  let month = now.getUTCMonth() + 1;
+  if (monthStr && /^\d{4}-\d{2}$/.test(monthStr)) {
+    const [y, m] = monthStr.split('-').map(Number);
+    if (y >= 2000 && m >= 1 && m <= 12) {
+      year = y;
+      month = m;
+    }
+  }
+  const monthStart = new Date(Date.UTC(year, month - 1, 1)).toISOString();
+  const monthEnd = new Date(Date.UTC(year, month, 1)).toISOString();
+  const resolvedMonth = `${year}-${String(month).padStart(2, '0')}`;
+  return { month: resolvedMonth, monthStart, monthEnd };
+}
+
+export async function getAttemptsHistory(user, query) {
+  const range = query.month ? resolveMonthRange(query.month) : null;
+  const [attempts, filters] = await Promise.all([
+    repo.findAttemptsHistory({
+      userId: user.id,
+      role: user.role,
+      batchId: query.batchId,
+      studentId: query.studentId,
+      mode: query.mode,
+      monthStart: range?.monthStart || null,
+      monthEnd: range?.monthEnd || null,
+      search: query.search,
+    }),
+    repo.findAccessibleFilterOptions({ userId: user.id, role: user.role }),
+  ]);
+
+  return { attempts, filters };
+}
+
+export async function getAttemptsAnalysis(user, query) {
+  const { month, monthStart, monthEnd } = resolveMonthRange(query.month);
+  const [monthlyTests, batchSummary, studentSummary, attempts, filters] = await Promise.all([
+    repo.findMonthlySessionsReport({
+      userId: user.id,
+      role: user.role,
+      batchId: query.batchId,
+      monthStart,
+      monthEnd,
+    }),
+    repo.findBatchAnalysis({
+      userId: user.id,
+      role: user.role,
+      batchId: query.batchId,
+      monthStart,
+      monthEnd,
+    }),
+    repo.findStudentAnalysis({
+      userId: user.id,
+      role: user.role,
+      batchId: query.batchId,
+      studentId: query.studentId,
+      monthStart,
+      monthEnd,
+    }),
+    repo.findAttemptsHistory({
+      userId: user.id,
+      role: user.role,
+      batchId: query.batchId,
+      studentId: query.studentId,
+      mode: 'all',
+      monthStart,
+      monthEnd,
+    }),
+    repo.findAccessibleFilterOptions({ userId: user.id, role: user.role }),
+  ]);
+
+  const scored = attempts.filter((a) => Number(a.total_max) > 0);
+  const avgPct =
+    scored.length > 0
+      ? Number(
+          (
+            scored.reduce((s, a) => s + (Number(a.total_score) * 100) / Number(a.total_max), 0) /
+            scored.length
+          ).toFixed(1)
+        )
+      : null;
+
+  let topPerformer = null;
+  for (const a of scored) {
+    const pct = Number(((Number(a.total_score) * 100) / Number(a.total_max)).toFixed(1));
+    if (!topPerformer || pct > topPerformer.pct || (pct === topPerformer.pct && Number(a.total_score) > topPerformer.total_score)) {
+      topPerformer = {
+        student_name: a.student_name,
+        batch_name: a.batch_name,
+        paper_name: a.paper_name,
+        total_score: Number(a.total_score),
+        total_max: Number(a.total_max),
+        pct,
+        submitted_at: a.submitted_at || a.started_at,
+      };
+    }
+  }
+
+  return {
+    month,
+    summary: {
+      totalSessions: monthlyTests.length,
+      totalAttempts: attempts.length,
+      examAttempts: attempts.filter((a) => a.mode === 'exam').length,
+      practiceAttempts: attempts.filter((a) => a.mode === 'practice').length,
+      avgPct,
+      topPerformer,
+    },
+    monthlyTests,
+    batchSummary,
+    studentSummary,
+    recentAttempts: attempts.slice(0, 50),
+    filters,
+  };
 }
