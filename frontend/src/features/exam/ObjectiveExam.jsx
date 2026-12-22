@@ -18,7 +18,16 @@ import { ReadingTimeBanner } from '../listening/components/ReadingTimeBanner';
 import { RestrictedAudioPlayer } from '../listening/components/RestrictedAudioPlayer';
 import { collectAudioSources, readingSecondsFor } from '../listening/utils/audioHelpers';
 
-export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete }) {
+export function ObjectiveExam({
+  test,
+  testBundle,
+  profile,
+  isExamMode = false,
+  warningCount = 0,
+  onWarning,
+  onBack,
+  onComplete,
+}) {
   const [active, setActive] = useState(0);
   const [answers, setAnswers] = useState(() => attemptService.getModuleAnswers(test));
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
@@ -29,7 +38,7 @@ export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete })
 
   const handleConfirmSubmit = () => {
     setConfirmSubmitOpen(false);
-    onComplete('submitted');
+    onComplete('submitted', answers);
   };
 
   const [listeningStarted, setListeningStarted] = useState(false);
@@ -43,7 +52,7 @@ export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete })
 
   const handleTimeExpired = () => {
     alert('Time is over. This module has been submitted and locked.');
-    onComplete('timeExpired');
+    onComplete('timeExpired', answers);
   };
 
   const [timeLeft, setTimeLeft] = useCountdownTimer(timerDurationMinutes, listeningNotStarted, handleTimeExpired);
@@ -96,7 +105,21 @@ export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete })
     attemptService.saveModuleAnswers(test, answers);
   }, [test, answers]);
 
-  const fullscreenExited = useFullscreenWarning();
+  const {
+    isExited: fullscreenExited,
+    leaveWarningOpen,
+    warningReason,
+    triggerLeaveAttempt,
+    dismissLeaveWarning,
+  } = useFullscreenWarning({ isExamMode, onWarning });
+
+  const handleBackClick = () => {
+    if (isExamMode) {
+      triggerLeaveAttempt();
+      return;
+    }
+    onBack();
+  };
 
   const setAnswer = (q, value) => setAnswers((previous) => ({ ...previous, [q]: value }));
   const reset = () => {
@@ -109,11 +132,18 @@ export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete })
 
   return (
     <div className="exam-shell">
-      {fullscreenExited && <FullscreenLock />}
+      {(fullscreenExited || leaveWarningOpen) && (
+        <FullscreenLock
+          isLeaveWarning={leaveWarningOpen}
+          warningReason={warningReason}
+          warningCount={warningCount}
+          onDismiss={dismissLeaveWarning}
+        />
+      )}
       {listeningNotStarted && <ListeningStartOverlay onStart={() => setListeningStarted(true)} />}
 
       <header className="exam-header branded-header">
-        <button className="link-button" onClick={onBack}><ArrowLeft size={18} /> Home</button>
+        <button className="link-button" onClick={handleBackClick}><ArrowLeft size={18} /> Home</button>
         <div className="exam-title">
           <h1>German Assessment - Level {testBundle?.level || test.level || 'A1'}</h1>
           <span>{MODULE_META[test.type]?.title || 'Practice Module'} • {profile?.studentName || 'Student'}</span>

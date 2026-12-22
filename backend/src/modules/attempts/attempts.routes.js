@@ -5,6 +5,7 @@ import * as controller from './attempts.controller.js';
 import {
   attemptIdParamSchema,
   gradeWritingSchema,
+  recordWarningSchema,
   startAttemptSchema,
   submitModuleSchema,
 } from './attempts.schema.js';
@@ -31,6 +32,12 @@ router.get(
   '/:attemptId',
   validate(attemptIdParamSchema, 'params'),
   controller.getAttempt
+);
+router.post(
+  '/:attemptId/warning',
+  validate(attemptIdParamSchema, 'params'),
+  validate(recordWarningSchema, 'body'),
+  controller.recordWarning
 );
 router.patch(
   '/:attemptId/grade-writing',

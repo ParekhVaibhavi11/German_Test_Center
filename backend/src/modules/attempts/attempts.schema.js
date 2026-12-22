@@ -11,7 +11,7 @@ export const startAttemptSchema = z.object({
 });
 
 export const submitModuleSchema = z.object({
-  module: z.enum(['listening', 'reading', 'writing']),
+  module: z.enum(['listening', 'reading', 'grammar', 'writing']),
   responses: z.record(z.any()).default({}),
   score: z.coerce.number().min(0).optional(),
   maxScore: z.coerce.number().min(0).optional(),
@@ -22,4 +22,8 @@ export const gradeWritingSchema = z.object({
   writingScore: z.coerce.number().min(0).max(100),
   writingMax: z.coerce.number().min(1).max(100).optional(),
   writingFeedback: z.string().trim().max(2000).optional().or(z.literal('')),
+});
+
+export const recordWarningSchema = z.object({
+  reason: z.enum(['fullscreen_exit', 'tab_switch', 'leave_attempt']),
 });

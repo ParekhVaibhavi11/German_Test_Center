@@ -116,7 +116,13 @@ export default function StudentPortal({
         return (
           <StudentAssignedExamsView
             onStartExam={(paperId, session) =>
-              onSelectTest?.(paperId, null, { mode: 'exam', sessionId: session?.id || null })
+              onSelectTest?.(paperId, null, {
+                mode: 'exam',
+                sessionId: session?.id || null,
+                sessionTitle: session?.title || null,
+                sessionDurationMinutes: session?.duration_minutes || null,
+                batchName: session?.batch_name || null,
+              })
             }
           />
         );

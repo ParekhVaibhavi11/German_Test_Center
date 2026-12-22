@@ -56,13 +56,15 @@ export async function submitModuleForAttempt(user, attemptId, payload) {
 
   let objectiveScore = existing.objective_score;
   let objectiveMax = existing.objective_max;
-  if (payload.module === 'listening' || payload.module === 'reading') {
+  if (['listening', 'reading', 'grammar'].includes(payload.module)) {
     const lScore = Number(nextResponses.listening?.score || 0);
     const rScore = Number(nextResponses.reading?.score || 0);
+    const gScore = Number(nextResponses.grammar?.score || 0);
     const lMax = Number(nextResponses.listening?.maxScore || 0);
     const rMax = Number(nextResponses.reading?.maxScore || 0);
-    objectiveScore = lScore + rScore;
-    objectiveMax = lMax + rMax;
+    const gMax = Number(nextResponses.grammar?.maxScore || 0);
+    objectiveScore = lScore + rScore + gScore;
+    objectiveMax = lMax + rMax + gMax;
   }
 
   const markSubmitted = Boolean(payload.isFinal || payload.module === 'writing');
@@ -132,5 +134,26 @@ export async function gradeWritingSubmission(user, attemptId, payload) {
     gradedBy: user.id,
   });
 
+  return { attempt: updated };
+}
+
+export async function recordAttemptWarning(user, attemptId, payload) {
+  const existing = await repo.findAttemptById(attemptId);
+  if (!existing) {
+    throw new NotFoundError('Attempt not found');
+  }
+  if (existing.user_id !== user.id && user.role !== 'admin') {
+    throw new ForbiddenError('You do not own this attempt');
+  }
+  if (existing.status !== 'in_progress') {
+    return {
+      attempt: {
+        id: existing.id,
+        warning_count: existing.warning_count ?? 0,
+        warning_events: existing.warning_events ?? [],
+      },
+    };
+  }
+  const updated = await repo.appendAttemptWarning(attemptId, payload.reason);
   return { attempt: updated };
 }

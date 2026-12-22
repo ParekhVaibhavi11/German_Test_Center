@@ -9,28 +9,69 @@ import {
   SpellCheck,
   Maximize2,
   ShieldAlert,
+  ListChecks,
 } from 'lucide-react';
 import '../../styles/portal.css';
 
 const MODULE_INFO = {
   listening: { label: 'Listening (Hören)', icon: Headphones, cls: 'listening' },
   reading: { label: 'Reading (Lesen)', icon: BookOpen, cls: 'reading' },
-  grammar: { label: 'Grammar (Grammatik)', icon: SpellCheck, cls: 'grammar' },
   writing: { label: 'Writing (Schreiben)', icon: PenLine, cls: 'writing' },
+  grammar: { label: 'Grammar (Grammatik)', icon: SpellCheck, cls: 'grammar' },
 };
+
+const MODULE_ORDER = ['listening', 'reading', 'writing', 'grammar'];
+
+function countSectionQuestions(section) {
+  if (!section) return 0;
+  if (Array.isArray(section.blocks)) {
+    const numbered = section.blocks.filter((b) => b && b.q !== undefined && b.q !== null);
+    if (numbered.length > 0) return numbered.length;
+    return section.blocks.filter(
+      (b) => b && b.type !== 'exampleChoice' && b.type !== 'sectionLabel'
+    ).length;
+  }
+  if (Array.isArray(section.questions)) return section.questions.length;
+  if (Array.isArray(section.items)) return section.items.length;
+  return 0;
+}
+
+function getModuleQuestionCount(modKey, modData) {
+  if (!modData) return 0;
+  if (modKey === 'writing') {
+    if (Array.isArray(modData.tasks)) return modData.tasks.length;
+    return 0;
+  }
+  if (Array.isArray(modData.sections) && modData.sections.length > 0) {
+    const sum = modData.sections.reduce((acc, s) => acc + countSectionQuestions(s), 0);
+    if (sum > 0) return sum;
+  }
+  if (Array.isArray(modData.questions)) return modData.questions.length;
+  if (modData.answerKey && typeof modData.answerKey === 'object') {
+    return Object.keys(modData.answerKey).length;
+  }
+  return 0;
+}
 
 export default function TestInstructionsPage({
   testBundle,
   targetModule = null,
+  sessionInfo = null,
+  backLabel = 'Back to Assigned Exams',
   onBack,
   onProceed,
 }) {
   const [accepted, setAccepted] = useState(false);
 
   const isSingle = Boolean(targetModule && testBundle?.[targetModule]);
-  const includedModules = isSingle
+  const rawModules = isSingle
     ? [targetModule]
-    : (testBundle?.modules || []).filter((m) => MODULE_INFO[m]);
+    : (testBundle?.modules || []).filter((m) => MODULE_INFO[m] && testBundle?.[m]);
+
+  const includedModules = [
+    ...MODULE_ORDER.filter((m) => rawModules.includes(m)),
+    ...rawModules.filter((m) => !MODULE_ORDER.includes(m)),
+  ];
 
   const getDuration = (modKey) =>
     testBundle?.[modKey]?.durationMinutes ??
@@ -38,60 +79,67 @@ export default function TestInstructionsPage({
     testBundle?.durations?.[modKey] ??
     null;
 
-  const totalMinutes = includedModules.reduce((sum, key) => {
+  const moduleMinutesSum = includedModules.reduce((sum, key) => {
     const mins = Number(getDuration(key));
     return sum + (Number.isFinite(mins) ? mins : 0);
   }, 0);
 
-  const title = testBundle?.title || testBundle?.name || testBundle?.id || 'German CBT Test';
-  const targetLabel = isSingle ? MODULE_INFO[targetModule]?.label || targetModule : 'Full Test';
+  const totalMinutes = moduleMinutesSum > 0 ? moduleMinutesSum : Number(sessionInfo?.durationMinutes || 0);
+
+  const totalItems = includedModules.reduce(
+    (sum, key) => sum + getModuleQuestionCount(key, testBundle?.[key]),
+    0
+  );
+
+  const title =
+    sessionInfo?.title || testBundle?.title || testBundle?.name || testBundle?.id || 'German CBT Test';
+  const paperName = testBundle?.name || testBundle?.title || testBundle?.id;
+  const targetLabel = isSingle ? MODULE_INFO[targetModule]?.label || targetModule : 'Full Exam';
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '28px 20px' }}>
-      <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <div style={{ maxWidth: 860, margin: '0 auto' }}>
         <button type="button" className="portal-back-btn" onClick={onBack}>
           <ArrowLeft size={14} />
-          Back to Practice Area
+          {backLabel}
         </button>
 
         <div className="portal-section-card" style={{ padding: '28px 30px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
             <span className="portal-pill">{testBundle?.level || 'German CBT'}</span>
             <span className="portal-version">{targetLabel}</span>
+            {sessionInfo?.batchName && (
+              <span className="portal-version">{sessionInfo.batchName}</span>
+            )}
           </div>
 
           <h1 style={{ margin: '0 0 6px 0', fontSize: '1.5rem', fontWeight: 800, color: '#111827' }}>
             {title}
           </h1>
+          {paperName && paperName !== title && (
+            <div style={{ fontSize: '0.85rem', color: '#4b5563', marginBottom: 6 }}>
+              Assigned Paper: <strong>{paperName}</strong>
+            </div>
+          )}
           <p style={{ margin: '0 0 22px 0', fontSize: '0.9rem', color: '#6b7280' }}>
-            Please review the test details and rules carefully before you begin.
+            Please review the complete test structure, module details, and exam rules carefully before you begin.
           </p>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
               gap: 12,
-              marginBottom: 22,
+              marginBottom: 24,
             }}
           >
             <div className="portal-kpi-card" style={{ padding: '14px 16px' }}>
               <div className="portal-kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <Clock size={14} />
-                Duration
+                Total Duration
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
                 {totalMinutes > 0 ? `${totalMinutes} minutes` : 'Timed by module'}
-              </div>
-            </div>
-
-            <div className="portal-kpi-card" style={{ padding: '14px 16px' }}>
-              <div className="portal-kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                <Maximize2 size={14} />
-                Display Mode
-              </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827' }}>
-                Fullscreen required
               </div>
             </div>
 
@@ -100,45 +148,169 @@ export default function TestInstructionsPage({
                 <ShieldAlert size={14} />
                 Modules Included
               </div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
                 {includedModules.length} {includedModules.length === 1 ? 'module' : 'modules'}
+              </div>
+            </div>
+
+            <div className="portal-kpi-card" style={{ padding: '14px 16px' }}>
+              <div className="portal-kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <ListChecks size={14} />
+                Questions &amp; Tasks
+              </div>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
+                {totalItems > 0 ? `${totalItems} items` : 'See modules'}
+              </div>
+            </div>
+
+            <div className="portal-kpi-card" style={{ padding: '14px 16px' }}>
+              <div className="portal-kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <Maximize2 size={14} />
+                Display Mode
+              </div>
+              <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
+                Fullscreen required
               </div>
             </div>
           </div>
 
-          <div style={{ marginBottom: 20 }}>
-            <h2 className="portal-section-title" style={{ marginBottom: 10 }}>
-              {isSingle ? 'Selected Module' : 'Modules in this test'}
+          <div style={{ marginBottom: 22 }}>
+            <h2 className="portal-section-title" style={{ marginBottom: 12 }}>
+              {isSingle ? 'Selected Module Details' : 'Complete Test Structure & Module Details'}
             </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
-              {includedModules.map((modKey) => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {includedModules.map((modKey, idx) => {
                 const info = MODULE_INFO[modKey];
                 const Icon = info.icon;
+                const modData = testBundle?.[modKey] || {};
                 const mins = getDuration(modKey);
+                const itemCount = getModuleQuestionCount(modKey, modData);
+                const sections = Array.isArray(modData.sections) ? modData.sections : [];
+                const tasks = Array.isArray(modData.tasks) ? modData.tasks : [];
+
                 return (
                   <div
                     key={modKey}
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '10px 12px',
                       border: '1px solid #e5e7eb',
-                      borderRadius: 10,
+                      borderRadius: 12,
+                      padding: '14px 16px',
                       background: '#fcfcfd',
                     }}
                   >
-                    <span className={`practice-mini-icon ${info.cls}`}>
-                      <Icon size={15} />
-                    </span>
-                    <div>
-                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#111827' }}>
-                        {info.label}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        marginBottom: modData.intro || sections.length > 0 || tasks.length > 0 ? 10 : 0,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span className={`practice-mini-icon ${info.cls}`}>
+                          <Icon size={16} />
+                        </span>
+                        <div>
+                          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#111827' }}>
+                            {idx + 1}. {modData.title || info.label}
+                          </div>
+                          {modData.subtitle && (
+                            <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                              {modData.subtitle}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
-                        {mins ? `${mins} min` : 'Standard timing'}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {itemCount > 0 && (
+                          <span className="portal-version">
+                            {itemCount} {modKey === 'writing' ? (itemCount === 1 ? 'task' : 'tasks') : (itemCount === 1 ? 'question' : 'questions')}
+                          </span>
+                        )}
+                        <span className="portal-pill">
+                          {mins ? `${mins} min` : 'Standard timing'}
+                        </span>
                       </div>
                     </div>
+
+                    {modData.intro && (
+                      <p style={{ margin: '0 0 10px 0', fontSize: '0.84rem', color: '#374151', lineHeight: 1.55 }}>
+                        {modData.intro}
+                      </p>
+                    )}
+
+                    {modKey === 'listening' && (modData.audioMode || modData.readingTimeSeconds) && (
+                      <div style={{ fontSize: '0.78rem', color: '#6b7280', marginBottom: sections.length > 0 ? 8 : 0 }}>
+                        Audio mode: <strong>{modData.audioMode === 'perTask' ? 'Per-part audio' : 'Single audio track'}</strong>
+                        {modData.readingTimeSeconds ? ` • Reading time: ${modData.readingTimeSeconds}s` : ''}
+                      </div>
+                    )}
+
+                    {sections.length > 0 && (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                          gap: 8,
+                        }}
+                      >
+                        {sections.map((sec, sIdx) => {
+                          const qCount = countSectionQuestions(sec);
+                          return (
+                            <div
+                              key={`${modKey}-sec-${sIdx}`}
+                              style={{
+                                padding: '8px 10px',
+                                background: '#ffffff',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: 8,
+                                fontSize: '0.8rem',
+                              }}
+                            >
+                              <div style={{ fontWeight: 600, color: '#111827' }}>
+                                {sec.title || sec.passageTitle || `Part ${sIdx + 1}`}
+                              </div>
+                              <div style={{ color: '#6b7280', marginTop: 2 }}>
+                                {[sec.source, qCount > 0 ? `${qCount} Qs` : null].filter(Boolean).join(' • ') || 'Objective section'}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {tasks.length > 0 && (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                          gap: 8,
+                        }}
+                      >
+                        {tasks.map((task, tIdx) => (
+                          <div
+                            key={`${modKey}-task-${task.id || tIdx}`}
+                            style={{
+                              padding: '8px 10px',
+                              background: '#ffffff',
+                              border: '1px solid #e5e7eb',
+                              borderRadius: 8,
+                              fontSize: '0.8rem',
+                            }}
+                          >
+                            <div style={{ fontWeight: 600, color: '#111827' }}>
+                              {task.title || `Task ${tIdx + 1}`}
+                            </div>
+                            <div style={{ color: '#6b7280', marginTop: 2 }}>
+                              {task.formTitle || (task.type ? `Type: ${task.type}` : 'Writing task')}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -197,7 +369,7 @@ export default function TestInstructionsPage({
               style={{ padding: '11px 22px', opacity: accepted ? 1 : 0.55 }}
               onClick={onProceed}
             >
-              <span>{isSingle ? `Start ${MODULE_INFO[targetModule]?.label.split(' ')[0]}` : 'Continue to Modules'}</span>
+              <span>{isSingle ? `Start ${MODULE_INFO[targetModule]?.label.split(' ')[0]}` : 'Start Exam'}</span>
               <ArrowRight size={16} />
             </button>
           </div>

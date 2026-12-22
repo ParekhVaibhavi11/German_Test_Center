@@ -11,6 +11,7 @@ import {
   archivePaper,
   getModuleQuestions,
   updateModuleQuestion,
+  getPaperBundle,
   getModuleBundle,
   streamPaperAsset,
   updateModuleSection,
@@ -32,6 +33,7 @@ router.post('/:id/unpublish', requireRole('admin', 'teacher'), unpublishPaper);
 router.post('/:id/archive', requireRole('admin', 'teacher'), archivePaper);
 router.get('/:id/questions/:module', requireRole('admin', 'teacher'), getModuleQuestions);
 router.put('/:id/questions/:module/:questionId', requireRole('admin', 'teacher'), updateModuleQuestion);
+router.get('/:id/bundle', getPaperBundle);
 router.get('/:id/bundle/:module', requireRole('admin', 'teacher'), getModuleBundle);
 router.get('/:id/assets/*', streamPaperAsset);
 router.put('/:id/sections/:module', requireRole('admin', 'teacher'), updateModuleSection);

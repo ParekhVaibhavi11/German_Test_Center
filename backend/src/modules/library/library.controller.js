@@ -379,6 +379,97 @@ export async function deleteCorrection(req, res) {
   }
 }
 
+export async function getPaperBundle(req, res) {
+  try {
+    const { id } = req.params;
+    const { rows: paperRows } = await pool.query(
+      'SELECT id, name, level, status FROM test_papers WHERE id = $1',
+      [id]
+    );
+    if (paperRows.length === 0) {
+      return res.status(404).json({ error: 'Test paper not found' });
+    }
+    const paper = paperRows[0];
+
+    if (req.user.role === 'student' && paper.status !== 'published') {
+      const { rows: assigned } = await pool.query(
+        `SELECT 1
+         FROM exam_sessions es
+         INNER JOIN batch_members bm
+           ON bm.batch_id = es.batch_id AND bm.user_id = $1 AND bm.member_role = 'student'
+         WHERE es.paper_id = $2
+           AND es.status <> 'cancelled'
+           AND es.is_active = TRUE
+         LIMIT 1`,
+        [req.user.id, id]
+      );
+      if (assigned.length === 0) {
+        return res.status(403).json({ error: 'This test paper is not available for you' });
+      }
+    }
+
+    const baseDir = await resolvePaperDir(id, paper.name || '');
+    const config = await readJsonClean(path.join(baseDir, 'config.json'));
+    const declaredSections = Array.isArray(config.sections)
+      ? config.sections
+      : ['listening', 'reading', 'grammar', 'writing'];
+
+    const fileExists = async (p) => {
+      try {
+        await fs.access(p);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const tryRead = async (rel) => {
+      try {
+        return await readJsonClean(path.join(baseDir, rel));
+      } catch {
+        return null;
+      }
+    };
+
+    const modules = [];
+    const payload = { paper, config, modules };
+
+    for (const mod of ['listening', 'reading', 'grammar', 'writing']) {
+      if (!declaredSections.includes(mod)) continue;
+      if (mod === 'writing') {
+        if (await fileExists(path.join(baseDir, 'writing', 'tasks.json'))) {
+          modules.push('writing');
+          payload.writing = {
+            data: await tryRead('writing/tasks.json'),
+            answers: (await tryRead('writing/answers.json')) || {},
+          };
+        }
+      } else {
+        const hasQ = await fileExists(path.join(baseDir, mod, 'questions.json'));
+        const hasA = await fileExists(path.join(baseDir, mod, 'answers.json'));
+        if (hasQ && hasA) {
+          modules.push(mod);
+          payload[mod] = {
+            data: await tryRead(`${mod}/questions.json`),
+            answers: (await tryRead(`${mod}/answers.json`)) || {},
+          };
+        }
+      }
+    }
+
+    const { rows: corrections } = await pool.query(
+      'SELECT module, question_id, correction_json FROM question_corrections WHERE test_id = $1',
+      [id]
+    );
+    payload.corrections = corrections;
+
+    return res.json(payload);
+  } catch (err) {
+    console.error('Get paper bundle error:', err);
+    return res.status(404).json({ error: 'Test paper bundle not found' });
+  }
+}
+
 export async function getModuleBundle(req, res) {
   try {
     const { id, module } = req.params;

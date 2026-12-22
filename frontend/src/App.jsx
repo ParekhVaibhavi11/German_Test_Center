@@ -17,9 +17,11 @@ import { WritingExam } from './features/writing/WritingExam';
 import AttemptResultPage from './features/reports/AttemptResultPage';
 import {
   fetchAttemptDetail,
+  recordAttemptWarning,
   startOrResumeAttempt,
   submitAttemptModule,
 } from './features/exam/api/attempts.api';
+import { objectiveRows } from './utils/report';
 
 function App() {
   const [authUser, setAuthUser] = useState(null);
@@ -32,6 +34,7 @@ function App() {
   const [loadingTestId, setLoadingTestId] = useState(null);
   const [moduleStatuses, setModuleStatuses] = useState({});
   const [activeAttempt, setActiveAttempt] = useState(null);
+  const [submittedResponses, setSubmittedResponses] = useState({});
   const [examFlow, setExamFlow] = useState(null);
   const [nextModule, setNextModule] = useState(null);
   const [completedAttempt, setCompletedAttempt] = useState(null);
@@ -141,6 +144,7 @@ function App() {
       attemptService.saveSelectedTestId(testId);
       setCurrentTest(loaded);
       setModuleStatuses(attemptService.getModuleStatuses(loaded));
+      setSubmittedResponses({});
       setCompletedAttempt(null);
       setNextModule(null);
 
@@ -159,20 +163,27 @@ function App() {
       setExamFlow({
         mode,
         sessionId,
+        sessionTitle: options?.sessionTitle || null,
+        sessionDurationMinutes: options?.sessionDurationMinutes || null,
+        batchName: options?.batchName || null,
         sequence,
         index: 0,
       });
 
-      // Start/resume DB attempt in background (do not block if offline/unauthenticated)
-      try {
-        const res = await startOrResumeAttempt({
-          paperId: testId,
-          sessionId,
-          mode,
-        });
-        setActiveAttempt(res?.attempt || null);
-      } catch (attemptErr) {
-        console.warn('Could not persist attempt start:', attemptErr?.message || attemptErr);
+      // For practice mode, start/resume DB attempt immediately; for exam mode, start when student clicks Start Exam on instructions
+      if (mode !== 'exam') {
+        try {
+          const res = await startOrResumeAttempt({
+            paperId: testId,
+            sessionId,
+            mode,
+          });
+          setActiveAttempt(res?.attempt || null);
+        } catch (attemptErr) {
+          console.warn('Could not persist attempt start:', attemptErr?.message || attemptErr);
+          setActiveAttempt(null);
+        }
+      } else {
         setActiveAttempt(null);
       }
 
@@ -189,9 +200,15 @@ function App() {
 
       if (!effectiveProfile) {
         setScreen('registration');
-      } else {
-        setPendingModule(sequence[0] || targetModule || null);
+      } else if (mode === 'exam') {
+        // Keep pendingModule null for full tests so TestInstructionsPage shows ALL modules & total JSON duration
+        setPendingModule(targetModule && available.includes(targetModule) ? targetModule : null);
         setScreen('instructions');
+      } else {
+        const firstPracticeMod =
+          targetModule && available.includes(targetModule) ? targetModule : ordered[0];
+        setPendingModule(null);
+        setScreen(firstPracticeMod && loaded[firstPracticeMod] ? firstPracticeMod : 'home');
       }
     } catch (error) {
       console.error(error);
@@ -202,18 +219,48 @@ function App() {
     }
   };
 
+  const handleExamWarning = async (reason) => {
+    setActiveAttempt((prev) =>
+      prev ? { ...prev, warning_count: Number(prev.warning_count || 0) + 1 } : prev
+    );
+    if (activeAttempt?.id) {
+      try {
+        const res = await recordAttemptWarning(activeAttempt.id, reason);
+        if (res?.attempt) {
+          setActiveAttempt((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  warning_count: res.attempt.warning_count,
+                  warning_events: res.attempt.warning_events,
+                }
+              : prev
+          );
+        }
+      } catch (err) {
+        console.warn('Could not persist warning:', err?.message || err);
+      }
+    }
+  };
+
   const saveProfile = (profile) => {
     attemptService.saveProfile(profile);
     setStudentProfile(profile);
     if (examFlow?.sequence?.length) {
-      setPendingModule(examFlow.sequence[0]);
-      setScreen('instructions');
+      if (examFlow.mode === 'exam') {
+        setPendingModule(null);
+        setScreen('instructions');
+      } else {
+        const firstMod = examFlow.sequence[0];
+        setPendingModule(null);
+        setScreen(firstMod && currentTest?.[firstMod] ? firstMod : 'home');
+      }
     } else {
       setScreen('home');
     }
   };
 
-  const completeModule = async (moduleId, reason) => {
+  const completeModule = async (moduleId, reason, directAnswers = null) => {
     if (!currentTest) return;
     setModuleStatuses((previous) => {
       const next = {
@@ -229,18 +276,43 @@ function App() {
     const hasNext = currentIndex >= 0 && currentIndex + 1 < seq.length;
     const isFinal = !hasNext;
 
+    const answers =
+      directAnswers ??
+      (moduleId === 'writing'
+        ? attemptService.getWritingResponses(currentTest.writing) || {}
+        : attemptService.getModuleAnswers(currentTest[moduleId]) || {});
+
+    let score;
+    let maxScore;
+    if (moduleId !== 'writing' && currentTest[moduleId]) {
+      const rows = objectiveRows(currentTest[moduleId], answers);
+      score = rows.reduce((sum, r) => sum + Number(r.marksObtained || 0), 0);
+      maxScore = rows.reduce((sum, r) => sum + Number(r.maxMarks || 0), 0);
+    }
+
+    const nextSubmittedMap = {
+      ...submittedResponses,
+      [moduleId]: {
+        answers,
+        score: score ?? null,
+        maxScore: maxScore ?? null,
+        submittedAt: new Date().toISOString(),
+      },
+    };
+    setSubmittedResponses(nextSubmittedMap);
+
+    let latestAttempt = activeAttempt;
     if (activeAttempt?.id) {
       try {
-        const answers =
-          moduleId === 'writing'
-            ? attemptService.getWritingResponses(currentTest.writing) || {}
-            : attemptService.getModuleAnswers(currentTest[moduleId]) || {};
         const subRes = await submitAttemptModule(activeAttempt.id, {
           module: moduleId,
           responses: answers,
+          score,
+          maxScore,
           isFinal,
         });
         if (subRes?.attempt) {
+          latestAttempt = subRes.attempt;
           setActiveAttempt(subRes.attempt);
         }
       } catch (err) {
@@ -256,14 +328,34 @@ function App() {
       return;
     }
 
-    if (activeAttempt?.id) {
+    if (latestAttempt?.id) {
       try {
-        const detail = await fetchAttemptDetail(activeAttempt.id);
-        setCompletedAttempt(detail?.attempt || activeAttempt);
+        const detail = await fetchAttemptDetail(latestAttempt.id);
+        const fetched = detail?.attempt || latestAttempt;
+        setCompletedAttempt({
+          ...fetched,
+          responses_json: {
+            ...nextSubmittedMap,
+            ...(fetched.responses_json || {}),
+          },
+        });
       } catch {
-        setCompletedAttempt(activeAttempt);
+        setCompletedAttempt({
+          ...latestAttempt,
+          responses_json: {
+            ...nextSubmittedMap,
+            ...(latestAttempt.responses_json || {}),
+          },
+        });
       }
     } else {
+      const totalObjScore = Object.entries(nextSubmittedMap)
+        .filter(([k]) => k !== 'writing')
+        .reduce((s, [, v]) => s + Number(v?.score || 0), 0);
+      const totalObjMax = Object.entries(nextSubmittedMap)
+        .filter(([k]) => k !== 'writing')
+        .reduce((s, [, v]) => s + Number(v?.maxScore || 0), 0);
+
       setCompletedAttempt({
         paper_id: currentTest.id,
         paper_name: currentTest.name || currentTest.title || currentTest.id,
@@ -271,11 +363,12 @@ function App() {
         student_name: studentProfile?.name || authUser?.name || '',
         mode: examFlow?.mode || 'practice',
         status: 'pending_review',
-        objective_score: 0,
-        objective_max: 0,
+        objective_score: totalObjScore,
+        objective_max: totalObjMax,
         writing_score: null,
         writing_max: null,
         writing_feedback: null,
+        responses_json: nextSubmittedMap,
         started_at: new Date().toISOString(),
         submitted_at: new Date().toISOString(),
       });
@@ -318,9 +411,31 @@ function App() {
     return (
       <TestInstructionsPage
         testBundle={currentTest}
-        targetModule={firstMod}
+        targetModule={pendingModule}
+        sessionInfo={
+          examFlow?.mode === 'exam'
+            ? {
+              title: examFlow.sessionTitle,
+              durationMinutes: examFlow.sessionDurationMinutes,
+              batchName: examFlow.batchName,
+            }
+            : null
+        }
+        backLabel="Back to Assigned Exams"
         onBack={() => setScreen('select')}
-        onProceed={() => {
+        onProceed={async () => {
+          if (examFlow?.mode === 'exam' && currentTest?.id) {
+            try {
+              const res = await startOrResumeAttempt({
+                paperId: currentTest.id,
+                sessionId: examFlow.sessionId || null,
+                mode: 'exam',
+              });
+              setActiveAttempt(res?.attempt || null);
+            } catch (attemptErr) {
+              console.warn('Could not persist exam attempt start:', attemptErr?.message || attemptErr);
+            }
+          }
           if (firstMod && currentTest[firstMod]) {
             setScreen(firstMod);
           } else {
@@ -358,6 +473,7 @@ function App() {
         <div style={{ maxWidth: 960, margin: '0 auto' }}>
           <AttemptResultPage
             attempt={completedAttempt}
+            testBundle={currentTest}
             onBack={() => {
               setCompletedAttempt(null);
               setActiveAttempt(null);
@@ -389,8 +505,11 @@ function App() {
         test={currentTest.writing}
         testBundle={currentTest}
         profile={studentProfile}
+        isExamMode={examFlow?.mode === 'exam'}
+        warningCount={activeAttempt?.warning_count || 0}
+        onWarning={handleExamWarning}
         onBack={() => setScreen('home')}
-        onComplete={(reason) => completeModule('writing', reason)}
+        onComplete={(reason, answers) => completeModule('writing', reason, answers)}
       />
     );
   }
@@ -413,8 +532,11 @@ function App() {
       test={currentTest[screen]}
       testBundle={currentTest}
       profile={studentProfile}
+      isExamMode={examFlow?.mode === 'exam'}
+      warningCount={activeAttempt?.warning_count || 0}
+      onWarning={handleExamWarning}
       onBack={() => setScreen('home')}
-      onComplete={(reason) => completeModule(screen, reason)}
+      onComplete={(reason, answers) => completeModule(screen, reason, answers)}
     />
   );
 }

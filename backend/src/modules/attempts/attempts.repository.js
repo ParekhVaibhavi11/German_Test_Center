@@ -116,6 +116,7 @@ export async function findMyAttempts(userId) {
        a.writing_score,
        a.writing_max,
        a.writing_feedback,
+       a.warning_count,
        a.started_at,
        a.submitted_at,
        a.graded_at
@@ -167,6 +168,7 @@ export async function findWritingReviewQueue({ userId, role }) {
        a.writing_score,
        a.writing_max,
        a.writing_feedback,
+       a.warning_count,
        a.started_at,
        a.submitted_at
      FROM attempts a
@@ -183,6 +185,20 @@ export async function findWritingReviewQueue({ userId, role }) {
     params
   );
   return rows;
+}
+
+export async function appendAttemptWarning(attemptId, reason) {
+  const event = JSON.stringify([{ reason, at: new Date().toISOString() }]);
+  const { rows } = await pool.query(
+    `UPDATE attempts
+     SET
+       warning_count = COALESCE(warning_count, 0) + 1,
+       warning_events = COALESCE(warning_events, '[]'::jsonb) || $2::jsonb
+     WHERE id = $1
+     RETURNING id, warning_count, warning_events`,
+    [attemptId, event]
+  );
+  return rows[0] || null;
 }
 
 export async function gradeAttemptWriting({
@@ -246,6 +262,7 @@ export async function findAllAttempts({ userId, role }) {
        a.writing_score,
        a.writing_max,
        a.writing_feedback,
+       a.warning_count,
        a.started_at,
        a.submitted_at,
        a.graded_at

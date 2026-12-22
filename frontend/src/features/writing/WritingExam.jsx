@@ -12,7 +12,16 @@ import { WritingPart1 } from './components/WritingPart1';
 import { StructuredWritingPart } from './components/StructuredWritingPart';
 import { WritingPart2 } from './components/WritingPart2';
 
-export function WritingExam({ test, testBundle, profile, onBack, onComplete }) {
+export function WritingExam({
+  test,
+  testBundle,
+  profile,
+  isExamMode = false,
+  warningCount = 0,
+  onWarning,
+  onBack,
+  onComplete,
+}) {
   const [responses, setResponses] = useState(() => attemptService.getWritingResponses(test));
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
@@ -22,12 +31,12 @@ export function WritingExam({ test, testBundle, profile, onBack, onComplete }) {
 
   const handleConfirmSubmit = () => {
     setConfirmSubmitOpen(false);
-    onComplete('submitted');
+    onComplete('submitted', responses);
   };
 
   const handleTimeExpired = () => {
     alert('Time is over. This module has been submitted and locked.');
-    onComplete('timeExpired');
+    onComplete('timeExpired', responses);
   };
 
   const [timeLeft, setTimeLeft] = useCountdownTimer(test.durationMinutes, false, handleTimeExpired);
@@ -36,7 +45,21 @@ export function WritingExam({ test, testBundle, profile, onBack, onComplete }) {
     attemptService.saveWritingResponses(test, responses);
   }, [test, responses]);
 
-  const fullscreenExited = useFullscreenWarning();
+  const {
+    isExited: fullscreenExited,
+    leaveWarningOpen,
+    warningReason,
+    triggerLeaveAttempt,
+    dismissLeaveWarning,
+  } = useFullscreenWarning({ isExamMode, onWarning });
+
+  const handleBackClick = () => {
+    if (isExamMode) {
+      triggerLeaveAttempt();
+      return;
+    }
+    onBack();
+  };
 
   const updatePart1 = (q, value) => setResponses((previous) => ({ ...previous, part1: { ...(previous.part1 || {}), [q]: value } }));
   const updateLetter = (taskId, text) => {
@@ -61,9 +84,16 @@ export function WritingExam({ test, testBundle, profile, onBack, onComplete }) {
 
   return (
     <div className="exam-shell writing-shell german-writing-shell">
-      {fullscreenExited && <FullscreenLock />}
+      {(fullscreenExited || leaveWarningOpen) && (
+        <FullscreenLock
+          isLeaveWarning={leaveWarningOpen}
+          warningReason={warningReason}
+          warningCount={warningCount}
+          onDismiss={dismissLeaveWarning}
+        />
+      )}
       <header className="exam-header branded-header">
-        <button className="link-button" onClick={onBack}><ArrowLeft size={18} /> Home</button>
+        <button className="link-button" onClick={handleBackClick}><ArrowLeft size={18} /> Home</button>
         <div className="exam-title">
           <h1>German Assessment - Level {testBundle?.level || test.level || 'A1'}</h1>
           <span>{MODULE_META.writing?.title || 'Writing'} • {profile?.studentName || 'Student'}</span>

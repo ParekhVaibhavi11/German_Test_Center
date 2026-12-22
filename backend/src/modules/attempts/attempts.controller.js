@@ -43,3 +43,12 @@ export const gradeWriting = asyncHandler(async (req, res) => {
   );
   res.json(result);
 });
+
+export const recordWarning = asyncHandler(async (req, res) => {
+  const result = await service.recordAttemptWarning(
+    req.user,
+    Number(req.params.attemptId),
+    req.body
+  );
+  res.json(result);
+});

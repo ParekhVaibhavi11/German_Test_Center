@@ -27,3 +27,7 @@ export function fetchWritingReviewQueue() {
 export function gradeAttemptWriting(attemptId, payload) {
   return apiClient.patch(`/attempts/${attemptId}/grade-writing`, payload);
 }
+
+export function recordAttemptWarning(attemptId, reason) {
+  return apiClient.post(`/attempts/${attemptId}/warning`, { reason });
+}

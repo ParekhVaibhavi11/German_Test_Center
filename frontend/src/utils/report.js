@@ -135,7 +135,7 @@ function manualTaskTitles(writing) {
     .filter(Boolean);
 }
 
-function objectiveRows(test, answers) {
+export function objectiveRows(test, answers) {
   const wordSearchQ = test.wordSearchConfig?.question ? String(test.wordSearchConfig.question) : null;
   const promptMap = extractQuestionPrompts(test);
 

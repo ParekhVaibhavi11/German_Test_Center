@@ -284,6 +284,7 @@ export async function findSessionParticipants(sessionId) {
        att.objective_max,
        att.writing_score,
        att.writing_max,
+       COALESCE(att.warning_count, 0) AS warning_count,
        CASE
          WHEN att.status IS NOT NULL THEN 'attended'
          ELSE 'not_attended'
@@ -301,7 +302,8 @@ export async function findSessionParticipants(sessionId) {
          a.objective_score,
          a.objective_max,
          a.writing_score,
-         a.writing_max
+         a.writing_max,
+         a.warning_count
        FROM attempts a
        WHERE a.user_id = u.id AND a.session_id = es.id
        ORDER BY a.started_at DESC
@@ -321,7 +323,12 @@ export async function findParticipantResult(sessionId, studentId) {
        u.name AS student_name,
        u.email AS student_email,
        a.id AS attempt_id,
+       a.paper_id,
+       tp.name AS paper_name,
+       tp.level AS paper_level,
+       a.mode,
        a.status AS attempt_status,
+       a.status,
        a.started_at,
        a.submitted_at,
        a.objective_score,
@@ -329,9 +336,13 @@ export async function findParticipantResult(sessionId, studentId) {
        a.writing_score,
        a.writing_max,
        a.writing_feedback,
+       a.responses_json,
+       COALESCE(a.warning_count, 0) AS warning_count,
+       COALESCE(a.warning_events, '[]'::jsonb) AS warning_events,
        a.graded_at
      FROM attempts a
      INNER JOIN users u ON u.id = a.user_id
+     LEFT JOIN test_papers tp ON tp.id = a.paper_id
      WHERE a.session_id = $1 AND a.user_id = $2
      ORDER BY a.started_at DESC
      LIMIT 1`,

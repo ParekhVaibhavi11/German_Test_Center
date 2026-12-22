@@ -12,6 +12,7 @@ import {
 import { useDebounce } from '../../hooks/useDebounce.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import ScheduleExamModal from './ScheduleExamModal.jsx';
+import AttemptResultPage, { formatElapsedDuration } from '../reports/AttemptResultPage.jsx';
 import {
   cancelExamSession,
   fetchBatchSessions,
@@ -40,9 +41,14 @@ function getStatusBadge(status) {
   return { label: 'Ended', tone: 'gray' };
 }
 
-function getAttendanceBadge(status) {
-  if (status === 'attended') return { label: 'Attended', tone: 'green' };
-  if (status === 'in_progress') return { label: 'In progress', tone: 'amber' };
+function getAttendanceBadge(status, attemptStatus) {
+  if (status === 'attended') {
+    return {
+      label: attemptStatus === 'in_progress' ? 'Attended (In progress)' : 'Attended',
+      tone: 'green',
+    };
+  }
+  if (status === 'in_progress') return { label: 'Attended (In progress)', tone: 'green' };
   return { label: 'Not attended', tone: 'gray' };
 }
 
@@ -157,73 +163,28 @@ export default function ExamSessionsView() {
   // Page 4: Particular student's exam result
   if (selectedResult || loadingResult) {
     const r = selectedResult?.result;
-    const s = selectedResult?.session || selectedSession;
-    return (
-      <div className="portal-panel">
-        <button
-          type="button"
-          className="portal-back-btn"
-          style={{ color: '#4f46e5', paddingLeft: 0, marginBottom: 10 }}
-          onClick={() => setSelectedResult(null)}
-        >
-          <ChevronLeft size={15} />
-          Back to attendees
-        </button>
-
-        {loadingResult ? (
+    if (loadingResult) {
+      return (
+        <div className="portal-panel">
+          <button
+            type="button"
+            className="portal-back-btn"
+            style={{ color: '#4f46e5', paddingLeft: 0, marginBottom: 10 }}
+            onClick={() => setSelectedResult(null)}
+          >
+            <ChevronLeft size={15} />
+            Back to attendees
+          </button>
           <div style={{ padding: 24, color: '#6b7280' }}>Loading student result...</div>
-        ) : (
-          <>
-            <div className="portal-page-header">
-              <div>
-                <h1 className="portal-page-title">{r.student_name}</h1>
-                <p className="portal-page-sub">
-                  {r.student_email} &bull; {s?.title}
-                </p>
-              </div>
-              <span className="portal-badge green">
-                <span className="portal-status-dot" />
-                {r.attempt_status || 'submitted'}
-              </span>
-            </div>
-
-            {error && <div className="auth-alert error">{error}</div>}
-
-            <div className="portal-kpi-grid" style={{ marginBottom: 18 }}>
-              <div className="portal-kpi-card">
-                <div className="portal-user-sub">Objective Score</div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 4 }}>
-                  {r.objective_score ?? 0} / {r.objective_max ?? 0}
-                </div>
-              </div>
-              <div className="portal-kpi-card">
-                <div className="portal-user-sub">Writing Score</div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 4 }}>
-                  {r.writing_score !== null && r.writing_score !== undefined
-                    ? `${r.writing_score} / ${r.writing_max ?? 0}`
-                    : 'Pending review'}
-                </div>
-              </div>
-              <div className="portal-kpi-card">
-                <div className="portal-user-sub">Exam Window</div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, marginTop: 6 }}>
-                  Start: {formatDateTime(r.started_at || s?.start_time)}
-                </div>
-                <div style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: 2 }}>
-                  End: {formatDateTime(r.submitted_at || s?.end_time)}
-                </div>
-              </div>
-            </div>
-
-            <div className="portal-section-card">
-              <div style={{ fontWeight: 600, marginBottom: 6 }}>Writing Feedback</div>
-              <div style={{ color: r.writing_feedback ? '#111827' : '#6b7280', fontSize: '0.9rem' }}>
-                {r.writing_feedback || 'No writing feedback recorded yet.'}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+        </div>
+      );
+    }
+    return (
+      <AttemptResultPage
+        attempt={r}
+        backLabel="Back to attendees"
+        onBack={() => setSelectedResult(null)}
+      />
     );
   }
 
@@ -254,10 +215,20 @@ export default function ExamSessionsView() {
               {formatDateTime(selectedSession.end_time)} &bull; {attendedCount} / {participants.length} attended
             </p>
           </div>
-          <span className={`portal-badge ${sBadge.tone}`}>
-            <span className="portal-status-dot" />
-            {sBadge.label}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              onClick={() => openParticipantsView(selectedSession)}
+              disabled={loadingParticipants}
+            >
+              {loadingParticipants ? 'Refreshing...' : 'Refresh'}
+            </button>
+            <span className={`portal-badge ${sBadge.tone}`}>
+              <span className="portal-status-dot" />
+              {sBadge.label}
+            </span>
+          </div>
         </div>
 
         {error && <div className="auth-alert error">{error}</div>}
@@ -270,23 +241,31 @@ export default function ExamSessionsView() {
                 <th>Attendance</th>
                 <th>Started</th>
                 <th>Submitted</th>
+                <th>Time Taken</th>
+                <th>Warnings</th>
                 <th>Score</th>
                 <th style={{ width: 130 }}></th>
               </tr>
             </thead>
             <tbody>
               {loadingParticipants ? (
-                <tr><td colSpan={6}>Loading attendees...</td></tr>
+                <tr><td colSpan={8}>Loading attendees...</td></tr>
               ) : participants.length === 0 ? (
-                <tr><td colSpan={6}>No students in this batch.</td></tr>
+                <tr><td colSpan={8}>No students in this batch.</td></tr>
               ) : (
                 participants.map((p) => {
-                  const att = getAttendanceBadge(p.attendance_status);
+                  const att = getAttendanceBadge(p.attendance_status, p.attempt_status);
                   const canViewResult = p.attendance_status === 'attended' && Boolean(p.attempt_id);
                   const scoreText =
                     p.attempt_id !== null && p.attempt_id !== undefined
                       ? `${p.objective_score ?? 0} / ${p.objective_max ?? 0}`
                       : '-';
+                  const timeTakenText = p.started_at
+                    ? p.submitted_at
+                      ? formatElapsedDuration(p.started_at, p.submitted_at)
+                      : `In progress (${formatElapsedDuration(p.started_at, new Date().toISOString())})`
+                    : '-';
+                  const warnings = Number(p.warning_count || 0);
                   return (
                     <tr key={p.student_id}>
                       <td>
@@ -304,6 +283,19 @@ export default function ExamSessionsView() {
                       </td>
                       <td style={{ color: '#4b5563', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {p.submitted_at ? formatDateTime(p.submitted_at) : '-'}
+                      </td>
+                      <td style={{ color: '#4f46e5', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                        {timeTakenText}
+                      </td>
+                      <td>
+                        {p.attempt_id ? (
+                          <span className={`portal-badge ${warnings > 0 ? 'red' : 'gray'}`}>
+                            <span className="portal-status-dot" />
+                            {warnings} {warnings === 1 ? 'warning' : 'warnings'}
+                          </span>
+                        ) : (
+                          '-'
+                        )}
                       </td>
                       <td style={{ color: '#111827', fontWeight: 600, fontSize: '0.85rem' }}>
                         {scoreText}
