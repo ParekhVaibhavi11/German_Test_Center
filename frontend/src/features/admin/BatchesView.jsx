@@ -36,6 +36,13 @@ export default function BatchesView() {
 
   useEffect(() => {
     loadData();
+    const onFocus = () => loadData();
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(loadData, 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, []);
 
   const filteredBatches = useMemo(() => {
@@ -121,7 +128,7 @@ export default function BatchesView() {
   };
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Batches</h1>

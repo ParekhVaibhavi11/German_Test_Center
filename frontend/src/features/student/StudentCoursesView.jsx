@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 
 export default function StudentCoursesView() {
   const [courses, setCourses] = useState([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -24,16 +26,39 @@ export default function StudentCoursesView() {
     return () => window.removeEventListener('focus', loadCourses);
   }, [loadCourses]);
 
+  const filtered = courses.filter((c) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const teacherNames = (c.teachers || []).map((t) => t.name).join(' ').toLowerCase();
+    return (
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.level || '').toLowerCase().includes(q) ||
+      teacherNames.includes(q)
+    );
+  });
+
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">My courses</h1>
           <p className="portal-page-sub">Batches you are currently enrolled in</p>
         </div>
-        <button type="button" className="portal-btn-outline" onClick={loadCourses}>
-          Refresh
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="portal-header-search">
+            <Search size={14} className="portal-header-search-icon" />
+            <input
+              type="text"
+              className="portal-header-search-input"
+              placeholder="Search courses..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <button type="button" className="portal-btn-outline" onClick={loadCourses}>
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -44,13 +69,15 @@ export default function StudentCoursesView() {
 
       {loading ? (
         <div className="portal-section-card" style={{ color: '#6b7280' }}>Loading courses...</div>
-      ) : courses.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="portal-section-card" style={{ color: '#6b7280' }}>
-          You are not assigned to any batch yet. Please contact your administrator.
+          {courses.length === 0
+            ? 'You are not assigned to any batch yet. Please contact your administrator.'
+            : 'No courses match your search.'}
         </div>
       ) : (
         <div className="portal-card-grid-2">
-          {courses.map((course) => (
+          {filtered.map((course) => (
             <div key={course.id} className="portal-practice-card">
               <div className="portal-practice-head">
                 <span className="portal-pill">{course.level}</span>

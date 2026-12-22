@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import {
-  ArrowLeft,
   BarChart3,
   BookOpen,
   CalendarClock,
+  ChevronDown,
   FileCheck2,
   FolderTree,
   GraduationCap,
@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  User,
   UserRound,
   Users,
   X,
@@ -24,6 +25,8 @@ import ExamSessionsView from '../sessions/ExamSessionsView.jsx';
 import ResultsOverviewView from '../reports/ResultsOverviewView.jsx';
 import PracticeHistoryView from '../reports/PracticeHistoryView.jsx';
 import AnalysisReportView from '../reports/AnalysisReportView.jsx';
+import ProfilePage from '../profile/ProfilePage.jsx';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -55,6 +58,10 @@ const NAV_GROUPS = [
     label: 'PRACTICE',
     items: [{ id: 'history', label: 'Practice history', icon: History }],
   },
+  {
+    label: 'ACCOUNT',
+    items: [{ id: 'profile', label: 'My profile', icon: User }],
+  },
 ];
 
 function getInitials(name = '') {
@@ -66,11 +73,13 @@ function getInitials(name = '') {
     .join('') || 'A';
 }
 
-export default function AdminPortal({ user, onLogout }) {
+export default function AdminPortal({ user, onUserUpdated, onLogout }) {
   const [section, setSection] = useState('library');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  useOutsideMenuClose(profileMenuOpen, () => setProfileMenuOpen(false));
 
   const navigateTo = (nextSection) => {
     if (nextSection !== section) {
@@ -119,10 +128,52 @@ export default function AdminPortal({ user, onLogout }) {
             <RefreshCw size={14} />
             Refresh
           </button>
-          <button type="button" className="portal-btn-logout" onClick={onLogout}>
-            <LogOut size={15} />
-            Log out
-          </button>
+
+          <div className="portal-menu-wrap">
+            <button
+              type="button"
+              className="portal-profile-trigger"
+              onClick={() => setProfileMenuOpen((o) => !o)}
+            >
+              <span className="portal-avatar" style={{ width: 30, height: 30, fontSize: '0.75rem' }}>
+                {getInitials(user.name)}
+              </span>
+              <span className="portal-profile-trigger-meta">
+                <span className="portal-profile-trigger-name">{user.name}</span>
+                <span className="portal-profile-trigger-role">Admin</span>
+              </span>
+              <ChevronDown size={14} color="#64748b" />
+            </button>
+
+            {profileMenuOpen && (
+              <div className="portal-menu-dropdown" style={{ minWidth: 215 }}>
+                <div className="portal-menu-header">
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#111827' }}>{user.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{user.email}</div>
+                </div>
+                <button
+                  type="button"
+                  className="portal-menu-item"
+                  onClick={() => {
+                    navigateTo('profile');
+                    setProfileMenuOpen(false);
+                  }}
+                >
+                  <User size={14} />
+                  My Profile
+                </button>
+                <div className="portal-menu-divider" />
+                <button
+                  type="button"
+                  className="portal-menu-item danger"
+                  onClick={onLogout}
+                >
+                  <LogOut size={14} />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -156,12 +207,6 @@ export default function AdminPortal({ user, onLogout }) {
         </aside>
 
         <main className="portal-main">
-          {section !== 'users' && (
-            <button type="button" className="portal-back-btn" onClick={goBack}>
-              <ArrowLeft size={14} />
-              Back
-            </button>
-          )}
           {section === 'users' && <UsersView key={`users-${refreshKey}`} initialTab="all" />}
           {section === 'teachers' && <UsersView key={`teachers-${refreshKey}`} initialTab="teacher" />}
           {section === 'students' && <UsersView key={`students-${refreshKey}`} initialTab="student" />}
@@ -173,37 +218,7 @@ export default function AdminPortal({ user, onLogout }) {
           {section === 'analysis' && <AnalysisReportView key={`analysis-${refreshKey}`} role="admin" />}
           {section === 'history' && <PracticeHistoryView key={`history-${refreshKey}`} role="admin" />}
           {section === 'profile' && (
-            <div className="portal-card" style={{ padding: 28, maxWidth: 640 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
-                <span className="portal-avatar" style={{ width: 52, height: 52, fontSize: '1.1rem' }}>
-                  {getInitials(user.name)}
-                </span>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: '1.25rem' }}>{user.name}</h2>
-                  <div style={{ color: '#6b7280', fontSize: '0.85rem' }}>
-                    {user.email} &bull; <span className="portal-badge indigo">{user.role}</span>
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, fontSize: '0.9rem' }}>
-                <div>
-                  <div style={{ color: '#6b7280', fontSize: '0.78rem' }}>Username</div>
-                  <div style={{ fontWeight: 600 }}>{user.username || '-'}</div>
-                </div>
-                <div>
-                  <div style={{ color: '#6b7280', fontSize: '0.78rem' }}>Mobile</div>
-                  <div style={{ fontWeight: 600 }}>{user.mobile || '-'}</div>
-                </div>
-                <div>
-                  <div style={{ color: '#6b7280', fontSize: '0.78rem' }}>Status</div>
-                  <div><span className="portal-badge green">{user.status}</span></div>
-                </div>
-                <div>
-                  <div style={{ color: '#6b7280', fontSize: '0.78rem' }}>Qualification</div>
-                  <div style={{ fontWeight: 600 }}>{user.qualification || '-'}</div>
-                </div>
-              </div>
-            </div>
+            <ProfilePage key={`profile-${refreshKey}`} user={user} onUserUpdated={onUserUpdated} />
           )}
           {!['users', 'teachers', 'students', 'batches', 'sessions', 'library', 'categories', 'results', 'analysis', 'history', 'profile'].includes(section) && (
             <div className="portal-card" style={{ padding: 32 }}>

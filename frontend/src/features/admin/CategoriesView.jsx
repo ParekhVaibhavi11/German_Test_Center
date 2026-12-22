@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, FolderTree, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import Modal from '../../components/common/Modal.jsx';
@@ -13,6 +13,7 @@ export default function CategoriesView() {
   const [level, setLevel] = useState('A1');
   const [name, setName] = useState('');
   const [editing, setEditing] = useState(null);
+  const [catSearch, setCatSearch] = useState('');
   const [error, setError] = useState('');
 
   // Assign tests modal
@@ -120,13 +121,23 @@ export default function CategoriesView() {
   };
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Test Categories</h1>
           <p className="portal-page-sub">
             Manage A1, A2, B1, B2+ categories (Unit Test, Full Test, Practice Test, or custom) and assign tests
           </p>
+        </div>
+        <div className="portal-header-search">
+          <Search size={14} className="portal-header-search-icon" />
+          <input
+            type="text"
+            className="portal-header-search-input"
+            placeholder="Search categories..."
+            value={catSearch}
+            onChange={(e) => setCatSearch(e.target.value)}
+          />
         </div>
       </div>
 
@@ -152,7 +163,10 @@ export default function CategoriesView() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
         {activeLevels.map((lvl) => {
-          const items = categories.filter((c) => c.level === lvl);
+          const q = catSearch.trim().toLowerCase();
+          const items = categories.filter(
+            (c) => c.level === lvl && (!q || (c.name || '').toLowerCase().includes(q))
+          );
           return (
             <div key={lvl} className="portal-card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>

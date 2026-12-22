@@ -49,3 +49,43 @@ export const resetPasswordSchema = {
     newPassword: z.string().min(6, 'New password must be at least 6 characters'),
   }),
 };
+
+export const updateProfileSchema = {
+  body: z.object({
+    name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
+    username: z
+      .string()
+      .trim()
+      .min(2, 'Username must be at least 2 characters')
+      .max(80)
+      .regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
+    email: emailField.optional(),
+    mobile: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, 'Phone number must be exactly 10 digits')
+      .optional()
+      .or(z.literal(''))
+      .nullable(),
+    qualification: z.string().trim().max(120).optional().nullable(),
+    address: z.string().trim().max(500).optional().nullable(),
+    subject: z.string().trim().max(150).optional().nullable(),
+  }),
+};
+
+export const changePasswordSchema = {
+  body: z
+    .object({
+      currentPassword: z.string().min(1, 'Current password is required'),
+      newPassword: z.string().min(6, 'New password must be at least 6 characters').max(128),
+      confirmPassword: z.string().min(1, 'Please confirm your new password'),
+    })
+    .refine((d) => d.newPassword === d.confirmPassword, {
+      message: 'New password and confirmation do not match',
+      path: ['confirmPassword'],
+    })
+    .refine((d) => d.newPassword !== d.currentPassword, {
+      message: 'New password must be different from current password',
+      path: ['newPassword'],
+    }),
+};

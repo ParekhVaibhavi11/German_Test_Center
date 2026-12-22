@@ -27,6 +27,7 @@ router.get('/my', requireRole('student'), controller.listMyAttempts);
 router.get('/all', requireRole('admin', 'teacher'), controller.listAllAttempts);
 router.get('/history', validate(historyQuerySchema, 'query'), controller.getHistory);
 router.get('/analysis', validate(analysisQuerySchema, 'query'), controller.getAnalysis);
+router.get('/dashboard-stats', controller.getDashboardStats);
 router.get(
   '/review/queue',
   requireRole('teacher', 'admin'),

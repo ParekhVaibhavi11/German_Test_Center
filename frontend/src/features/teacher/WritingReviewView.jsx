@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, PenLine } from 'lucide-react';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import { fetchWritingReviewQueue, gradeAttemptWriting } from '../exam/api/attempts.api.js';
 import { testService } from '../../services/testService.js';
 import { acceptedAnswersFor, isCorrect } from '../../utils/report.js';
@@ -152,6 +153,9 @@ function buildQuestionItems(item, writingTest) {
 
 export default function WritingReviewView() {
   const [queue, setQueue] = useState([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [batchFilter, setBatchFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [loadingPaper, setLoadingPaper] = useState(false);
@@ -159,6 +163,25 @@ export default function WritingReviewView() {
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const batchOptions = useMemo(() => {
+    const names = new Set(queue.map((i) => i.batch_name).filter(Boolean));
+    return Array.from(names).sort();
+  }, [queue]);
+
+  const filteredQueue = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return queue.filter((item) => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (batchFilter && (item.batch_name || '') !== batchFilter) return false;
+      if (!q) return true;
+      return (
+        (item.student_name || '').toLowerCase().includes(q) ||
+        (item.student_email || '').toLowerCase().includes(q) ||
+        (item.paper_name || item.paper_id || '').toLowerCase().includes(q)
+      );
+    });
+  }, [queue, search, statusFilter, batchFilter]);
 
   const loadQueue = () => {
     setLoading(true);
@@ -171,6 +194,17 @@ export default function WritingReviewView() {
 
   useEffect(() => {
     loadQueue();
+    const onFocus = () => {
+      fetchWritingReviewQueue()
+        .then((res) => setQueue(res.queue || []))
+        .catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(onFocus, 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, []);
 
   const openItem = async (item) => {
@@ -420,6 +454,32 @@ export default function WritingReviewView() {
         </div>
       </div>
 
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by student, email, or test..."
+      >
+        <select
+          className="portal-select"
+          value={batchFilter}
+          onChange={(e) => setBatchFilter(e.target.value)}
+        >
+          <option value="">All batches</option>
+          {batchOptions.map((b) => (
+            <option key={b} value={b}>{b}</option>
+          ))}
+        </select>
+        <select
+          className="portal-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">All statuses</option>
+          <option value="pending_review">Pending review</option>
+          <option value="graded">Graded</option>
+        </select>
+      </SearchToolbar>
+
       {error && <div className="auth-alert error">{error}</div>}
 
       <div className="portal-card">
@@ -437,10 +497,16 @@ export default function WritingReviewView() {
           <tbody>
             {loading ? (
               <tr><td colSpan={6}>Loading writing review queue...</td></tr>
-            ) : queue.length === 0 ? (
-              <tr><td colSpan={6}>No writing submissions awaiting review.</td></tr>
+            ) : filteredQueue.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ color: '#6b7280' }}>
+                  {queue.length === 0
+                    ? 'No writing submissions awaiting review.'
+                    : 'No submissions match your filters.'}
+                </td>
+              </tr>
             ) : (
-              queue.map((item) => (
+              filteredQueue.map((item) => (
                 <tr key={item.id}>
                   <td>
                     <div style={{ fontWeight: 600 }}>{item.student_name}</div>

@@ -45,6 +45,13 @@ export default function AnalysisReportView({ role = 'admin' }) {
 
   useEffect(() => {
     loadAnalysis();
+    const onFocus = () => loadAnalysis();
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(loadAnalysis, 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, [month, batchId, studentId]);
 
   const summary = data?.summary || {};

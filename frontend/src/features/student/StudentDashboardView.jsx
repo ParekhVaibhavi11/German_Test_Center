@@ -1,23 +1,75 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { apiRequest } from '../../services/api.js';
+import { fetchStudentSessions } from '../sessions/api/sessions.api.js';
+import { fetchDashboardStats } from '../exam/api/attempts.api.js';
 
-const MODULE_PERFORMANCE = [
-  { label: 'Listening', pct: 72 },
-  { label: 'Reading', pct: 84 },
-  { label: 'Grammar', pct: 65 },
-  { label: 'Writing', pct: 76 },
-];
+function formatDateTime(value) {
+  if (!value) return '-';
+  return new Date(value).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
 
 export default function StudentDashboardView({
   user,
-  tests = [],
   onSelectTest,
   onNavigate,
   onOpenLevel,
 }) {
-  const featuredTests = tests.slice(0, 2);
+  const [papers, setPapers] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [stats, setStats] = useState({
+    listening: 0,
+    reading: 0,
+    grammar: 0,
+    writing: 0,
+    overall: null,
+  });
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const [libRes, sessRes, statsRes] = await Promise.all([
+        apiRequest('/library'),
+        fetchStudentSessions().catch(() => ({ sessions: [] })),
+        fetchDashboardStats().catch(() => ({ moduleAverages: {} })),
+      ]);
+      setPapers(libRes.papers || []);
+      setSessions(sessRes.sessions || []);
+      if (statsRes?.moduleAverages) {
+        setStats(statsRes.moduleAverages);
+      }
+    } catch {
+      // keep existing state on transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+    window.addEventListener('focus', loadDashboard);
+    const timer = setInterval(loadDashboard, 20000);
+    return () => {
+      window.removeEventListener('focus', loadDashboard);
+      clearInterval(timer);
+    };
+  }, [loadDashboard]);
+
+  const upcomingSessions = sessions.filter((s) => s.status === 'open' || s.status === 'upcoming');
+  const nextExam = upcomingSessions[0] || null;
+  const featuredPapers = papers.slice(0, 2);
+
+  const moduleBars = [
+    { label: 'Listening', pct: stats.listening ?? 0 },
+    { label: 'Reading', pct: stats.reading ?? 0 },
+    { label: 'Grammar', pct: stats.grammar ?? 0 },
+    { label: 'Writing', pct: stats.writing ?? 0 },
+  ];
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Dashboard</h1>
@@ -28,18 +80,20 @@ export default function StudentDashboardView({
       <div className="portal-kpi-grid">
         <div className="portal-kpi-card">
           <div className="portal-kpi-label">Available practice</div>
-          <div className="portal-kpi-value">{tests.length}</div>
-          <div className="portal-kpi-sub">Eligible tests</div>
+          <div className="portal-kpi-value">{papers.length}</div>
+          <div className="portal-kpi-sub">Published tests</div>
         </div>
         <div className="portal-kpi-card">
           <div className="portal-kpi-label">Upcoming exams</div>
-          <div className="portal-kpi-value">2</div>
-          <div className="portal-kpi-sub">Check your schedule</div>
+          <div className="portal-kpi-value">{upcomingSessions.length}</div>
+          <div className="portal-kpi-sub">Scheduled for your batch</div>
         </div>
         <div className="portal-kpi-card">
           <div className="portal-kpi-label">Average score</div>
-          <div className="portal-kpi-value">78%</div>
-          <div className="portal-kpi-sub">Released results</div>
+          <div className="portal-kpi-value">
+            {stats.overall !== null && stats.overall !== undefined ? `${stats.overall}%` : '-'}
+          </div>
+          <div className="portal-kpi-sub">Across your attempts</div>
         </div>
       </div>
 
@@ -69,68 +123,74 @@ export default function StudentDashboardView({
 
       <div className="portal-section-card">
         <h2 className="portal-section-title">Next scheduled exam</h2>
-        <div className="portal-next-exam">
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#111827', marginBottom: 4 }}>
-              German A1 Mock Test 01
+        {nextExam ? (
+          <div className="portal-next-exam">
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#111827', marginBottom: 4 }}>
+                {nextExam.title}
+              </div>
+              <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
+                {formatDateTime(nextExam.start_time)} &middot; {nextExam.duration_minutes} minutes &middot; {nextExam.batch_name}
+              </div>
             </div>
-            <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
-              20 Dec &middot; 10:00 AM &middot; 90 minutes
-            </div>
+            <button
+              type="button"
+              className="portal-btn-primary"
+              onClick={() => onNavigate('assigned')}
+            >
+              View assigned exams
+            </button>
           </div>
-          <button
-            type="button"
-            className="portal-btn-primary"
-            onClick={() => onNavigate('assigned')}
-          >
-            View instructions
-          </button>
-        </div>
+        ) : (
+          <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+            No upcoming exams scheduled for your batch right now.
+          </div>
+        )}
       </div>
 
       <div className="portal-section-card">
         <h2 className="portal-section-title">Continue preparing</h2>
         <div className="portal-card-grid-2">
-          {featuredTests.length > 0 ? (
-            featuredTests.map((test, idx) => (
-              <div key={test.id} className="portal-practice-card">
-                <div className="portal-practice-head">
-                  <span className="portal-pill">
-                    {test.level || (idx === 0 ? 'A1' : 'A2')} &middot; {idx === 0 ? 'Regular' : 'Fastrack'}
-                  </span>
-                  <span className="portal-version">v{idx === 0 ? 2 : 1}</span>
+          {featuredPapers.length > 0 ? (
+            featuredPapers.map((paper) => {
+              const modCount = Array.isArray(paper.modules) ? paper.modules.length : 0;
+              return (
+                <div key={paper.id} className="portal-practice-card">
+                  <div className="portal-practice-head">
+                    <span className="portal-pill">
+                      {paper.level} &middot; {paper.category_name || 'Practice'}
+                    </span>
+                    <span className="portal-version">{modCount} modules</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: '#111827' }}>
+                    {paper.name || paper.id}
+                  </div>
+                  <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
+                    Published test &middot; Ready for practice
+                  </div>
+                  <button
+                    type="button"
+                    className="portal-btn-primary"
+                    style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
+                    onClick={() => onSelectTest?.(paper.id)}
+                  >
+                    Start practice
+                  </button>
                 </div>
-                <div style={{ fontWeight: 700, fontSize: '1rem', color: '#111827' }}>
-                  {test.title || test.name}
-                </div>
-                <div style={{ fontSize: '0.825rem', color: '#6b7280' }}>
-                  {test.modules?.length ? `${test.modules.length} modules` : '4 modules'} &middot; 100 marks
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
-                  Practice &middot; Attempts according to assignment
-                </div>
-                <button
-                  type="button"
-                  className="portal-btn-primary"
-                  style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
-                  onClick={() => onSelectTest?.(test.id)}
-                >
-                  View test
-                </button>
-              </div>
-            ))
+              );
+            })
           ) : (
             <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>
-              No practice tests available yet.
+              No published practice tests available yet.
             </div>
           )}
         </div>
       </div>
 
-      <div className="portal-section-card">
+      <div className="portal-section-card" style={{ marginBottom: 0 }}>
         <h2 className="portal-section-title">Module performance</h2>
         <div className="portal-progress-list">
-          {MODULE_PERFORMANCE.map((mod) => (
+          {moduleBars.map((mod) => (
             <div key={mod.label}>
               <div className="portal-progress-meta">
                 <span>{mod.label}</span>

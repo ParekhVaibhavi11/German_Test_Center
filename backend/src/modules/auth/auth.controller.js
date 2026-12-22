@@ -1,11 +1,13 @@
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import {
+  changeUserPassword,
   getUserProfile,
   loginUser,
   requestPasswordReset,
   resendUserOtp,
   resetUserPassword,
   signupUser,
+  updateUserProfile,
   verifyUserOtp,
 } from './auth.service.js';
 
@@ -48,5 +50,15 @@ export const resetPassword = asyncHandler(async (req, res) => {
 
 export const getMe = asyncHandler(async (req, res) => {
   const result = await getUserProfile(req.user.id);
+  return res.json(result);
+});
+
+export const updateMe = asyncHandler(async (req, res) => {
+  const result = await updateUserProfile(req.user, req.body);
+  return res.json(result);
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const result = await changeUserPassword(req.user.id, req.body);
   return res.json(result);
 });

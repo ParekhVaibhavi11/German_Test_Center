@@ -6,10 +6,12 @@ import {
   ClipboardList,
   Layers,
   MoreVertical,
+  Search,
   Users,
   XCircle,
 } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import ScheduleExamModal from './ScheduleExamModal.jsx';
 import AttemptResultPage, { formatElapsedDuration } from '../reports/AttemptResultPage.jsx';
@@ -69,6 +71,8 @@ export default function ExamSessionsView() {
   // Participants & Result sub-pages
   const [selectedSession, setSelectedSession] = useState(null);
   const [participants, setParticipants] = useState([]);
+  const [participantSearch, setParticipantSearch] = useState('');
+  const [attendanceFilter, setAttendanceFilter] = useState('all');
   const [loadingParticipants, setLoadingParticipants] = useState(false);
 
   const [selectedResult, setSelectedResult] = useState(null);
@@ -76,6 +80,7 @@ export default function ExamSessionsView() {
 
   const [showSchedule, setShowSchedule] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
+  useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [error, setError] = useState('');
 
   const loadBatches = async (search = debouncedBatchSearch) => {
@@ -192,6 +197,15 @@ export default function ExamSessionsView() {
   if (selectedSession) {
     const sBadge = getStatusBadge(selectedSession.status);
     const attendedCount = participants.filter((p) => p.attendance_status === 'attended').length;
+    const pq = participantSearch.trim().toLowerCase();
+    const filteredParticipants = participants.filter((p) => {
+      if (attendanceFilter !== 'all' && p.attendance_status !== attendanceFilter) return false;
+      if (!pq) return true;
+      return (
+        (p.student_name || '').toLowerCase().includes(pq) ||
+        (p.student_email || '').toLowerCase().includes(pq)
+      );
+    });
     return (
       <div className="portal-panel">
         <button
@@ -233,6 +247,22 @@ export default function ExamSessionsView() {
 
         {error && <div className="auth-alert error">{error}</div>}
 
+        <SearchToolbar
+          value={participantSearch}
+          onChange={setParticipantSearch}
+          placeholder="Search student by name or email..."
+        >
+          <select
+            className="portal-select"
+            value={attendanceFilter}
+            onChange={(e) => setAttendanceFilter(e.target.value)}
+          >
+            <option value="all">All students</option>
+            <option value="attended">Attended</option>
+            <option value="not_attended">Not attended</option>
+          </select>
+        </SearchToolbar>
+
         <div className="portal-card">
           <table className="portal-table">
             <thead>
@@ -250,10 +280,10 @@ export default function ExamSessionsView() {
             <tbody>
               {loadingParticipants ? (
                 <tr><td colSpan={8}>Loading attendees...</td></tr>
-              ) : participants.length === 0 ? (
-                <tr><td colSpan={8}>No students in this batch.</td></tr>
+              ) : filteredParticipants.length === 0 ? (
+                <tr><td colSpan={8}>{participants.length === 0 ? 'No students in this batch.' : 'No students match your filters.'}</td></tr>
               ) : (
-                participants.map((p) => {
+                filteredParticipants.map((p) => {
                   const att = getAttendanceBadge(p.attendance_status, p.attempt_status);
                   const canViewResult = p.attendance_status === 'attended' && Boolean(p.attempt_id);
                   const scoreText =
@@ -354,10 +384,22 @@ export default function ExamSessionsView() {
               {counts.open} open now &bull; {selectedBatch.student_count || 0} students &bull; times in Asia/Kolkata
             </p>
           </div>
-          <button type="button" className="portal-btn-primary" onClick={() => setShowSchedule(true)}>
-            <CalendarClock size={15} />
-            Schedule exam
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className="portal-header-search">
+              <Search size={14} className="portal-header-search-icon" />
+              <input
+                type="text"
+                className="portal-header-search-input"
+                placeholder="Search exam papers..."
+                value={sessionSearch}
+                onChange={(e) => setSessionSearch(e.target.value)}
+              />
+            </div>
+            <button type="button" className="portal-btn-primary" onClick={() => setShowSchedule(true)}>
+              <CalendarClock size={15} />
+              Schedule exam
+            </button>
+          </div>
         </div>
 
         <div className="portal-tabs">
@@ -379,12 +421,6 @@ export default function ExamSessionsView() {
             </button>
           ))}
         </div>
-
-        <SearchToolbar
-          value={sessionSearch}
-          onChange={setSessionSearch}
-          placeholder="Search exam papers"
-        />
 
         {error && <div className="auth-alert error">{error}</div>}
 
@@ -506,13 +542,17 @@ export default function ExamSessionsView() {
             {batches.length === 1 ? 'batch' : 'batches'} &bull; all times Asia/Kolkata
           </p>
         </div>
+        <div className="portal-header-search">
+          <Search size={14} className="portal-header-search-icon" />
+          <input
+            type="text"
+            className="portal-header-search-input"
+            placeholder="Search batches..."
+            value={batchSearch}
+            onChange={(e) => setBatchSearch(e.target.value)}
+          />
+        </div>
       </div>
-
-      <SearchToolbar
-        value={batchSearch}
-        onChange={setBatchSearch}
-        placeholder="Search batches"
-      />
 
       {error && <div className="auth-alert error">{error}</div>}
 

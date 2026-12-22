@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 
 export default function TeacherBatchesView({ onSelectBatch }) {
   const [batches, setBatches] = useState([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -24,16 +26,38 @@ export default function TeacherBatchesView({ onSelectBatch }) {
     return () => window.removeEventListener('focus', loadBatches);
   }, [loadBatches]);
 
+  const filtered = batches.filter((b) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (b.name || '').toLowerCase().includes(q) ||
+      (b.level || '').toLowerCase().includes(q) ||
+      (b.timing || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">My batches</h1>
           <p className="portal-page-sub">Batches assigned to you by the administrator</p>
         </div>
-        <button type="button" className="portal-btn-outline" onClick={loadBatches}>
-          Refresh
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="portal-header-search">
+            <Search size={14} className="portal-header-search-icon" />
+            <input
+              type="text"
+              className="portal-header-search-input"
+              placeholder="Search batches..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <button type="button" className="portal-btn-outline" onClick={loadBatches}>
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -59,12 +83,14 @@ export default function TeacherBatchesView({ onSelectBatch }) {
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', color: '#6b7280' }}>Loading batches...</td>
               </tr>
-            ) : batches.length === 0 ? (
+            ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: '#6b7280' }}>No batches assigned yet.</td>
+                <td colSpan={6} style={{ textAlign: 'center', color: '#6b7280' }}>
+                  {batches.length === 0 ? 'No batches assigned yet.' : 'No batches match your search.'}
+                </td>
               </tr>
             ) : (
-              batches.map((b) => (
+              filtered.map((b) => (
                 <tr key={b.id}>
                   <td>
                     <div style={{ fontWeight: 600, color: '#111827' }}>{b.name}</div>

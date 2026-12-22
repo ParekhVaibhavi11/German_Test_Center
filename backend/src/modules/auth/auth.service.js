@@ -7,6 +7,7 @@ import { sendOtpEmail } from '../../integrations/emailService.js';
 import {
   BadRequestError,
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
 } from '../../errors/AppError.js';
@@ -16,11 +17,14 @@ import {
   findLatestActiveOtp,
   findUserByEmail,
   findUserByEmailOrUsername,
+  findUserByIdWithHash,
   findUserIdByEmailOrUsername,
   findUserProfileById,
+  isUsernameOrEmailTaken,
   markOtpUsed,
   markUserVerified,
   updateUserPassword,
+  updateUserProfileById,
 } from './auth.repository.js';
 
 function generateSixDigitOtp() {
@@ -199,4 +203,58 @@ export async function getUserProfile(userId) {
     throw new NotFoundError('User not found');
   }
   return { user };
+}
+
+export async function updateUserProfile(reqUser, payload) {
+  const current = await findUserProfileById(reqUser.id);
+  if (!current) {
+    throw new NotFoundError('User not found');
+  }
+
+  const nextEmail = payload.email ? payload.email.trim().toLowerCase() : current.email;
+  if (reqUser.role !== 'admin' && nextEmail !== String(current.email).toLowerCase()) {
+    throw new ForbiddenError('Only administrators can change their registered email address');
+  }
+
+  const cleanUsername = payload.username.trim();
+  const conflict = await isUsernameOrEmailTaken({
+    userId: reqUser.id,
+    username: cleanUsername,
+    email: nextEmail,
+  });
+  if (conflict) {
+    if (String(conflict.username || '').toLowerCase() === cleanUsername.toLowerCase()) {
+      throw new ConflictError('Username is already taken');
+    }
+    throw new ConflictError('Email address is already in use');
+  }
+
+  const updated = await updateUserProfileById(reqUser.id, {
+    name: payload.name.trim(),
+    username: cleanUsername,
+    email: nextEmail,
+    mobile: payload.mobile ? payload.mobile.trim() : null,
+    qualification: payload.qualification ? payload.qualification.trim() : null,
+    address: payload.address ? payload.address.trim() : null,
+    subject: payload.subject ? payload.subject.trim() : null,
+  });
+
+  return {
+    user: { ...updated, batches: current.batches || [] },
+    message: 'Profile updated successfully',
+  };
+}
+
+export async function changeUserPassword(userId, { currentPassword, newPassword }) {
+  const user = await findUserByIdWithHash(userId);
+  if (!user) {
+    throw new NotFoundError('User not found');
+  }
+  const matches = await bcrypt.compare(currentPassword, user.password_hash);
+  if (!matches) {
+    throw new BadRequestError('Current password is incorrect');
+  }
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await updateUserPassword(userId, passwordHash);
+  return { message: 'Password updated successfully' };
 }

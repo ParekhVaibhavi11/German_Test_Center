@@ -58,6 +58,19 @@ function App() {
     setScreen('select');
   };
 
+  const handleUserUpdated = (updatedUser) => {
+    setAuthUser(updatedUser);
+    if (updatedUser?.role === 'student') {
+      const nextProfile = {
+        name: updatedUser.name,
+        email: updatedUser.email,
+        mobile: updatedUser.mobile || '',
+      };
+      attemptService.saveProfile(nextProfile);
+      setStudentProfile(nextProfile);
+    }
+  };
+
   if (authChecking) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -71,11 +84,11 @@ function App() {
   }
 
   if (authUser.role === 'admin') {
-    return <AdminPortal user={authUser} onLogout={handleLogout} />;
+    return <AdminPortal user={authUser} onUserUpdated={handleUserUpdated} onLogout={handleLogout} />;
   }
 
   if (authUser.role === 'teacher') {
-    return <TeacherPortal user={authUser} onLogout={handleLogout} />;
+    return <TeacherPortal user={authUser} onUserUpdated={handleUserUpdated} onLogout={handleLogout} />;
   }
 
   const topBar = (
@@ -385,6 +398,7 @@ function App() {
           initialTestId={initialTestId}
           loadingTestId={loadingTestId}
           onSelectTest={startSelectedTest}
+          onUserUpdated={handleUserUpdated}
           onLogout={handleLogout}
         />
       );

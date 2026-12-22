@@ -71,6 +71,13 @@ export default function PracticeHistoryView({ role = 'admin' }) {
 
   useEffect(() => {
     loadHistory();
+    const onFocus = () => loadHistory();
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(loadHistory, 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, [batchId, studentId, mode, month, debouncedSearch]);
 
   const openDetail = async (id) => {

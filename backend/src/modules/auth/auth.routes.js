@@ -7,6 +7,8 @@ import {
   forgotPassword,
   resetPassword,
   getMe,
+  updateMe,
+  changePassword,
 } from './auth.controller.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { authLimiter } from '../../middleware/rateLimiter.js';
@@ -18,6 +20,8 @@ import {
   loginSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  updateProfileSchema,
+  changePasswordSchema,
 } from './auth.schema.js';
 
 const router = Router();
@@ -29,5 +33,7 @@ router.post('/login', authLimiter, validate(loginSchema), login);
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), forgotPassword);
 router.post('/reset-password', authLimiter, validate(resetPasswordSchema), resetPassword);
 router.get('/me', requireAuth, getMe);
+router.patch('/me', requireAuth, validate(updateProfileSchema), updateMe);
+router.post('/change-password', requireAuth, validate(changePasswordSchema), changePassword);
 
 export default router;

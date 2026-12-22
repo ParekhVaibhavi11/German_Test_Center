@@ -284,3 +284,22 @@ export async function getAttemptsAnalysis(user, query) {
     filters,
   };
 }
+
+export async function getDashboardStats(user) {
+  const moduleAverages = await repo.findModuleAverages({ userId: user.id, role: user.role });
+
+  if (user.role === 'teacher') {
+    const [liveExamsCount, queue] = await Promise.all([
+      repo.findTeacherLiveExamCount(user.id),
+      repo.findWritingReviewQueue({ userId: user.id, role: 'teacher' }),
+    ]);
+    const writingPendingCount = queue.filter((q) => q.status === 'pending_review').length;
+    return {
+      moduleAverages,
+      liveExamsCount,
+      writingPendingCount,
+    };
+  }
+
+  return { moduleAverages };
+}

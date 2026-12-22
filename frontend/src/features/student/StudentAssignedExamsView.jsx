@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ClipboardList, Play } from 'lucide-react';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import { fetchStudentSessions } from '../sessions/api/sessions.api.js';
 
 function formatDateTime(value) {
@@ -29,16 +30,41 @@ function getAttendanceBadge(session) {
 
 export default function StudentAssignedExamsView({ onStartExam }) {
   const [sessions, setSessions] = useState([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setLoading(true);
-    fetchStudentSessions()
-      .then((res) => setSessions(res.sessions || []))
-      .catch((err) => setError(err.response?.data?.error || err.message || 'Failed to load assigned exams.'))
-      .finally(() => setLoading(false));
+    const loadSessions = (silent = false) => {
+      if (!silent) setLoading(true);
+      fetchStudentSessions()
+        .then((res) => setSessions(res.sessions || []))
+        .catch((err) => setError(err.response?.data?.error || err.message || 'Failed to load assigned exams.'))
+        .finally(() => setLoading(false));
+    };
+    loadSessions(false);
+    const onFocus = () => loadSessions(true);
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(() => loadSessions(true), 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sessions.filter((s) => {
+      if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (s.title || '').toLowerCase().includes(q) ||
+        (s.batch_name || '').toLowerCase().includes(q) ||
+        (s.paper_level || '').toLowerCase().includes(q)
+      );
+    });
+  }, [sessions, search, statusFilter]);
 
   return (
     <div className="portal-panel">
@@ -50,6 +76,23 @@ export default function StudentAssignedExamsView({ onStartExam }) {
           </p>
         </div>
       </div>
+
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by exam title or batch..."
+      >
+        <select
+          className="portal-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">All statuses</option>
+          <option value="open">Open now</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="ended">Ended</option>
+        </select>
+      </SearchToolbar>
 
       {error && <div className="auth-alert error">{error}</div>}
 
@@ -69,15 +112,15 @@ export default function StudentAssignedExamsView({ onStartExam }) {
           <tbody>
             {loading ? (
               <tr><td colSpan={7}>Loading assigned exams...</td></tr>
-            ) : sessions.length === 0 ? (
+            ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={7} style={{ color: '#6b7280', padding: '24px 16px' }}>
                   <CalendarClock size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
-                  No exams scheduled for your batch yet.
+                  {sessions.length === 0 ? 'No exams scheduled for your batch yet.' : 'No exams match your filters.'}
                 </td>
               </tr>
             ) : (
-              sessions.map((s) => {
+              filtered.map((s) => {
                 const badge = getStatusBadge(s.status);
                 const att = getAttendanceBadge(s);
                 const canStart = s.status === 'open' && Boolean(s.paper_id) && !s.attended;

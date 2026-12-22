@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import { apiRequest } from '../../services/api.js';
 
 export default function TeacherStudentsView({ initialBatchId = '' }) {
@@ -33,7 +34,11 @@ export default function TeacherStudentsView({ initialBatchId = '' }) {
   useEffect(() => {
     loadData();
     window.addEventListener('focus', loadData);
-    return () => window.removeEventListener('focus', loadData);
+    const timer = setInterval(loadData, 20000);
+    return () => {
+      window.removeEventListener('focus', loadData);
+      clearInterval(timer);
+    };
   }, [loadData]);
 
   const filtered = students.filter((s) => {
@@ -43,7 +48,7 @@ export default function TeacherStudentsView({ initialBatchId = '' }) {
   });
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">My students</h1>
@@ -54,14 +59,11 @@ export default function TeacherStudentsView({ initialBatchId = '' }) {
         </button>
       </div>
 
-      <div className="portal-toolbar">
-        <input
-          className="portal-search"
-          type="text"
-          placeholder="Search by name or email..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by name or email..."
+      >
         <select
           className="portal-select"
           value={batchId}
@@ -74,7 +76,7 @@ export default function TeacherStudentsView({ initialBatchId = '' }) {
             </option>
           ))}
         </select>
-      </div>
+      </SearchToolbar>
 
       {error && (
         <div className="portal-section-card" style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}>

@@ -667,6 +667,90 @@ export async function findStudentAnalysis({ userId, role, batchId, studentId, mo
   return rows;
 }
 
+export async function findModuleAverages({ userId, role }) {
+  const params = [];
+  let whereSql = '';
+
+  if (role === 'student') {
+    params.push(userId);
+    whereSql = 'WHERE a.user_id = $1';
+  } else if (role === 'teacher') {
+    params.push(userId);
+    whereSql = `WHERE (
+      EXISTS (
+        SELECT 1 FROM exam_sessions es
+        INNER JOIN batch_members tm ON tm.batch_id = es.batch_id
+        WHERE es.id = a.session_id AND tm.user_id = $1 AND tm.member_role = 'teacher'
+      )
+      OR EXISTS (
+        SELECT 1 FROM batch_members sm
+        INNER JOIN batch_members tm ON tm.batch_id = sm.batch_id
+        WHERE sm.user_id = a.user_id AND sm.member_role = 'student'
+          AND tm.user_id = $1 AND tm.member_role = 'teacher'
+      )
+    )`;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       ROUND(AVG(
+         CASE WHEN NULLIF(a.responses_json -> 'listening' ->> 'maxScore', '')::numeric > 0
+           THEN (NULLIF(a.responses_json -> 'listening' ->> 'score', '')::numeric * 100.0) /
+                NULLIF(a.responses_json -> 'listening' ->> 'maxScore', '')::numeric
+           ELSE NULL END
+       ), 0)::int AS listening_pct,
+       ROUND(AVG(
+         CASE WHEN NULLIF(a.responses_json -> 'reading' ->> 'maxScore', '')::numeric > 0
+           THEN (NULLIF(a.responses_json -> 'reading' ->> 'score', '')::numeric * 100.0) /
+                NULLIF(a.responses_json -> 'reading' ->> 'maxScore', '')::numeric
+           ELSE NULL END
+       ), 0)::int AS reading_pct,
+       ROUND(AVG(
+         CASE WHEN NULLIF(a.responses_json -> 'grammar' ->> 'maxScore', '')::numeric > 0
+           THEN (NULLIF(a.responses_json -> 'grammar' ->> 'score', '')::numeric * 100.0) /
+                NULLIF(a.responses_json -> 'grammar' ->> 'maxScore', '')::numeric
+           ELSE NULL END
+       ), 0)::int AS grammar_pct,
+       ROUND(AVG(
+         CASE WHEN a.writing_score IS NOT NULL AND COALESCE(a.writing_max, 0) > 0
+           THEN (a.writing_score * 100.0) / a.writing_max
+           ELSE NULL END
+       ), 0)::int AS writing_pct,
+       ROUND(AVG(
+         CASE WHEN (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) > 0
+           THEN ((COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) * 100.0) /
+                (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END)
+           ELSE NULL END
+       ), 0)::int AS overall_pct
+     FROM attempts a
+     ${whereSql}`,
+    params
+  );
+
+  const row = rows[0] || {};
+  return {
+    listening: row.listening_pct ?? 0,
+    reading: row.reading_pct ?? 0,
+    grammar: row.grammar_pct ?? 0,
+    writing: row.writing_pct ?? 0,
+    overall: row.overall_pct ?? null,
+  };
+}
+
+export async function findTeacherLiveExamCount(teacherId) {
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS cnt
+     FROM exam_sessions es
+     INNER JOIN batch_members tm ON tm.batch_id = es.batch_id AND tm.user_id = $1 AND tm.member_role = 'teacher'
+     WHERE es.status <> 'cancelled'
+       AND es.is_active = TRUE
+       AND NOW() >= es.start_time
+       AND NOW() <= es.end_time`,
+    [teacherId]
+  );
+  return rows[0]?.cnt ?? 0;
+}
+
 export async function isTeacherForAttempt(teacherId, attempt) {
   const { rows } = await pool.query(
     `SELECT 1 FROM batch_members sm

@@ -62,3 +62,8 @@ export const getAnalysis = asyncHandler(async (req, res) => {
   const result = await service.getAttemptsAnalysis(req.user, req.query);
   res.json(result);
 });
+
+export const getDashboardStats = asyncHandler(async (req, res) => {
+  const result = await service.getDashboardStats(req.user);
+  res.json(result);
+});

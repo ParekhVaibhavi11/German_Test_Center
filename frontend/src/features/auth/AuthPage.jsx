@@ -45,6 +45,12 @@ export default function AuthPage({ onAuthSuccess }) {
     return () => clearTimeout(t);
   }, [resendTimer]);
 
+  useEffect(() => {
+    if (!info) return undefined;
+    const t = setTimeout(() => setInfo(''), 4000);
+    return () => clearTimeout(t);
+  }, [info]);
+
   const handleOtpChange = (index, value) => {
     const clean = value.replace(/\D/g, '').slice(-1);
     const next = [...otpDigits];

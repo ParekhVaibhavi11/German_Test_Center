@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ArrowLeft,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -26,6 +25,8 @@ import WritingReviewView from './WritingReviewView.jsx';
 import ResultsOverviewView from '../reports/ResultsOverviewView.jsx';
 import PracticeHistoryView from '../reports/PracticeHistoryView.jsx';
 import AnalysisReportView from '../reports/AnalysisReportView.jsx';
+import ProfilePage from '../profile/ProfilePage.jsx';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import '../../styles/portal.css';
 
 const NAV_GROUPS = [
@@ -60,6 +61,10 @@ const NAV_GROUPS = [
     label: 'PRACTICE',
     items: [{ id: 'history', label: 'Practice history', icon: History }],
   },
+  {
+    label: 'ACCOUNT',
+    items: [{ id: 'profile', label: 'My profile', icon: User }],
+  },
 ];
 
 function getInitials(name = '') {
@@ -73,12 +78,13 @@ function getInitials(name = '') {
   );
 }
 
-export default function TeacherPortal({ user, onLogout }) {
+export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
   const [section, setSection] = useState('dashboard');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedBatchId, setSelectedBatchId] = useState('');
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  useOutsideMenuClose(profileMenuOpen, () => setProfileMenuOpen(false));
 
   const navigateTo = (nextSection) => {
     if (nextSection !== section) {
@@ -127,24 +133,7 @@ export default function TeacherPortal({ user, onLogout }) {
       case 'library':
         return <TestLibraryView />;
       case 'profile':
-        return (
-          <div>
-            <div className="portal-page-header">
-              <div>
-                <h1 className="portal-page-title">My profile</h1>
-                <p className="portal-page-sub">Your teacher account details</p>
-              </div>
-            </div>
-            <div className="portal-section-card" style={{ maxWidth: 540, lineHeight: 1.9, fontSize: '0.92rem' }}>
-              <div><strong>Name:</strong> {user.name}</div>
-              <div><strong>Username:</strong> {user.username || '-'}</div>
-              <div><strong>Email:</strong> {user.email}</div>
-              <div><strong>Mobile:</strong> {user.mobile || '-'}</div>
-              <div><strong>Role:</strong> {user.role}</div>
-              <div><strong>Status:</strong> {user.status || 'active'}</div>
-            </div>
-          </div>
-        );
+        return <ProfilePage user={user} onUserUpdated={onUserUpdated} />;
       default: {
         const current = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === section);
         return (
@@ -187,19 +176,25 @@ export default function TeacherPortal({ user, onLogout }) {
           <div className="portal-menu-wrap">
             <button
               type="button"
-              className="portal-btn-outline"
+              className="portal-profile-trigger"
               onClick={() => setProfileMenuOpen((o) => !o)}
-              style={{ gap: 8 }}
             >
-              <span className="portal-avatar" style={{ width: 26, height: 26, fontSize: '0.72rem' }}>
+              <span className="portal-avatar" style={{ width: 30, height: 30, fontSize: '0.75rem' }}>
                 {getInitials(user.name)}
               </span>
-              <span>{user.name}</span>
-              <ChevronDown size={14} />
+              <span className="portal-profile-trigger-meta">
+                <span className="portal-profile-trigger-name">{user.name}</span>
+                <span className="portal-profile-trigger-role">Teacher</span>
+              </span>
+              <ChevronDown size={14} color="#64748b" />
             </button>
 
             {profileMenuOpen && (
-              <div className="portal-menu-dropdown" style={{ minWidth: 190 }}>
+              <div className="portal-menu-dropdown" style={{ minWidth: 215 }}>
+                <div className="portal-menu-header">
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#111827' }}>{user.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{user.email}</div>
+                </div>
                 <button
                   type="button"
                   className="portal-menu-item"
@@ -208,20 +203,17 @@ export default function TeacherPortal({ user, onLogout }) {
                     setProfileMenuOpen(false);
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <User size={14} />
-                    My Profile
-                  </span>
+                  <User size={14} />
+                  My Profile
                 </button>
+                <div className="portal-menu-divider" />
                 <button
                   type="button"
                   className="portal-menu-item danger"
                   onClick={onLogout}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <LogOut size={14} />
-                    Sign out
-                  </span>
+                  <LogOut size={14} />
+                  Sign out
                 </button>
               </div>
             )}
@@ -259,12 +251,6 @@ export default function TeacherPortal({ user, onLogout }) {
         </aside>
 
         <main className="portal-main">
-          {section !== 'dashboard' && (
-            <button type="button" className="portal-back-btn" onClick={goBack}>
-              <ArrowLeft size={14} />
-              Back
-            </button>
-          )}
           {renderContent()}
         </main>
       </div>

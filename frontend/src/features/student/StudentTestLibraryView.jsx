@@ -82,7 +82,7 @@ export default function StudentTestLibraryView({
   const groups = Array.from(groupsMap.values());
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Practice Area</h1>

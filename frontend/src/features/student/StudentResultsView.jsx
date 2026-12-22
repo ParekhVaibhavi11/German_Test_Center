@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, FileCheck2 } from 'lucide-react';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import { fetchAttemptDetail, fetchMyAttempts } from '../exam/api/attempts.api.js';
 import AttemptResultPage from '../reports/AttemptResultPage.jsx';
 
@@ -23,17 +24,43 @@ function getStatusBadge(status) {
 
 export default function StudentResultsView() {
   const [attempts, setAttempts] = useState([]);
+  const [search, setSearch] = useState('');
+  const [modeFilter, setModeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    setLoading(true);
-    fetchMyAttempts()
-      .then((res) => setAttempts(res.attempts || []))
-      .catch((err) => setError(err.response?.data?.error || err.message || 'Failed to load results.'))
-      .finally(() => setLoading(false));
+    const loadAttempts = (silent = false) => {
+      if (!silent) setLoading(true);
+      fetchMyAttempts()
+        .then((res) => setAttempts(res.attempts || []))
+        .catch((err) => setError(err.response?.data?.error || err.message || 'Failed to load results.'))
+        .finally(() => setLoading(false));
+    };
+    loadAttempts(false);
+    const onFocus = () => loadAttempts(true);
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(() => loadAttempts(true), 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return attempts.filter((a) => {
+      if (modeFilter !== 'all' && a.mode !== modeFilter) return false;
+      if (statusFilter !== 'all' && a.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (a.paper_name || a.paper_id || '').toLowerCase().includes(q) ||
+        (a.paper_level || '').toLowerCase().includes(q)
+      );
+    });
+  }, [attempts, search, modeFilter, statusFilter]);
 
   const openDetail = async (id) => {
     try {
@@ -57,6 +84,32 @@ export default function StudentResultsView() {
         </div>
       </div>
 
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by test name..."
+      >
+        <select
+          className="portal-select"
+          value={modeFilter}
+          onChange={(e) => setModeFilter(e.target.value)}
+        >
+          <option value="all">All modes</option>
+          <option value="exam">Exam</option>
+          <option value="practice">Practice</option>
+        </select>
+        <select
+          className="portal-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">All statuses</option>
+          <option value="graded">Graded</option>
+          <option value="pending_review">Pending review</option>
+          <option value="in_progress">In progress</option>
+        </select>
+      </SearchToolbar>
+
       {error && <div className="auth-alert error">{error}</div>}
 
       <div className="portal-card">
@@ -75,15 +128,15 @@ export default function StudentResultsView() {
           <tbody>
             {loading ? (
               <tr><td colSpan={7}>Loading results...</td></tr>
-            ) : attempts.length === 0 ? (
+            ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={7} style={{ color: '#6b7280', padding: '24px 16px' }}>
                   <FileCheck2 size={18} style={{ verticalAlign: 'middle', marginRight: 8 }} />
-                  No results yet.
+                  {attempts.length === 0 ? 'No results yet.' : 'No results match your filters.'}
                 </td>
               </tr>
             ) : (
-              attempts.map((a) => {
+              filtered.map((a) => {
                 const badge = getStatusBadge(a.status);
                 return (
                   <tr key={a.id}>

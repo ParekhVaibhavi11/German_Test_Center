@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Download, MoreVertical, UserPlus } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 
 function getInitials(name = '') {
@@ -22,6 +23,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const debouncedSearch = useDebounce(search, 250);
   const [removingIds, setRemovingIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
+  useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [showCreate, setShowCreate] = useState(false);
   const [manageUser, setManageUser] = useState(null);
   const [createForm, setCreateForm] = useState({
@@ -58,6 +60,13 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
 
   useEffect(() => {
     loadUsers();
+    const onFocus = () => loadUsers();
+    window.addEventListener('focus', onFocus);
+    const timer = setInterval(loadUsers, 20000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      clearInterval(timer);
+    };
   }, [tab, refreshKey]);
 
   const filteredUsers = useMemo(() => {
@@ -190,7 +199,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   };
 
   return (
-    <div>
+    <div className="portal-panel">
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Users &amp; Approvals</h1>

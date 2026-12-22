@@ -51,3 +51,7 @@ export function fetchAttemptsAnalysis(params = {}) {
   });
   return apiClient.get('/attempts/analysis', { params: clean });
 }
+
+export function fetchDashboardStats() {
+  return apiClient.get('/attempts/dashboard-stats');
+}

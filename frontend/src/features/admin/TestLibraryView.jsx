@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import { ObjectiveExam } from '../exam/ObjectiveExam.jsx';
@@ -30,6 +31,7 @@ export default function TestLibraryView() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [openMenuId, setOpenMenuId] = useState(null);
+  useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [error, setError] = useState('');
 
   // Upload modal
