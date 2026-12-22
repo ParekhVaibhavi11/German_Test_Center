@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, MoreVertical, UserPlus } from 'lucide-react';
+import { Download, MoreVertical, Search, UserPlus, X } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
-import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 
 function getInitials(name = '') {
   return name
@@ -217,30 +216,58 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
         </div>
       </div>
 
-      <div className="portal-tabs">
-        {[
-          { id: 'all', label: 'All Users' },
-          { id: 'pending', label: 'Pending Approval' },
-          { id: 'student', label: 'Students' },
-          { id: 'teacher', label: 'Teachers' },
-          { id: 'admin', label: 'Admins' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`portal-tab ${tab === t.id ? 'active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+          borderBottom: '1px solid #e5e7eb',
+          marginBottom: 16,
+          paddingBottom: 6,
+        }}
+      >
+        <div className="portal-tabs" style={{ marginBottom: 0, borderBottom: 'none' }}>
+          {[
+            { id: 'all', label: 'All Users' },
+            { id: 'pending', label: 'Pending Approval' },
+            { id: 'student', label: 'Students' },
+            { id: 'teacher', label: 'Teachers' },
+            { id: 'admin', label: 'Admins' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`portal-tab ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="portal-header-search">
+          <Search size={14} className="portal-header-search-icon" />
+          <input
+            type="text"
+            className="portal-header-search-input"
+            style={{ width: 320, paddingRight: 28 }}
+            placeholder="Search name, username, or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="portal-search-clear"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
       </div>
-
-      <SearchToolbar
-        value={search}
-        onChange={setSearch}
-        placeholder="Search name, username, or email..."
-      />
 
       {error && <div className="auth-alert error">{error}</div>}
 

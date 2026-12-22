@@ -4,7 +4,7 @@ import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import Modal from '../../components/common/Modal.jsx';
 
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const LEVELS = ['A1', 'A2'];
 
 export default function CategoriesView() {
   const [categories, setCategories] = useState([]);
@@ -14,6 +14,7 @@ export default function CategoriesView() {
   const [name, setName] = useState('');
   const [editing, setEditing] = useState(null);
   const [catSearch, setCatSearch] = useState('');
+  const [levelFilter, setLevelFilter] = useState('');
   const [error, setError] = useState('');
 
   // Assign tests modal
@@ -129,31 +130,65 @@ export default function CategoriesView() {
             Manage A1, A2, B1, B2+ categories (Unit Test, Full Test, Practice Test, or custom) and assign tests
           </p>
         </div>
-        <div className="portal-header-search">
-          <Search size={14} className="portal-header-search-icon" />
-          <input
-            type="text"
-            className="portal-header-search-input"
-            placeholder="Search categories..."
-            value={catSearch}
-            onChange={(e) => setCatSearch(e.target.value)}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <select
+            className="portal-select"
+            style={{ height: 36 }}
+            value={levelFilter}
+            onChange={(e) => setLevelFilter(e.target.value)}
+            aria-label="Filter by level"
+          >
+            <option value="">All levels</option>
+            {activeLevels.map((l) => (
+              <option key={l} value={l}>{l}</option>
+            ))}
+          </select>
+          <div className="portal-header-search">
+            <Search size={14} className="portal-header-search-icon" />
+            <input
+              type="text"
+              className="portal-header-search-input"
+              placeholder="Search categories..."
+              value={catSearch}
+              onChange={(e) => setCatSearch(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
-      <form onSubmit={handleAdd} className="portal-toolbar">
-        <select className="portal-select" value={level} onChange={(e) => setLevel(e.target.value)}>
+      <form
+        onSubmit={handleAdd}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: 12,
+          padding: 12,
+          marginBottom: 20,
+        }}
+      >
+        <select
+          className="portal-select"
+          style={{ height: 38, minWidth: 84 }}
+          value={level}
+          onChange={(e) => setLevel(e.target.value)}
+          aria-label="Category level"
+        >
           {LEVELS.map((l) => (
             <option key={l} value={l}>{l}</option>
           ))}
         </select>
         <input
-          className="portal-search"
+          className="portal-input"
+          style={{ flex: 1, minWidth: 220, height: 38 }}
           placeholder="New category name (e.g. Unit Test, Mock Exam)"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <button type="submit" className="portal-btn-primary">
+        <button type="submit" className="portal-btn-primary" style={{ height: 38 }}>
           <Plus size={15} />
           Add Category
         </button>
@@ -162,84 +197,147 @@ export default function CategoriesView() {
       {error && <div className="auth-alert error">{error}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
-        {activeLevels.map((lvl) => {
-          const q = catSearch.trim().toLowerCase();
-          const items = categories.filter(
-            (c) => c.level === lvl && (!q || (c.name || '').toLowerCase().includes(q))
-          );
-          return (
-            <div key={lvl} className="portal-card" style={{ padding: 20 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                <FolderTree size={18} color="#4f46e5" />
-                <h3 style={{ margin: 0 }}>{lvl} Categories</h3>
-              </div>
-              {loading ? (
-                <div style={{ color: '#6b7280' }}>Loading...</div>
-              ) : items.length === 0 ? (
-                <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>No categories for {lvl}.</div>
-              ) : (
-                items.map((c) => (
-                  <div
-                    key={c.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 0',
-                      borderBottom: '1px solid #f3f4f6',
-                    }}
-                  >
-                    {editing?.id === c.id ? (
-                      <div style={{ display: 'flex', gap: 8, flex: 1, marginRight: 8 }}>
-                        <input
-                          className="auth-input"
-                          value={editing.name}
-                          onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                        />
-                        <button type="button" className="portal-btn-primary" onClick={() => handleRename(c)}>Save</button>
-                        <button type="button" className="portal-btn-outline" onClick={() => setEditing(null)}>Cancel</button>
-                      </div>
-                    ) : (
-                      <div>
-                        <span style={{ fontWeight: 600 }}>{c.name}</span>
-                        <span style={{ marginLeft: 8, fontSize: '0.78rem', color: '#6b7280' }}>
-                          ({c.test_count} tests)
-                        </span>
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button
-                        type="button"
-                        className="portal-btn-outline"
-                        style={{ padding: '5px 10px', fontSize: '0.78rem' }}
-                        onClick={() => openAssignModal(c)}
-                      >
-                        <BookOpen size={13} />
-                        Assign Tests
-                      </button>
-                      <button
-                        type="button"
-                        className="portal-btn-outline"
-                        style={{ padding: '5px 8px' }}
-                        onClick={() => setEditing({ id: c.id, name: c.name })}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="portal-btn-outline"
-                        style={{ padding: '5px 8px', color: '#dc2626' }}
-                        onClick={() => handleDelete(c.id)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
+        {activeLevels
+          .filter((lvl) => !levelFilter || lvl === levelFilter)
+          .map((lvl) => {
+            const q = catSearch.trim().toLowerCase();
+            const items = categories.filter(
+              (c) => c.level === lvl && (!q || (c.name || '').toLowerCase().includes(q))
+            );
+            const totalTests = items.reduce((sum, c) => sum + Number(c.test_count || 0), 0);
+            return (
+              <div
+                key={lvl}
+                className="portal-card"
+                style={{ padding: 20, borderTop: '3px solid #4f46e5' }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    marginBottom: 14,
+                    paddingBottom: 12,
+                    borderBottom: '1px solid #f1f5f9',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 8,
+                        background: '#eef2ff',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <FolderTree size={16} color="#4f46e5" />
+                    </span>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#111827' }}>
+                      {lvl} Categories
+                    </h3>
                   </div>
-                ))
-              )}
-            </div>
-          );
-        })}
+                  <span
+                    className="portal-pill"
+                    style={{ background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0' }}
+                  >
+                    {items.length} {items.length === 1 ? 'category' : 'categories'} • {totalTests} tests
+                  </span>
+                </div>
+                {loading ? (
+                  <div style={{ color: '#6b7280', fontSize: '0.875rem', padding: '8px 0' }}>Loading...</div>
+                ) : items.length === 0 ? (
+                  <div style={{ color: '#6b7280', fontSize: '0.875rem', padding: '8px 0' }}>
+                    No categories match {q ? `"${catSearch.trim()}"` : `for ${lvl}`}.
+                  </div>
+                ) : (
+                  items.map((c, idx) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        padding: '10px 8px',
+                        borderBottom: idx === items.length - 1 ? 'none' : '1px solid #f1f5f9',
+                        borderRadius: 8,
+                      }}
+                    >
+                      {editing?.id === c.id ? (
+                        <div style={{ display: 'flex', gap: 8, flex: 1, marginRight: 8 }}>
+                          <input
+                            className="portal-input"
+                            style={{ flex: 1, height: 34 }}
+                            value={editing.name}
+                            onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                          />
+                          <button
+                            type="button"
+                            className="portal-btn-primary"
+                            style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                            onClick={() => handleRename(c)}
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            className="portal-btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                            onClick={() => setEditing(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <span style={{ fontWeight: 600, color: '#111827' }}>{c.name}</span>
+                          <span
+                            className="portal-pill"
+                            style={{ background: '#eef2ff', color: '#4f46e5', fontSize: '0.74rem' }}
+                          >
+                            {c.test_count} {Number(c.test_count) === 1 ? 'test' : 'tests'}
+                          </span>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="portal-btn-outline"
+                          style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                          onClick={() => openAssignModal(c)}
+                        >
+                          <BookOpen size={13} />
+                          Assign Tests
+                        </button>
+                        <button
+                          type="button"
+                          className="portal-btn-outline"
+                          style={{ padding: '5px 8px' }}
+                          onClick={() => setEditing({ id: c.id, name: c.name })}
+                          title="Rename category"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="portal-btn-outline"
+                          style={{ padding: '5px 8px', color: '#dc2626', borderColor: '#fecaca' }}
+                          onClick={() => handleDelete(c.id)}
+                          title="Delete category"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            );
+          })}
       </div>
 
       <Modal

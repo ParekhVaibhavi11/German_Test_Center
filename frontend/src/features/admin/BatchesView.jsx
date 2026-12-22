@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layers, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { Layers, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
-import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
 
 export default function BatchesView() {
@@ -134,19 +133,36 @@ export default function BatchesView() {
           <h1 className="portal-page-title">Batches</h1>
           <p className="portal-page-sub">{batches.length} batches</p>
         </div>
-        <button type="button" className="portal-btn-primary" onClick={() => setShowCreate(true)}>
-          <Plus size={15} />
-          Create batch
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="portal-header-search">
+            <Search size={14} className="portal-header-search-icon" />
+            <input
+              type="text"
+              className="portal-header-search-input"
+              style={{ width: 320, paddingRight: 28 }}
+              placeholder="Search batches by name, level, or timing..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="portal-search-clear"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+          <button type="button" className="portal-btn-primary" onClick={() => setShowCreate(true)}>
+            <Plus size={15} />
+            Create batch
+          </button>
+        </div>
       </div>
 
       {error && <div className="auth-alert error">{error}</div>}
-
-      <SearchToolbar
-        value={search}
-        onChange={setSearch}
-        placeholder="Search batches by name, level, or timing..."
-      />
 
       <div className="portal-card">
         <table className="portal-table">
