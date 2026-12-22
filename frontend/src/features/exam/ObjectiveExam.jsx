@@ -23,6 +23,7 @@ export function ObjectiveExam({
   testBundle,
   profile,
   isExamMode = false,
+  isPreview = false,
   warningCount = 0,
   onWarning,
   onBack,
@@ -111,7 +112,7 @@ export function ObjectiveExam({
     warningReason,
     triggerLeaveAttempt,
     dismissLeaveWarning,
-  } = useFullscreenWarning({ isExamMode, onWarning });
+  } = useFullscreenWarning({ isExamMode, disabled: isPreview, onWarning });
 
   const handleBackClick = () => {
     if (isExamMode) {

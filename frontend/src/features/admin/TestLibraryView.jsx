@@ -4,9 +4,11 @@ import {
   BookOpen,
   CheckCircle2,
   Eye,
-  FileText,
+  Headphones,
   Info,
+  Languages,
   MoreVertical,
+  PenLine,
   Pencil,
   RotateCcw,
   Upload,
@@ -19,6 +21,14 @@ import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import { ObjectiveExam } from '../exam/ObjectiveExam.jsx';
 import { WritingExam } from '../writing/WritingExam.jsx';
+import { buildModulePreviewBundle } from '../../services/loadTest.js';
+
+const PREVIEW_SECTIONS = [
+  { id: 'reading', label: 'Reading', Icon: BookOpen },
+  { id: 'listening', label: 'Listening', Icon: Headphones },
+  { id: 'writing', label: 'Writing', Icon: PenLine },
+  { id: 'grammar', label: 'Grammar', Icon: Languages },
+];
 
 export default function TestLibraryView() {
   const [papers, setPapers] = useState([]);
@@ -53,6 +63,8 @@ export default function TestLibraryView() {
   const [previewPaper, setPreviewPaper] = useState(null);
   const [previewModule, setPreviewModule] = useState(null);
   const [previewBundle, setPreviewBundle] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
 
   // Correct a question modal
   const [correctPaper, setCorrectPaper] = useState(null);
@@ -145,16 +157,31 @@ export default function TestLibraryView() {
     setPreviewPaper(paper);
     setPreviewModule(null);
     setPreviewBundle(null);
+    setPreviewError('');
   };
 
   const loadPreviewModule = async (mod) => {
     if (!previewPaper) return;
     setPreviewModule(mod);
+    setPreviewLoading(true);
+    setPreviewError('');
     try {
       const res = await apiRequest(`/library/${previewPaper.id}/bundle/${mod}`);
-      setPreviewBundle(res);
-    } catch {
+      const bundle = await buildModulePreviewBundle({
+        testId: previewPaper.id,
+        level: previewPaper.level,
+        name: previewPaper.name,
+        moduleId: mod,
+        config: res.config,
+        data: res.data,
+        answers: res.answers,
+      });
+      setPreviewBundle(bundle);
+    } catch (err) {
       setPreviewBundle(null);
+      setPreviewError(err?.message || `No ${mod} section available for this test.`);
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -575,113 +602,127 @@ export default function TestLibraryView() {
         )}
       </Modal>
 
-      {/* Preview Modal (Non-full-width student-style preview) */}
+      {/* Preview Module Picker Modal */}
       <Modal
-        open={Boolean(previewPaper)}
+        open={Boolean(previewPaper) && !previewBundle}
         onClose={() => {
           setPreviewPaper(null);
           setPreviewModule(null);
           setPreviewBundle(null);
+          setPreviewError('');
         }}
         title={`Preview · ${previewPaper?.name || ''}`}
-        maxWidth={previewBundle ? 1020 : 640}
+        maxWidth={640}
       >
-        {previewPaper && !previewBundle && (
-          <div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
-              Choose a module. Answers are never saved in preview, and closing brings you back here.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 16 }}>
-              {Object.keys(previewPaper.validation?.modules || {}).map((mod) => (
-                <button
-                  key={mod}
-                  type="button"
-                  onClick={() => loadPreviewModule(mod)}
-                  style={{
-                    padding: '14px 12px',
-                    borderRadius: 10,
-                    border: '1px solid var(--border-color)',
-                    background: 'var(--bg-surface)',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <FileText size={16} color="#4f46e5" style={{ marginBottom: 6 }} />
-                  <div style={{ fontWeight: 600, textTransform: 'capitalize' }}>{mod}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {previewPaper.validation.modules[mod].count} items
-                  </div>
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="portal-btn-outline" onClick={() => setPreviewPaper(null)}>Close</button>
-            </div>
-          </div>
-        )}
-
-        {previewPaper && previewBundle && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <span className="portal-badge indigo" style={{ textTransform: 'capitalize' }}>
-                {previewModule} Preview (Read-Only)
-              </span>
-              <button
-                type="button"
-                className="portal-btn-outline"
-                onClick={() => {
-                  setPreviewBundle(null);
-                  setPreviewModule(null);
-                }}
-              >
-                Back to Modules
-              </button>
-            </div>
-            <div style={{ border: '1px solid var(--border-color)', borderRadius: 10, overflow: 'hidden', maxHeight: '65vh', overflowY: 'auto' }}>
-              {previewModule === 'writing' ? (
-                <WritingExam
-                  test={{
-                    id: previewPaper.id,
-                    title: previewPaper.name,
-                    config: previewBundle.config,
-                    modules: { writing: previewBundle.data },
-                    assetBaseUrl: `/api/library/${previewPaper.id}/assets`,
-                  }}
-                  studentProfile={{ name: 'Admin Preview', id: 'preview' }}
-                  onComplete={() => {
-                    setPreviewBundle(null);
-                    setPreviewModule(null);
-                  }}
-                  onBack={() => {
-                    setPreviewBundle(null);
-                    setPreviewModule(null);
-                  }}
-                />
-              ) : (
-                <ObjectiveExam
-                  test={{
-                    id: previewPaper.id,
-                    title: previewPaper.name,
-                    config: previewBundle.config,
-                    modules: { [previewModule]: previewBundle.data },
-                    assetBaseUrl: `/api/library/${previewPaper.id}/assets`,
-                  }}
-                  moduleId={previewModule}
-                  studentProfile={{ name: 'Admin Preview', id: 'preview' }}
-                  onComplete={() => {
-                    setPreviewBundle(null);
-                    setPreviewModule(null);
-                  }}
-                  onBack={() => {
-                    setPreviewBundle(null);
-                    setPreviewModule(null);
-                  }}
-                />
+        {previewPaper && (() => {
+          const availableSections = PREVIEW_SECTIONS.filter(({ id }) =>
+            Boolean(previewPaper.validation?.modules?.[id])
+          );
+          return (
+            <div>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
+                Choose a section to preview in full-window student mode.
+              </p>
+              {previewError && (
+                <div className="auth-error" style={{ marginBottom: 12 }}>{previewError}</div>
               )}
+              {availableSections.length === 0 ? (
+                <div style={{ padding: '18px 12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                  No modules found in this test package.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 16 }}>
+                  {availableSections.map(({ id, label, Icon }) => {
+                    const modInfo = previewPaper.validation?.modules?.[id];
+                    const isLoadingThis = previewLoading && previewModule === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={previewLoading}
+                        onClick={() => loadPreviewModule(id)}
+                        style={{
+                          padding: '14px 12px',
+                          borderRadius: 10,
+                          border: previewModule === id && previewError ? '1px solid #991b1b' : '1px solid var(--border-color)',
+                          background: 'var(--bg-surface)',
+                          textAlign: 'left',
+                          cursor: previewLoading ? 'wait' : 'pointer',
+                          opacity: previewLoading && !isLoadingThis ? 0.65 : 1,
+                        }}
+                      >
+                        <Icon size={16} color="#4f46e5" style={{ marginBottom: 6 }} />
+                        <div style={{ fontWeight: 600 }}>{label}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {isLoadingThis
+                            ? 'Loading...'
+                            : `${modInfo.count} items`}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="button" className="portal-btn-outline" onClick={() => setPreviewPaper(null)}>Close</button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
+
+      {/* Full-Window Interactive Student-Style Preview (no fullscreen lock or warnings) */}
+      {previewPaper && previewBundle && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            background: 'var(--bg-app, #f8fafc)',
+            overflowY: 'auto',
+          }}
+        >
+          {previewModule === 'writing' ? (
+            <WritingExam
+              test={{
+                ...previewBundle.writing,
+                id: `preview::${previewBundle.writing.id}`,
+              }}
+              testBundle={previewBundle}
+              profile={{ studentName: 'Admin Preview' }}
+              isExamMode={false}
+              isPreview={true}
+              onComplete={() => {
+                setPreviewBundle(null);
+                setPreviewModule(null);
+              }}
+              onBack={() => {
+                setPreviewBundle(null);
+                setPreviewModule(null);
+              }}
+            />
+          ) : (
+            <ObjectiveExam
+              test={{
+                ...previewBundle[previewModule],
+                id: `preview::${previewBundle[previewModule].id}`,
+              }}
+              testBundle={previewBundle}
+              profile={{ studentName: 'Admin Preview' }}
+              isExamMode={false}
+              isPreview={true}
+              onComplete={() => {
+                setPreviewBundle(null);
+                setPreviewModule(null);
+              }}
+              onBack={() => {
+                setPreviewBundle(null);
+                setPreviewModule(null);
+              }}
+            />
+          )}
+        </div>
+      )}
 
       {/* Correct a Question / Section Editor Modal */}
       <Modal

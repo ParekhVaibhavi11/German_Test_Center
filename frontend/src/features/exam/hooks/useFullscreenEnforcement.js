@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { enterFullscreen, exitFullscreen, isDocumentFullscreen } from '../../../utils/fullscreen';
 
-export function useFullscreenWarning({ isExamMode = false, onWarning } = {}) {
+export function useFullscreenWarning({ isExamMode = false, disabled = false, onWarning } = {}) {
   const [isExited, setIsExited] = useState(false);
   const [leaveWarningOpen, setLeaveWarningOpen] = useState(false);
   const [warningReason, setWarningReason] = useState('fullscreen_exit');
@@ -13,15 +13,17 @@ export function useFullscreenWarning({ isExamMode = false, onWarning } = {}) {
   }, [onWarning]);
 
   const emitWarning = useCallback((reason) => {
-    if (!isExamMode) return;
+    if (!isExamMode || disabled) return;
     const now = Date.now();
     if (now - lastWarnAtRef.current < 1500) return;
     lastWarnAtRef.current = now;
     setWarningReason(reason);
     onWarningRef.current?.(reason);
-  }, [isExamMode]);
+  }, [isExamMode, disabled]);
 
   useEffect(() => {
+    if (disabled) return undefined;
+
     const handleFullscreenChange = () => {
       if (isDocumentFullscreen()) {
         setIsExited(false);
@@ -59,7 +61,7 @@ export function useFullscreenWarning({ isExamMode = false, onWarning } = {}) {
       window.removeEventListener('beforeunload', handleBeforeUnload);
       exitFullscreen();
     };
-  }, [isExamMode, emitWarning]);
+  }, [isExamMode, disabled, emitWarning]);
 
   const triggerLeaveAttempt = useCallback(() => {
     setLeaveWarningOpen(true);

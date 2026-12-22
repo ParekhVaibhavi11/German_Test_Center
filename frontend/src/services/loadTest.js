@@ -168,6 +168,30 @@ async function buildBundle({
   return bundle;
 }
 
+export async function buildModulePreviewBundle({ testId, level, name, moduleId, config, data, answers }) {
+  const normalizedConfig = {
+    ...config,
+    id: config?.id || testId,
+    name: config?.name || name || testId,
+    level: config?.level || level || 'A1',
+  };
+  return buildBundle({
+    testId,
+    config: normalizedConfig,
+    modules: [moduleId],
+    listeningRaw: moduleId === 'listening' ? data : null,
+    listeningAnswersRaw: moduleId === 'listening' ? answers : null,
+    readingRaw: moduleId === 'reading' ? data : null,
+    readingAnswersRaw: moduleId === 'reading' ? answers : null,
+    writingRaw: moduleId === 'writing' ? data : null,
+    writingAnswersRaw: moduleId === 'writing' ? answers : null,
+    grammarRaw: moduleId === 'grammar' ? data : null,
+    grammarAnswersRaw: moduleId === 'grammar' ? answers : null,
+    resolver: backendAssetFor,
+    assetResolver: backendAssetFor,
+  });
+}
+
 export async function loadTest(testId) {
   if (getAuthToken()) {
     try {

@@ -17,6 +17,7 @@ export function WritingExam({
   testBundle,
   profile,
   isExamMode = false,
+  isPreview = false,
   warningCount = 0,
   onWarning,
   onBack,
@@ -51,7 +52,7 @@ export function WritingExam({
     warningReason,
     triggerLeaveAttempt,
     dismissLeaveWarning,
-  } = useFullscreenWarning({ isExamMode, onWarning });
+  } = useFullscreenWarning({ isExamMode, disabled: isPreview, onWarning });
 
   const handleBackClick = () => {
     if (isExamMode) {
