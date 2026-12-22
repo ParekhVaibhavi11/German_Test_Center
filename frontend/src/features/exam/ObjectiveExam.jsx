@@ -8,6 +8,7 @@ import { useFullscreenWarning } from './hooks/useFullscreenEnforcement';
 import { FullscreenLock } from '../../components/common/FullscreenLock';
 import { BrandMark } from '../../components/common/BrandMark';
 import { QuestionPalette } from '../../components/common/QuestionPalette';
+import Modal from '../../components/common/Modal';
 import { SectionMeta, hasInputBlanks } from './components/SectionMeta';
 import { PassagePanel } from './components/PassagePanel';
 import { GuidanceBanner } from './components/GuidanceBanner';
@@ -20,9 +21,14 @@ import { collectAudioSources, readingSecondsFor } from '../listening/utils/audio
 export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete }) {
   const [active, setActive] = useState(0);
   const [answers, setAnswers] = useState(() => attemptService.getModuleAnswers(test));
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   const submitExam = () => {
-    if (!window.confirm('Submit this module? You will not be able to change your answers afterwards.')) return;
+    setConfirmSubmitOpen(true);
+  };
+
+  const handleConfirmSubmit = () => {
+    setConfirmSubmitOpen(false);
     onComplete('submitted');
   };
 
@@ -207,6 +213,34 @@ export function ObjectiveExam({ test, testBundle, profile, onBack, onComplete })
           )}
         </div>
       </footer>
+
+      {confirmSubmitOpen && (
+        <Modal
+          open
+          title="Submit module?"
+          onClose={() => setConfirmSubmitOpen(false)}
+        >
+          <p style={{ margin: '0 0 20px 0', color: '#4b5563', lineHeight: 1.55 }}>
+            Are you sure you want to submit this module? You will not be able to change your answers afterwards.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              onClick={() => setConfirmSubmitOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="portal-btn-primary"
+              onClick={handleConfirmSubmit}
+            >
+              Submit
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -7,15 +7,21 @@ import { attemptService } from '../../services/attemptService';
 import { useFullscreenWarning } from '../exam/hooks/useFullscreenEnforcement';
 import { FullscreenLock } from '../../components/common/FullscreenLock';
 import { BrandMark } from '../../components/common/BrandMark';
+import Modal from '../../components/common/Modal';
 import { WritingPart1 } from './components/WritingPart1';
 import { StructuredWritingPart } from './components/StructuredWritingPart';
 import { WritingPart2 } from './components/WritingPart2';
 
 export function WritingExam({ test, testBundle, profile, onBack, onComplete }) {
   const [responses, setResponses] = useState(() => attemptService.getWritingResponses(test));
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   const submitExam = () => {
-    if (!window.confirm('Submit this module? You will not be able to change your answers afterwards.')) return;
+    setConfirmSubmitOpen(true);
+  };
+
+  const handleConfirmSubmit = () => {
+    setConfirmSubmitOpen(false);
     onComplete('submitted');
   };
 
@@ -121,6 +127,34 @@ export function WritingExam({ test, testBundle, profile, onBack, onComplete }) {
           </button>
         </div>
       </footer>
+
+      {confirmSubmitOpen && (
+        <Modal
+          open
+          title="Submit writing module?"
+          onClose={() => setConfirmSubmitOpen(false)}
+        >
+          <p style={{ margin: '0 0 20px 0', color: '#4b5563', lineHeight: 1.55 }}>
+            Are you sure you want to submit this module? You will not be able to change your answers afterwards.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              onClick={() => setConfirmSubmitOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="portal-btn-primary"
+              onClick={handleConfirmSubmit}
+            >
+              Submit
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

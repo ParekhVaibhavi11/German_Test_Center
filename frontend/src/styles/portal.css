@@ -336,6 +336,24 @@
   border-color: #4f46e5;
 }
 
+@media print {
+  .portal-topbar,
+  .portal-sidebar,
+  .no-print {
+    display: none !important;
+  }
+  .portal-body {
+    display: block !important;
+  }
+  .portal-main {
+    padding: 0 !important;
+  }
+  .portal-panel.printable-result {
+    border: none !important;
+    padding: 0 !important;
+  }
+}
+
 .portal-select {
   padding: 9px 12px;
   border: 1px solid #d1d5db;

@@ -1,0 +1,40 @@
+import { asyncHandler } from '../../utils/asyncHandler.js';
+import * as service from './attempts.service.js';
+
+export const startAttempt = asyncHandler(async (req, res) => {
+  const result = await service.startOrResumeAttempt(req.user, req.body);
+  res.status(result.resumed ? 200 : 201).json(result);
+});
+
+export const submitModule = asyncHandler(async (req, res) => {
+  const result = await service.submitModuleForAttempt(
+    req.user,
+    Number(req.params.attemptId),
+    req.body
+  );
+  res.json(result);
+});
+
+export const listMyAttempts = asyncHandler(async (req, res) => {
+  const result = await service.listMyAttempts(req.user);
+  res.json(result);
+});
+
+export const getAttempt = asyncHandler(async (req, res) => {
+  const result = await service.getAttemptDetail(req.user, Number(req.params.attemptId));
+  res.json(result);
+});
+
+export const getReviewQueue = asyncHandler(async (req, res) => {
+  const result = await service.getWritingReviewQueue(req.user);
+  res.json(result);
+});
+
+export const gradeWriting = asyncHandler(async (req, res) => {
+  const result = await service.gradeWritingSubmission(
+    req.user,
+    Number(req.params.attemptId),
+    req.body
+  );
+  res.json(result);
+});

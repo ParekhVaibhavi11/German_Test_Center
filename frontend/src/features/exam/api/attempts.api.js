@@ -1,0 +1,25 @@
+import { apiClient } from '../../../lib/apiClient.js';
+
+export function startOrResumeAttempt(payload) {
+  return apiClient.post('/attempts/start', payload);
+}
+
+export function submitAttemptModule(attemptId, payload) {
+  return apiClient.post(`/attempts/${attemptId}/submit-module`, payload);
+}
+
+export function fetchMyAttempts() {
+  return apiClient.get('/attempts/my');
+}
+
+export function fetchAttemptDetail(attemptId) {
+  return apiClient.get(`/attempts/${attemptId}`);
+}
+
+export function fetchWritingReviewQueue() {
+  return apiClient.get('/attempts/review/queue');
+}
+
+export function gradeAttemptWriting(attemptId, payload) {
+  return apiClient.patch(`/attempts/${attemptId}/grade-writing`, payload);
+}

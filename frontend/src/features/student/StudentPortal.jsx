@@ -18,6 +18,7 @@ import StudentDashboardView from './StudentDashboardView.jsx';
 import StudentCoursesView from './StudentCoursesView.jsx';
 import StudentTestLibraryView from './StudentTestLibraryView.jsx';
 import StudentAssignedExamsView from './StudentAssignedExamsView.jsx';
+import StudentResultsView from './StudentResultsView.jsx';
 import { TestSelectionPage } from '../catalog/TestSelectionPage.jsx';
 import '../../styles/portal.css';
 
@@ -112,7 +113,16 @@ export default function StudentPortal({
       case 'courses':
         return <StudentCoursesView />;
       case 'assigned':
-        return <StudentAssignedExamsView onStartExam={(paperId) => onSelectTest?.(paperId)} />;
+        return (
+          <StudentAssignedExamsView
+            onStartExam={(paperId, session) =>
+              onSelectTest?.(paperId, null, { mode: 'exam', sessionId: session?.id || null })
+            }
+          />
+        );
+      case 'results':
+      case 'history':
+        return <StudentResultsView />;
       case 'practice':
         return (
           <StudentTestLibraryView
