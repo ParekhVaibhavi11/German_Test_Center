@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Building2,
   CalendarClock,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -8,6 +10,7 @@ import {
   MoreVertical,
   Search,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce.js';
@@ -56,7 +59,16 @@ function getAttendanceBadge(status, attemptStatus) {
 
 export default function ExamSessionsView() {
   const [batches, setBatches] = useState([]);
+  const [batchSummary, setBatchSummary] = useState({
+    totalBatches: 0,
+    totalExams: 0,
+    activeExams: 0,
+    uniqueStudents: 0,
+  });
   const [batchSearch, setBatchSearch] = useState('');
+  const [branchFilter, setBranchFilter] = useState('');
+  const [levelFilter, setLevelFilter] = useState('');
+  const [batchStatusFilter, setBatchStatusFilter] = useState('all');
   const debouncedBatchSearch = useDebounce(batchSearch, 250);
   const [loadingBatches, setLoadingBatches] = useState(true);
 
@@ -88,7 +100,16 @@ export default function ExamSessionsView() {
     setError('');
     try {
       const data = await fetchSessionBatches(search);
-      setBatches(data.batches || []);
+      const list = data.batches || [];
+      setBatches(list);
+      setBatchSummary(
+        data.summary || {
+          totalBatches: list.length,
+          totalExams: list.reduce((acc, b) => acc + (b.exam_count || 0), 0),
+          activeExams: list.reduce((acc, b) => acc + (b.open_exam_count || 0) + (b.upcoming_exam_count || 0), 0),
+          uniqueStudents: list.reduce((acc, b) => acc + (b.student_count || 0), 0),
+        }
+      );
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Failed to load batches.');
     } finally {
@@ -165,6 +186,32 @@ export default function ExamSessionsView() {
     }
   };
 
+  const availableBranches = useMemo(() => {
+    const names = [...new Set(batches.map((b) => b.branch_name || 'Nadiad'))];
+    return names.sort();
+  }, [batches]);
+
+  const availableLevels = useMemo(() => {
+    const lvls = new Set();
+    batches.forEach((b) => {
+      const arr = Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0 ? b.enabled_levels : [b.level];
+      arr.filter(Boolean).forEach((l) => lvls.add(l));
+    });
+    return [...lvls].sort();
+  }, [batches]);
+
+  const filteredBatches = useMemo(() => {
+    return batches.filter((b) => {
+      const bBranch = b.branch_name || 'Nadiad';
+      const bLevels = Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0 ? b.enabled_levels : [b.level];
+      const bStatus = b.status || (b.is_active === false ? 'archived' : 'active');
+      if (branchFilter && bBranch !== branchFilter) return false;
+      if (levelFilter && !bLevels.includes(levelFilter)) return false;
+      if (batchStatusFilter !== 'all' && bStatus !== batchStatusFilter) return false;
+      return true;
+    });
+  }, [batches, branchFilter, levelFilter, batchStatusFilter]);
+
   // Page 4: Particular student's exam result
   if (selectedResult || loadingResult) {
     const r = selectedResult?.result;
@@ -173,14 +220,32 @@ export default function ExamSessionsView() {
         <div className="portal-panel">
           <button
             type="button"
-            className="portal-back-btn"
-            style={{ color: '#4f46e5', paddingLeft: 0, marginBottom: 10 }}
+            className="portal-btn-outline"
+            style={{ marginBottom: 14 }}
             onClick={() => setSelectedResult(null)}
           >
             <ChevronLeft size={15} />
             Back to attendees
           </button>
           <div style={{ padding: 24, color: 'var(--text-muted)' }}>Loading student result...</div>
+        </div>
+      );
+    }
+    if (!r) {
+      return (
+        <div className="portal-panel">
+          <button
+            type="button"
+            className="portal-btn-outline"
+            style={{ marginBottom: 14 }}
+            onClick={() => setSelectedResult(null)}
+          >
+            <ChevronLeft size={15} />
+            Back to attendees
+          </button>
+          <div className="portal-alert-error">
+            No submitted exam result was found for this student in this session.
+          </div>
         </div>
       );
     }
@@ -196,7 +261,20 @@ export default function ExamSessionsView() {
   // Page 3: Session attendees list
   if (selectedSession) {
     const sBadge = getStatusBadge(selectedSession.status);
-    const attendedCount = participants.filter((p) => p.attendance_status === 'attended').length;
+    const attendedList = participants.filter((p) => p.attendance_status === 'attended');
+    const attendedCount = attendedList.length;
+    const notAttendedCount = Math.max(0, participants.length - attendedCount);
+    const scoredList = attendedList.filter((p) => Number(p.objective_max || 0) > 0);
+    const avgPct =
+      scoredList.length > 0
+        ? Math.round(
+            scoredList.reduce(
+              (acc, p) => acc + (Number(p.objective_score || 0) / Number(p.objective_max || 1)) * 100,
+              0
+            ) / scoredList.length
+          )
+        : 0;
+
     const pq = participantSearch.trim().toLowerCase();
     const filteredParticipants = participants.filter((p) => {
       if (attendanceFilter !== 'all' && p.attendance_status !== attendanceFilter) return false;
@@ -208,36 +286,91 @@ export default function ExamSessionsView() {
     });
     return (
       <div className="portal-panel">
-        <button
-          type="button"
-          className="portal-back-btn"
-          style={{ color: '#4f46e5', paddingLeft: 0, marginBottom: 10 }}
-          onClick={() => {
-            setSelectedSession(null);
-            setParticipants([]);
-          }}
-        >
-          <ChevronLeft size={15} />
-          Back to {selectedBatch?.name || 'sessions'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedSession(null);
+              setParticipants([]);
+              setSelectedBatch(null);
+            }}
+            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-blue)', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Exam sessions
+          </button>
+          <ChevronRight size={14} />
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedSession(null);
+              setParticipants([]);
+            }}
+            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-blue)', fontWeight: 600, cursor: 'pointer' }}
+          >
+            {selectedBatch?.name || 'Batch'}
+          </button>
+          <ChevronRight size={14} />
+          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedSession.title}</span>
+        </div>
 
-        <div className="portal-page-header">
+        <div className="portal-page-header" style={{ marginBottom: 18 }}>
           <div>
-            <h1 className="portal-page-title">{selectedSession.title}</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h1 className="portal-page-title" style={{ margin: 0 }}>{selectedSession.title}</h1>
+              <span className={`portal-badge ${sBadge.tone}`}>
+                <span className="portal-status-dot" />
+                {sBadge.label}
+              </span>
+            </div>
             <p className="portal-page-sub">
-              Start: {formatDateTime(selectedSession.start_time)} &bull; End:{' '}
-              {formatDateTime(selectedSession.end_time)} &bull; {attendedCount} / {participants.length} attended
+              Start: {formatDateTime(selectedSession.start_time)} &bull; End: {formatDateTime(selectedSession.end_time)}
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className={`portal-badge ${sBadge.tone}`}>
-              <span className="portal-status-dot" />
-              {sBadge.label}
-            </span>
+          <button
+            type="button"
+            className="portal-btn-outline"
+            onClick={() => {
+              setSelectedSession(null);
+              setParticipants([]);
+            }}
+          >
+            <ChevronLeft size={14} />
+            Back to {selectedBatch?.name || 'sessions'}
+          </button>
+        </div>
+
+        <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon blue"><Users size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Total Students</div>
+              <div className="portal-kpi-value">{participants.length}</div>
+            </div>
+          </div>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon green"><CheckCircle2 size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Attended</div>
+              <div className="portal-kpi-value">{attendedCount}</div>
+            </div>
+          </div>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon amber"><XCircle size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Not Attended</div>
+              <div className="portal-kpi-value">{notAttendedCount}</div>
+            </div>
+          </div>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon indigo"><ClipboardList size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Average Score</div>
+              <div className="portal-kpi-value">{avgPct}%</div>
+            </div>
           </div>
         </div>
 
-        {error && <div className="auth-alert error">{error}</div>}
+        {error && <div className="portal-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
 
         <SearchToolbar
           value={participantSearch}
@@ -255,7 +388,7 @@ export default function ExamSessionsView() {
           </select>
         </SearchToolbar>
 
-        <div className="portal-card">
+        <div className="portal-table-wrap">
           <table className="portal-table">
             <thead>
               <tr>
@@ -352,45 +485,114 @@ export default function ExamSessionsView() {
 
   // Page 2: Batch sessions list
   if (selectedBatch) {
+    const batchLevels =
+      Array.isArray(selectedBatch.enabled_levels) && selectedBatch.enabled_levels.length > 0
+        ? selectedBatch.enabled_levels
+        : [selectedBatch.level];
+
     return (
       <div className="portal-panel">
-        <button
-          type="button"
-          className="portal-back-btn"
-          style={{ color: '#4f46e5', paddingLeft: 0, marginBottom: 10 }}
-          onClick={() => {
-            setSelectedBatch(null);
-            setStatusTab('all');
-            setSessionSearch('');
-          }}
-        >
-          <ChevronLeft size={15} />
-          All batches
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 10 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedBatch(null);
+              setStatusTab('all');
+              setSessionSearch('');
+            }}
+            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-blue)', fontWeight: 600, cursor: 'pointer' }}
+          >
+            Exam sessions
+          </button>
+          <ChevronRight size={14} />
+          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedBatch.name}</span>
+        </div>
 
-        <div className="portal-page-header">
+        <div className="portal-page-header" style={{ marginBottom: 18 }}>
           <div>
-            <h1 className="portal-page-title">{selectedBatch.name}</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h1 className="portal-page-title" style={{ margin: 0 }}>{selectedBatch.name}</h1>
+              {batchLevels.map((lvl) => (
+                <span key={lvl} className="portal-badge indigo">{lvl}</span>
+              ))}
+            </div>
             <p className="portal-page-sub">
-              {counts.all} {counts.all === 1 ? 'exam' : 'exams'} &bull; {counts.upcoming} upcoming &bull;{' '}
-              {counts.open} open now &bull; {selectedBatch.student_count || 0} students &bull; times in Asia/Kolkata
+              {selectedBatch.branch_name || 'Nadiad'}
+              {selectedBatch.timing ? ` · ${selectedBatch.timing}` : ''} · {selectedBatch.student_count || 0} students · times in Asia/Kolkata
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div className="portal-header-search">
-              <Search size={14} className="portal-header-search-icon" />
-              <input
-                type="text"
-                className="portal-header-search-input"
-                placeholder="Search exam papers..."
-                value={sessionSearch}
-                onChange={(e) => setSessionSearch(e.target.value)}
-              />
-            </div>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              onClick={() => {
+                setSelectedBatch(null);
+                setStatusTab('all');
+                setSessionSearch('');
+              }}
+            >
+              <ChevronLeft size={14} />
+              All Batches
+            </button>
             <button type="button" className="portal-btn-primary" onClick={() => setShowSchedule(true)}>
               <CalendarClock size={15} />
               Schedule exam
             </button>
+          </div>
+        </div>
+
+        <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon blue"><ClipboardList size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Total Exams</div>
+              <div className="portal-kpi-value">{counts.all}</div>
+            </div>
+          </div>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon green"><CheckCircle2 size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Open Now</div>
+              <div className="portal-kpi-value">{counts.open}</div>
+            </div>
+          </div>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon indigo"><CalendarClock size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Upcoming</div>
+              <div className="portal-kpi-value">{counts.upcoming}</div>
+            </div>
+          </div>
+          <div className="portal-kpi-card">
+            <div className="portal-kpi-icon amber"><Layers size={18} /></div>
+            <div>
+              <div className="portal-kpi-label">Ended / Cancelled</div>
+              <div className="portal-kpi-value">{(counts.ended || 0) + (counts.cancelled || 0)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="portal-toolbar" style={{ marginBottom: 14 }}>
+          <div className="portal-header-search" style={{ flex: '1 1 260px', maxWidth: 360 }}>
+            <Search size={14} className="portal-header-search-icon" />
+            <input
+              type="text"
+              className="portal-header-search-input"
+              style={{ width: '100%', paddingRight: 28 }}
+              placeholder="Search exam papers..."
+              value={sessionSearch}
+              onChange={(e) => setSessionSearch(e.target.value)}
+            />
+            {sessionSearch && (
+              <button
+                type="button"
+                className="portal-search-clear"
+                onClick={() => setSessionSearch('')}
+                aria-label="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -414,9 +616,9 @@ export default function ExamSessionsView() {
           ))}
         </div>
 
-        {error && <div className="auth-alert error">{error}</div>}
+        {error && <div className="portal-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
 
-        <div className="portal-card">
+        <div className="portal-table-wrap">
           <table className="portal-table">
             <thead>
               <tr>
@@ -426,7 +628,7 @@ export default function ExamSessionsView() {
                 <th>Length</th>
                 <th>Participants</th>
                 <th>Status</th>
-                <th style={{ width: 52 }}></th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -445,7 +647,21 @@ export default function ExamSessionsView() {
                             <ClipboardList size={16} />
                           </span>
                           <div>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.title}</div>
+                            <button
+                              type="button"
+                              onClick={() => openParticipantsView(s)}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                fontWeight: 600,
+                                color: 'var(--accent-blue)',
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                              }}
+                            >
+                              {s.title}
+                            </button>
                             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Whole batch</div>
                           </div>
                         </div>
@@ -468,39 +684,28 @@ export default function ExamSessionsView() {
                           {badge.label}
                         </span>
                       </td>
-                      <td>
-                        <div className="portal-menu-wrap">
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                           <button
                             type="button"
-                            className="portal-icon-btn"
-                            aria-label="Session actions"
-                            onClick={() => setOpenMenuId(openMenuId === s.id ? null : s.id)}
+                            className="portal-btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                            onClick={() => openParticipantsView(s)}
                           >
-                            <MoreVertical size={16} />
+                            <Users size={13} />
+                            Attendance &amp; Results
                           </button>
-                          {openMenuId === s.id && (
-                            <div className="portal-menu-dropdown" style={{ minWidth: 180 }}>
-                              <button
-                                type="button"
-                                className="portal-menu-item"
-                                onClick={() => openParticipantsView(s)}
-                              >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                  <Users size={14} /> View attendees &amp; results
-                                </span>
-                              </button>
-                              {s.status !== 'cancelled' && s.status !== 'ended' && (
-                                <button
-                                  type="button"
-                                  className="portal-menu-item danger"
-                                  onClick={() => handleCancel(s.id)}
-                                >
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                                    <XCircle size={14} /> Cancel exam
-                                  </span>
-                                </button>
-                              )}
-                            </div>
+                          {s.status !== 'cancelled' && s.status !== 'ended' && (
+                            <button
+                              type="button"
+                              className="portal-btn-outline"
+                              style={{ padding: '5px 10px', fontSize: '0.78rem', color: '#dc2626' }}
+                              onClick={() => handleCancel(s.id)}
+                              title="Cancel exam"
+                            >
+                              <XCircle size={13} />
+                              Cancel
+                            </button>
                           )}
                         </div>
                       </td>
@@ -524,83 +729,248 @@ export default function ExamSessionsView() {
   }
 
   // Page 1: Batches list
+  const hasFilters = Boolean(batchSearch || branchFilter || levelFilter || batchStatusFilter !== 'all');
+
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
         <div>
-          <h1 className="portal-page-title">Exam sessions</h1>
+          <h1 className="portal-page-title">Exam Sessions</h1>
           <p className="portal-page-sub">
-            Choose a batch to see and schedule its exams &bull; {batches.length}{' '}
-            {batches.length === 1 ? 'batch' : 'batches'} &bull; all times Asia/Kolkata
+            Select a batch to schedule, monitor, or review exams · all times Asia/Kolkata
           </p>
         </div>
-        <div className="portal-header-search">
+      </div>
+
+      {/* 4 Summary KPI Cards */}
+      <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
+        <div className="portal-kpi-card">
+          <div className="portal-kpi-icon blue">
+            <Layers size={18} />
+          </div>
+          <div>
+            <div className="portal-kpi-label">Total Batches</div>
+            <div className="portal-kpi-value">{batchSummary.totalBatches}</div>
+          </div>
+        </div>
+        <div className="portal-kpi-card">
+          <div className="portal-kpi-icon indigo">
+            <ClipboardList size={18} />
+          </div>
+          <div>
+            <div className="portal-kpi-label">Total Exams</div>
+            <div className="portal-kpi-value">{batchSummary.totalExams}</div>
+          </div>
+        </div>
+        <div className="portal-kpi-card">
+          <div className="portal-kpi-icon green">
+            <CalendarClock size={18} />
+          </div>
+          <div>
+            <div className="portal-kpi-label">Open / Upcoming</div>
+            <div className="portal-kpi-value">{batchSummary.activeExams}</div>
+          </div>
+        </div>
+        <div className="portal-kpi-card">
+          <div className="portal-kpi-icon amber">
+            <Users size={18} />
+          </div>
+          <div>
+            <div className="portal-kpi-label">Unique Students</div>
+            <div className="portal-kpi-value">{batchSummary.uniqueStudents}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Search & Filters Toolbar */}
+      <div className="portal-toolbar" style={{ marginBottom: 16 }}>
+        <div className="portal-header-search" style={{ flex: '1 1 260px', maxWidth: 360 }}>
           <Search size={14} className="portal-header-search-icon" />
           <input
             type="text"
             className="portal-header-search-input"
-            placeholder="Search batches..."
+            style={{ width: '100%', paddingRight: 28 }}
+            placeholder="Search batches by name or level..."
             value={batchSearch}
             onChange={(e) => setBatchSearch(e.target.value)}
           />
+          {batchSearch && (
+            <button
+              type="button"
+              className="portal-search-clear"
+              onClick={() => setBatchSearch('')}
+              aria-label="Clear search"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
+
+        <select
+          className="portal-select"
+          value={branchFilter}
+          onChange={(e) => setBranchFilter(e.target.value)}
+        >
+          <option value="">All Branches</option>
+          {availableBranches.map((br) => (
+            <option key={br} value={br}>
+              {br}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="portal-select"
+          value={levelFilter}
+          onChange={(e) => setLevelFilter(e.target.value)}
+        >
+          <option value="">All Course Levels</option>
+          {availableLevels.map((lvl) => (
+            <option key={lvl} value={lvl}>
+              {lvl}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="portal-select"
+          value={batchStatusFilter}
+          onChange={(e) => setBatchStatusFilter(e.target.value)}
+        >
+          <option value="all">All Status</option>
+          <option value="active">Active</option>
+          <option value="archived">Archived</option>
+        </select>
+
+        {hasFilters && (
+          <button
+            type="button"
+            className="portal-btn-outline"
+            onClick={() => {
+              setBatchSearch('');
+              setBranchFilter('');
+              setLevelFilter('');
+              setBatchStatusFilter('all');
+            }}
+          >
+            Clear
+          </button>
+        )}
       </div>
 
-      {error && <div className="auth-alert error">{error}</div>}
+      {error && <div className="portal-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
 
-      <div className="portal-card">
+      <div className="portal-table-wrap">
         <table className="portal-table">
           <thead>
             <tr>
-              <th>Batch</th>
+              <th>Batch Name</th>
+              <th>Branch</th>
+              <th>Course Levels</th>
               <th>Students</th>
               <th>Exams</th>
-              <th>Next exam</th>
-              <th style={{ width: 100 }}></th>
+              <th>Next Exam</th>
+              <th>Status</th>
+              <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loadingBatches ? (
-              <tr><td colSpan={5}>Loading batches...</td></tr>
-            ) : batches.length === 0 ? (
-              <tr><td colSpan={5}>No batches found.</td></tr>
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+                  Loading batches...
+                </td>
+              </tr>
+            ) : filteredBatches.length === 0 ? (
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                  No batches found matching your filters.
+                </td>
+              </tr>
             ) : (
-              batches.map((b) => (
-                <tr key={b.id}>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span className="portal-paper-icon">
-                        <Layers size={16} />
+              filteredBatches.map((b) => {
+                const levels =
+                  Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
+                    ? b.enabled_levels
+                    : b.level
+                      ? [b.level]
+                      : [];
+                const activeCount = (b.open_exam_count || 0) + (b.upcoming_exam_count || 0);
+                const isArchived = b.status === 'archived' || b.is_active === false;
+
+                return (
+                  <tr key={b.id}>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBatch(b)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          color: 'var(--accent-blue)',
+                          fontWeight: 700,
+                          fontSize: '0.92rem',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        {b.name}
+                      </button>
+                      {b.timing && (
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          {b.timing}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem' }}>
+                        <Building2 size={14} color="var(--text-muted)" />
+                        {b.branch_name || 'Nadiad'}
                       </span>
-                      <div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{b.name}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{b.level}</div>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                        {levels.map((lvl) => (
+                          <span key={lvl} className="portal-badge indigo">
+                            {lvl}
+                          </span>
+                        ))}
                       </div>
-                    </div>
-                  </td>
-                  <td style={{ color: 'var(--text-secondary)' }}>
-                    {b.student_count} {b.student_count === 1 ? 'student' : 'students'}
-                  </td>
-                  <td style={{ color: 'var(--text-secondary)' }}>
-                    {b.exam_count > 0
-                      ? `${b.exam_count} ${b.exam_count === 1 ? 'exam' : 'exams'}`
-                      : 'None yet'}
-                  </td>
-                  <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    {formatDateTime(b.next_exam_at)}
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="portal-btn-logout"
-                      onClick={() => setSelectedBatch(b)}
-                    >
-                      Open
-                      <ChevronRight size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{b.student_count ?? 0}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600 }}>{b.exam_count ?? 0}</span>
+                        {activeCount > 0 && (
+                          <span className="portal-badge green" style={{ fontSize: '0.72rem' }}>
+                            {activeCount} active
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                      {formatDateTime(b.next_exam_at)}
+                    </td>
+                    <td>
+                      <span className={`portal-badge ${isArchived ? 'red' : 'green'}`}>
+                        {isArchived ? 'Archived' : 'Active'}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        className="portal-btn-outline"
+                        style={{ padding: '5px 12px', fontSize: '0.8rem' }}
+                        onClick={() => setSelectedBatch(b)}
+                      >
+                        Open
+                        <ChevronRight size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

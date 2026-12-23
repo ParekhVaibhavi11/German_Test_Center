@@ -29,7 +29,7 @@ export async function getBatchDetails(batchId) {
   return batch;
 }
 
-export async function createNewBatch({ name, branchId, levels, capacity, description, timing }, actorId) {
+export async function createNewBatch({ name, branchId, levels, capacity, description, timing, schedule }, actorId) {
   const uniqueLevels = [...new Set(levels.map((l) => l.toUpperCase()))];
   const cap = capacity ? Number(capacity) : null;
 
@@ -52,6 +52,35 @@ export async function createNewBatch({ name, branchId, levels, capacity, descrip
         `INSERT INTO batch_courses (batch_id, level) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
         [created.id, lvl]
       );
+    }
+
+    if (schedule?.daysOfWeek?.length && schedule.startTime && schedule.endTime) {
+      await client.query(
+        `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+         VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+        [created.id, uniqueLevels[0], schedule.daysOfWeek, schedule.startTime, schedule.endTime]
+      );
+    }
+
+    if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
     }
 
     await insertAuditLog(client, {
@@ -161,6 +190,27 @@ export async function updateExistingBatch(batchId, payload, actorId) {
       ]
     );
 
+    if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
+    }
+
     await insertAuditLog(client, {
       batchId,
       actorId,
@@ -204,6 +254,27 @@ export async function addBatchSchedule(batchId, slot, actorId) {
       [batchId, slot.level, slot.daysOfWeek, slot.startTime, slot.endTime]
     );
 
+    if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
+    }
+
     await insertAuditLog(client, {
       batchId,
       actorId,
@@ -223,6 +294,27 @@ export async function removeBatchSchedule(batchId, scheduleId, actorId) {
       [scheduleId, batchId]
     );
     if (rows.length === 0) throw new NotFoundError('Schedule slot not found');
+
+    if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
+    }
 
     await insertAuditLog(client, {
       batchId,
@@ -329,7 +421,28 @@ async function assignMemberInClient(client, batchId, { userId, memberRole, level
         'DELETE FROM batch_members WHERE batch_id = $1 AND user_id = $2',
         [oldBatchId, userId]
       );
-      await insertAuditLog(client, {
+      if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
+    }
+
+    await insertAuditLog(client, {
         batchId: oldBatchId,
         actorId,
         action: 'MEMBER_MOVED_OUT',
@@ -443,6 +556,27 @@ export async function updateMemberCourses(batchId, userId, levels, actorId) {
       );
     }
 
+    if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
+    }
+
     await insertAuditLog(client, {
       batchId,
       actorId,
@@ -462,6 +596,27 @@ export async function removeBatchMemberById(batchId, userId, reason, actorId) {
       [batchId, userId]
     );
     if (rows.length === 0) throw new NotFoundError('Member not found in this batch');
+
+    if (payload.schedule?.daysOfWeek?.length && payload.schedule.startTime && payload.schedule.endTime) {
+      const existingSlots = await client.query(
+        'SELECT id FROM batch_schedules WHERE batch_id = $1 ORDER BY id ASC LIMIT 1',
+        [batchId]
+      );
+      if (existingSlots.rows.length === 0) {
+        await client.query(
+          `INSERT INTO batch_schedules (batch_id, level, days_of_week, start_time, end_time)
+           VALUES ($1, $2, $3::text[], $4::time, $5::time)`,
+          [batchId, nextPrimaryLevel, payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime]
+        );
+      } else {
+        await client.query(
+          `UPDATE batch_schedules
+           SET days_of_week = $1::text[], start_time = $2::time, end_time = $3::time
+           WHERE id = $4`,
+          [payload.schedule.daysOfWeek, payload.schedule.startTime, payload.schedule.endTime, existingSlots.rows[0].id]
+        );
+      }
+    }
 
     await insertAuditLog(client, {
       batchId,

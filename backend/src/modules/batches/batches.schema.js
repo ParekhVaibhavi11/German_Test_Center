@@ -31,6 +31,18 @@ export const batchIdParamSchema = {
   }),
 };
 
+const optionalSchedule = z
+  .object({
+    daysOfWeek: z.array(dayEnum).min(1),
+    startTime: timeString,
+    endTime: timeString,
+  })
+  .refine((d) => d.endTime > d.startTime, {
+    message: 'End time must be after start time',
+    path: ['endTime'],
+  })
+  .optional();
+
 export const createBatchSchema = {
   body: z.object({
     name: z.string().trim().min(2, 'Batch name must be at least 2 characters').max(120),
@@ -39,6 +51,7 @@ export const createBatchSchema = {
     capacity: z.union([z.coerce.number().int().positive(), z.literal(''), z.null()]).optional(),
     description: z.string().trim().max(500).optional().default(''),
     timing: z.string().trim().max(120).optional().default(''),
+    schedule: optionalSchedule,
   }),
 };
 
@@ -53,6 +66,7 @@ export const updateBatchSchema = {
     timing: z.string().trim().max(120).optional().nullable(),
     is_active: z.boolean().optional(),
     status: z.enum(['active', 'archived']).optional(),
+    schedule: optionalSchedule,
   }),
 };
 

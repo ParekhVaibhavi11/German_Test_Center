@@ -57,8 +57,8 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: 'PRACTICE',
-    items: [{ id: 'history', label: 'Practice history', icon: History }],
+    label: 'HISTORY',
+    items: [{ id: 'history', label: 'Exam history', icon: History }],
   },
   {
     label: 'ACCOUNT',
@@ -222,7 +222,7 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
           {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
           {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} />}
           {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}
-          {section === 'results' && <ResultsOverviewView key={`results-${refreshKey}`} />}
+          {section === 'results' && <ResultsOverviewView key={`results-${refreshKey}`} role="admin" />}
           {section === 'analysis' && <AnalysisReportView key={`analysis-${refreshKey}`} role="admin" />}
           {section === 'history' && <PracticeHistoryView key={`history-${refreshKey}`} role="admin" />}
           {section === 'profile' && (

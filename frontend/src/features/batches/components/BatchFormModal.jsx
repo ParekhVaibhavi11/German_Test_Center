@@ -1,6 +1,67 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Layers, X } from 'lucide-react';
+import { CalendarClock, Check, Layers, X } from 'lucide-react';
 import { batchFormSchema } from '../schemas/batch.schema.js';
+
+const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const PRESETS = [
+  { label: 'Mon–Fri', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },
+  { label: 'Mon–Sat', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] },
+  { label: 'Weekend', days: ['Sat', 'Sun'] },
+];
+
+function formatTime12h(hhmm) {
+  if (!hhmm || !hhmm.includes(':')) return '';
+  const [hStr, mStr] = hhmm.split(':');
+  let h = Number(hStr);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${mStr} ${ampm}`;
+}
+
+function to24h(timeStr) {
+  const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return '';
+  let h = Number(m[1]);
+  const min = m[2];
+  const mer = m[3]?.toUpperCase();
+  if (mer === 'PM' && h < 12) h += 12;
+  if (mer === 'AM' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${min}`;
+}
+
+function formatDaysLabel(days) {
+  if (!days.length) return '';
+  if (days.join(',') === 'Mon,Tue,Wed,Thu,Fri') return 'Mon–Fri';
+  if (days.join(',') === 'Mon,Tue,Wed,Thu,Fri,Sat') return 'Mon–Sat';
+  if (days.join(',') === 'Sat,Sun') return 'Weekend (Sat–Sun)';
+  return days.join(', ');
+}
+
+function parseInitialTiming(initialBatch) {
+  const slot = initialBatch?.schedules?.[0];
+  if (slot) {
+    return {
+      days: slot.days_of_week || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+      startTime: String(slot.start_time || '').slice(0, 5),
+      endTime: String(slot.end_time || '').slice(0, 5),
+    };
+  }
+  const raw = String(initialBatch?.timing || '');
+  let days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  if (/weekend|sat.*sun/i.test(raw)) days = ['Sat', 'Sun'];
+  else if (/mon.*sat/i.test(raw)) days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  else {
+    const matchedDays = ALL_DAYS.filter((d) => new RegExp(`\\b${d}\\b`, 'i').test(raw));
+    if (matchedDays.length > 0) days = matchedDays;
+  }
+
+  const timeMatches = raw.match(/\d{1,2}:\d{2}\s*(?:AM|PM)?/gi) || [];
+  return {
+    days,
+    startTime: timeMatches[0] ? to24h(timeMatches[0]) : '09:00',
+    endTime: timeMatches[1] ? to24h(timeMatches[1]) : '11:00',
+  };
+}
 
 export default function BatchFormModal({
   open,
@@ -16,18 +77,21 @@ export default function BatchFormModal({
     branchId: '',
     levels: [],
     capacity: '',
-    timing: '',
     description: '',
   });
+  const [days, setDays] = useState(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('11:00');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    const defaultBr = branches.find((b) => b.code === 'NDD' || b.name.toLowerCase() === 'nadiad') || branches[0];
     if (mode === 'edit' && initialBatch) {
       setForm({
         name: initialBatch.name || '',
-        branchId: initialBatch.branch_id ? String(initialBatch.branch_id) : String(branches[0]?.id || ''),
+        branchId: initialBatch.branch_id ? String(initialBatch.branch_id) : String(defaultBr?.id || ''),
         levels:
           Array.isArray(initialBatch.enabled_levels) && initialBatch.enabled_levels.length > 0
             ? initialBatch.enabled_levels
@@ -35,18 +99,23 @@ export default function BatchFormModal({
               ? [initialBatch.level]
               : [],
         capacity: initialBatch.capacity ? String(initialBatch.capacity) : '',
-        timing: initialBatch.timing || '',
         description: initialBatch.description || '',
       });
+      const parsedTiming = parseInitialTiming(initialBatch);
+      setDays(parsedTiming.days);
+      setStartTime(parsedTiming.startTime || '09:00');
+      setEndTime(parsedTiming.endTime || '11:00');
     } else {
       setForm({
         name: '',
-        branchId: String(branches[0]?.id || ''),
+        branchId: String(defaultBr?.id || ''),
         levels: courseLevels.length > 0 ? [courseLevels[0]] : [],
         capacity: '',
-        timing: '',
         description: '',
       });
+      setDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+      setStartTime('09:00');
+      setEndTime('11:00');
     }
     setError('');
   }, [open, mode, initialBatch, branches, courseLevels]);
@@ -63,11 +132,31 @@ export default function BatchFormModal({
     });
   };
 
+  const toggleDay = (d) => {
+    setDays((prev) => {
+      const next = prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d];
+      return ALL_DAYS.filter((item) => next.includes(item));
+    });
+  };
+
+  const timingPreview =
+    days.length > 0 && startTime && endTime
+      ? `${formatDaysLabel(days)} · ${formatTime12h(startTime)} – ${formatTime12h(endTime)}`
+      : days.length > 0
+        ? formatDaysLabel(days)
+        : '';
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (startTime && endTime && endTime <= startTime) {
+      setError('End time must be after start time.');
+      return;
+    }
+
     const parsed = batchFormSchema.safeParse({
       ...form,
+      timing: timingPreview,
       capacity: form.capacity === '' ? null : Number(form.capacity),
     });
     if (!parsed.success) {
@@ -82,8 +171,12 @@ export default function BatchFormModal({
         branchId: parsed.data.branchId,
         levels: parsed.data.levels,
         capacity: parsed.data.capacity || null,
-        timing: parsed.data.timing,
+        timing: timingPreview,
         description: parsed.data.description,
+        schedule:
+          days.length > 0 && startTime && endTime
+            ? { daysOfWeek: days, startTime, endTime }
+            : undefined,
       });
     } catch (err) {
       setError(err.message || 'Failed to save batch');
@@ -94,7 +187,7 @@ export default function BatchFormModal({
 
   return (
     <div className="portal-modal-backdrop" onClick={() => !saving && onClose()}>
-      <div className="portal-modal manage-modal" style={{ maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
+      <div className="portal-modal manage-modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
         <div className="manage-modal-header">
           <div className="manage-modal-user">
             <div className="manage-modal-avatar">
@@ -105,7 +198,7 @@ export default function BatchFormModal({
                 {mode === 'edit' ? `Edit Batch — ${initialBatch?.name}` : 'Create New Batch'}
               </h3>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Configure branch, enabled course levels, capacity, and schedule summary
+                Configure branch, enabled course levels, capacity, days, and batch timing
               </div>
             </div>
           </div>
@@ -185,27 +278,84 @@ export default function BatchFormModal({
                   })}
                 </div>
               </div>
+            </div>
 
-              <div className="auth-field manage-modal-full">
-                <label>Timing Summary</label>
-                <input
-                  className="auth-input"
-                  placeholder="e.g. Mon–Fri, 09:00 AM – 11:00 AM"
-                  value={form.timing}
-                  onChange={(e) => setForm({ ...form, timing: e.target.value })}
-                />
+            {/* Timing Set Bar */}
+            <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                <span className="manage-modal-section-title" style={{ marginBottom: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <CalendarClock size={14} color="#234C91" />
+                  Batch Days &amp; Timing
+                </span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className="portal-btn-outline"
+                      style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                      onClick={() => setDays(p.days)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="auth-field manage-modal-full">
-                <label>Description</label>
-                <textarea
-                  className="auth-input"
-                  rows={2}
-                  placeholder="Optional notes about this batch"
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                {ALL_DAYS.map((d) => {
+                  const active = days.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => toggleDay(d)}
+                      className={`portal-chip ${active ? 'active' : ''}`}
+                      style={{ padding: '5px 11px', fontSize: '0.78rem' }}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
               </div>
+
+              <div className="manage-modal-grid">
+                <div className="auth-field">
+                  <label>Start Time</label>
+                  <input
+                    type="time"
+                    className="auth-input"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                  />
+                </div>
+                <div className="auth-field">
+                  <label>End Time</label>
+                  <input
+                    type="time"
+                    className="auth-input"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {timingPreview && (
+                <div style={{ marginTop: 10, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <strong>Preview:</strong> {timingPreview}
+                </div>
+              )}
+            </div>
+
+            <div className="auth-field" style={{ marginBottom: 0 }}>
+              <label>Description</label>
+              <textarea
+                className="auth-input"
+                rows={2}
+                placeholder="Optional notes about this batch"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
             </div>
           </div>
 

@@ -245,7 +245,9 @@ export async function gradeAttemptWriting({
 export async function findAllAttempts({ userId, role }) {
   const params = [];
   let roleFilter = '';
-  if (role === 'teacher') {
+  if (role === 'admin') {
+    roleFilter = `WHERE a.mode = 'exam'`;
+  } else if (role === 'teacher') {
     params.push(userId);
     roleFilter = `WHERE (
       EXISTS (

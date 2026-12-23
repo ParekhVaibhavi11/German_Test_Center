@@ -676,12 +676,15 @@ export default function TestLibraryView() {
       {/* Full-Window Interactive Student-Style Preview (no fullscreen lock or warnings) */}
       {previewPaper && previewBundle && (
         <div
+          data-modal-open="true"
           style={{
             position: 'fixed',
             inset: 0,
             zIndex: 60,
             background: 'var(--bg-app, #f8fafc)',
-            overflowY: 'auto',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
           }}
         >
           {previewModule === 'writing' ? (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
+import { isAnyModalOpen } from '../components/common/RefreshButton';
 import { testService } from '../services/testService';
 import { attemptService } from '../services/attemptService';
 import { apiRequest, getAuthToken, setAuthToken } from '../services/api';
@@ -64,6 +65,17 @@ function App() {
       .then((data) => setAuthUser(data.user))
       .catch(() => setAuthToken(null))
       .finally(() => setAuthChecking(false));
+  }, []);
+
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
+      if (isAnyModalOpen()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
   const handleLogout = () => {

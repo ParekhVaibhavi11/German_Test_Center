@@ -24,15 +24,39 @@ export async function findBatchesSummary({ userId, role, search }) {
        b.id,
        b.name,
        b.level,
+       b.branch_id,
+       br.name AS branch_name,
+       b.timing,
+       b.status,
        b.is_active,
+       COALESCE(
+         (SELECT json_agg(bc.level ORDER BY bc.level)
+          FROM batch_courses bc WHERE bc.batch_id = b.id),
+         '[]'::json
+       ) AS enabled_levels,
        (
-         SELECT COUNT(*)::int FROM batch_members sm
+         SELECT COUNT(DISTINCT sm.user_id)::int FROM batch_members sm
          WHERE sm.batch_id = b.id AND sm.member_role = 'student'
        ) AS student_count,
        (
          SELECT COUNT(*)::int FROM exam_sessions es
          WHERE es.batch_id = b.id
        ) AS exam_count,
+       (
+         SELECT COUNT(*)::int FROM exam_sessions es
+         WHERE es.batch_id = b.id
+           AND es.status <> 'cancelled'
+           AND es.is_active = TRUE
+           AND es.start_time <= NOW()
+           AND es.end_time > NOW()
+       ) AS open_exam_count,
+       (
+         SELECT COUNT(*)::int FROM exam_sessions es
+         WHERE es.batch_id = b.id
+           AND es.status <> 'cancelled'
+           AND es.is_active = TRUE
+           AND es.start_time > NOW()
+       ) AS upcoming_exam_count,
        (
          SELECT MIN(es.start_time) FROM exam_sessions es
          WHERE es.batch_id = b.id
@@ -41,12 +65,36 @@ export async function findBatchesSummary({ userId, role, search }) {
            AND es.end_time > NOW()
        ) AS next_exam_at
      FROM batches b
+     LEFT JOIN branches br ON br.id = b.branch_id
      ${whereSql}
-     ORDER BY b.created_at DESC, b.id DESC`,
+     ORDER BY CASE WHEN b.status = 'active' THEN 0 ELSE 1 END, b.created_at DESC, b.id DESC`,
     params
   );
 
-  return rows;
+  const summary = {
+    totalBatches: rows.length,
+    totalExams: rows.reduce((acc, r) => acc + (r.exam_count || 0), 0),
+    activeExams: rows.reduce((acc, r) => acc + (r.open_exam_count || 0) + (r.upcoming_exam_count || 0), 0),
+    uniqueStudents: 0,
+  };
+
+  const uniqueRes = await pool.query(
+    role === 'teacher'
+      ? `SELECT COUNT(DISTINCT sm.user_id)::int AS cnt
+         FROM batch_members sm
+         WHERE sm.member_role = 'student'
+           AND EXISTS (
+             SELECT 1 FROM batch_members tm
+             WHERE tm.batch_id = sm.batch_id AND tm.user_id = $1 AND tm.member_role = 'teacher'
+           )`
+      : `SELECT COUNT(DISTINCT sm.user_id)::int AS cnt
+         FROM batch_members sm
+         WHERE sm.member_role = 'student'`,
+    role === 'teacher' ? [userId] : []
+  );
+  summary.uniqueStudents = uniqueRes.rows[0]?.cnt || 0;
+
+  return { batches: rows, summary };
 }
 
 export async function isTeacherInBatch(teacherId, batchId) {
@@ -65,12 +113,22 @@ export async function findBatchById(batchId) {
        b.id,
        b.name,
        b.level,
+       b.branch_id,
+       br.name AS branch_name,
+       b.timing,
+       b.status,
        b.is_active,
+       COALESCE(
+         (SELECT json_agg(bc.level ORDER BY bc.level)
+          FROM batch_courses bc WHERE bc.batch_id = b.id),
+         '[]'::json
+       ) AS enabled_levels,
        (
-         SELECT COUNT(*)::int FROM batch_members sm
+         SELECT COUNT(DISTINCT sm.user_id)::int FROM batch_members sm
          WHERE sm.batch_id = b.id AND sm.member_role = 'student'
        ) AS student_count
      FROM batches b
+     LEFT JOIN branches br ON br.id = b.branch_id
      WHERE b.id = $1`,
     [batchId]
   );

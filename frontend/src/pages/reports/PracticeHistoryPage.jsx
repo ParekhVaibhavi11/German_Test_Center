@@ -31,13 +31,14 @@ function getStatusBadge(status) {
 
 export default function PracticeHistoryView({ role = 'admin' }) {
   const isStudent = role === 'student';
+  const isAdmin = role === 'admin';
   const [attempts, setAttempts] = useState([]);
   const [batches, setBatches] = useState([]);
   const [students, setStudents] = useState([]);
 
   const [batchId, setBatchId] = useState('');
   const [studentId, setStudentId] = useState('');
-  const [mode, setMode] = useState('all');
+  const [mode, setMode] = useState(role === 'admin' ? 'exam' : 'all');
   const [month, setMonth] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
@@ -105,14 +106,14 @@ export default function PracticeHistoryView({ role = 'admin' }) {
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">
-            {isStudent ? 'Attempt history' : 'Practice & exam history'}
+            {isStudent ? 'Attempt history' : isAdmin ? 'Exam history' : 'Practice & exam history'}
           </h1>
           <p className="portal-page-sub">
             {isStudent
               ? 'All your practice tests and scheduled exam attempts with date, time, and scores'
               : role === 'teacher'
                 ? 'Attempt data for students in your assigned batches'
-                : 'Attempt data across all batches and students'}
+                : 'Scheduled exam attempts across all batches and students'}
           </p>
         </div>
       </div>
@@ -150,15 +151,17 @@ export default function PracticeHistoryView({ role = 'admin' }) {
             </select>
           </>
         )}
-        <select
-          className="portal-select"
-          value={mode}
-          onChange={(e) => setMode(e.target.value)}
-        >
-          <option value="all">All modes</option>
-          <option value="practice">Practice</option>
-          <option value="exam">Exam</option>
-        </select>
+        {!isAdmin && (
+          <select
+            className="portal-select"
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+          >
+            <option value="all">All modes</option>
+            <option value="practice">Practice</option>
+            <option value="exam">Exam</option>
+          </select>
+        )}
         <input
           type="month"
           className="portal-input"

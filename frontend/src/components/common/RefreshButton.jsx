@@ -14,6 +14,13 @@ function readRemainingSeconds() {
   }
 }
 
+export function isAnyModalOpen() {
+  if (typeof document === 'undefined') return false;
+  return Boolean(
+    document.querySelector('.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"]')
+  );
+}
+
 export function triggerGlobalRefreshCooldown() {
   try {
     sessionStorage.setItem(COOLDOWN_KEY, String(Date.now() + COOLDOWN_MS));
@@ -31,6 +38,7 @@ export default function RefreshButton({
   isLoading = false,
 }) {
   const [remaining, setRemaining] = useState(readRemainingSeconds);
+  const [blockedNotice, setBlockedNotice] = useState('');
 
   useEffect(() => {
     const sync = () => setRemaining(readRemainingSeconds());
@@ -42,8 +50,18 @@ export default function RefreshButton({
     };
   }, []);
 
+  useEffect(() => {
+    if (!blockedNotice) return undefined;
+    const t = setTimeout(() => setBlockedNotice(''), 4000);
+    return () => clearTimeout(t);
+  }, [blockedNotice]);
+
   const handleClick = () => {
     if (disabled || isLoading || remaining > 0) return;
+    if (isAnyModalOpen()) {
+      setBlockedNotice('Please close the open popup or preview first before refreshing.');
+      return;
+    }
     triggerGlobalRefreshCooldown();
     setRemaining(5);
     onRefresh?.();
@@ -54,26 +72,45 @@ export default function RefreshButton({
   const isDisabled = disabled || isLoading || isCoolingDown;
 
   return (
-    <button
-      type="button"
-      className="portal-btn-outline"
-      disabled={isDisabled}
-      onClick={handleClick}
-      style={
-        isDisabled
-          ? {
-              opacity: 0.52,
-              cursor: 'not-allowed',
-              color: 'var(--text-muted)',
-              background: 'var(--bg-subtle)',
-              borderColor: 'var(--border-color)',
-            }
-          : undefined
-      }
-      title={isCoolingDown ? `Please wait ${remaining}s before refreshing again` : 'Refresh'}
-    >
-      <RefreshCw size={14} className={isLoading ? 'spin' : undefined} />
-      {isLoading ? busyLabel : isCoolingDown ? `${label} in ${remaining}s` : label}
-    </button>
+    <>
+      <button
+        type="button"
+        className="portal-btn-outline"
+        disabled={isDisabled}
+        onClick={handleClick}
+        style={
+          isDisabled
+            ? {
+                opacity: 0.52,
+                cursor: 'not-allowed',
+                color: 'var(--text-muted)',
+                background: 'var(--bg-subtle)',
+                borderColor: 'var(--border-color)',
+              }
+            : undefined
+        }
+        title={isCoolingDown ? `Please wait ${remaining}s before refreshing again` : 'Refresh'}
+      >
+        <RefreshCw size={14} className={isLoading ? 'spin' : undefined} />
+        {isLoading ? busyLabel : isCoolingDown ? `${label} in ${remaining}s` : label}
+      </button>
+
+      {blockedNotice && (
+        <div
+          className="portal-alert-error"
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: 72,
+            right: 24,
+            zIndex: 9999,
+            boxShadow: '0 10px 25px rgba(15, 23, 42, 0.18)',
+            maxWidth: 380,
+          }}
+        >
+          {blockedNotice}
+        </div>
+      )}
+    </>
   );
 }

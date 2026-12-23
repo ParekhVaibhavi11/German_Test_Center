@@ -2,12 +2,11 @@ import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 import * as repo from './sessions.repository.js';
 
 export async function listBatchesForUser(user, query) {
-  const batches = await repo.findBatchesSummary({
+  return repo.findBatchesSummary({
     userId: user.id,
     role: user.role,
     search: query.search,
   });
-  return { batches };
 }
 
 export async function getBatchSessionsForUser(user, batchId, query) {

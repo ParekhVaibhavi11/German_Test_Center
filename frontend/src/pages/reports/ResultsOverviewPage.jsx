@@ -22,7 +22,8 @@ function getStatusBadge(status) {
   return { label: 'In progress', tone: 'indigo' };
 }
 
-export default function ResultsOverviewView() {
+export default function ResultsOverviewView({ role = 'teacher' }) {
+  const isAdmin = role === 'admin';
   const [attempts, setAttempts] = useState([]);
   const [search, setSearch] = useState('');
   const [batchFilter, setBatchFilter] = useState('');
@@ -88,7 +89,9 @@ export default function ResultsOverviewView() {
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">Results</h1>
-          <p className="portal-page-sub">Student exam and practice test results</p>
+          <p className="portal-page-sub">
+            {isAdmin ? 'Student scheduled exam results' : 'Student exam and practice test results'}
+          </p>
         </div>
       </div>
 
@@ -107,15 +110,17 @@ export default function ResultsOverviewView() {
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
-        <select
-          className="portal-select"
-          value={modeFilter}
-          onChange={(e) => setModeFilter(e.target.value)}
-        >
-          <option value="all">All modes</option>
-          <option value="exam">Exam</option>
-          <option value="practice">Practice</option>
-        </select>
+        {!isAdmin && (
+          <select
+            className="portal-select"
+            value={modeFilter}
+            onChange={(e) => setModeFilter(e.target.value)}
+          >
+            <option value="all">All modes</option>
+            <option value="exam">Exam</option>
+            <option value="practice">Practice</option>
+          </select>
+        )}
         <select
           className="portal-select"
           value={statusFilter}

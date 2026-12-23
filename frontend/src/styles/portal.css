@@ -1973,3 +1973,18 @@
   border-color: rgba(16, 185, 129, 0.35);
   color: #6ee7b7;
 }
+
+/* Freeze background scroll when any popup or paper preview is open */
+html:has(.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"]),
+body:has(.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"]) {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+.portal-shell:has(.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"]) .portal-main {
+  overflow: hidden !important;
+}
+
+.portal-modal-backdrop {
+  overscroll-behavior: contain;
+}

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Download, MoreVertical, Search, ShieldAlert, UserPlus, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Download, MoreVertical, Search, ShieldAlert, Upload, UserPlus, X } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
+import BulkUploadUsersModal from '../../features/users/components/BulkUploadUsersModal.jsx';
 
 function getInitials(name = '') {
   return name
@@ -24,6 +25,9 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const [openMenuId, setOpenMenuId] = useState(null);
   useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [showCreate, setShowCreate] = useState(false);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
+  const [branches, setBranches] = useState([]);
+  const [createErrors, setCreateErrors] = useState({});
   const [manageUser, setManageUser] = useState(null);
   const [manageOriginal, setManageOriginal] = useState(null);
   const [manageErrors, setManageErrors] = useState({});
@@ -41,6 +45,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     password: '',
     role: 'student',
     courseLevel: 'A1',
+    branchId: '',
   });
   const [error, setError] = useState('');
 
@@ -52,12 +57,14 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       if (tab === 'pending') params.set('status', 'pending');
       if (['student', 'teacher', 'admin'].includes(tab)) params.set('role', tab);
       if (search.trim()) params.set('q', search.trim());
-      const [data, bData] = await Promise.all([
+      const [data, bData, brData] = await Promise.all([
         apiRequest(`/admin/users?${params.toString()}`),
         apiRequest('/admin/batches'),
+        apiRequest('/admin/branches'),
       ]);
       setUsers(data.users || []);
       setBatches(bData.batches || []);
+      setBranches(brData.branches || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -211,9 +218,9 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
 
   const isStudentTeacherSwitch = Boolean(
     manageOriginal &&
-      manageUser &&
-      ((manageOriginal.role === 'student' && manageUser.role === 'teacher') ||
-        (manageOriginal.role === 'teacher' && manageUser.role === 'student'))
+    manageUser &&
+    ((manageOriginal.role === 'student' && manageUser.role === 'teacher') ||
+      (manageOriginal.role === 'teacher' && manageUser.role === 'student'))
   );
 
   const manageChanges = useMemo(() => {
@@ -349,16 +356,37 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const handleCreateUser = async (e) => {
     e.preventDefault();
     setError('');
+    const errs = {};
+    if ((createForm.name || '').trim().length < 2) errs.name = 'Full name must be at least 2 characters.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((createForm.email || '').trim())) errs.email = 'Valid email is required.';
+    if (createForm.username && !/^[a-zA-Z0-9._-]{2,}$/.test(createForm.username.trim())) {
+      errs.username = 'Username must be 2+ chars (letters, numbers, ., _, -).';
+    }
+    if (createForm.mobile && !/^\d{10}$/.test(createForm.mobile.trim())) {
+      errs.mobile = 'Mobile number must be exactly 10 digits.';
+    }
+    if (!createForm.password || createForm.password.length < 8) {
+      errs.password = 'Password must be at least 8 characters.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setCreateErrors(errs);
+      return;
+    }
+
     try {
       await apiRequest('/admin/users', {
         method: 'POST',
-        body: JSON.stringify(createForm),
+        body: JSON.stringify({
+          ...createForm,
+          branchId: createForm.branchId ? Number(createForm.branchId) : undefined,
+        }),
       });
       setShowCreate(false);
-      setCreateForm({ username: '', name: '', email: '', mobile: '', qualification: '', password: '', role: 'student', courseLevel: 'A1' });
+      setCreateErrors({});
+      setCreateForm({ username: '', name: '', email: '', mobile: '', qualification: '', password: '', role: 'student', courseLevel: 'A1', branchId: '' });
       loadUsers();
     } catch (err) {
-      setError(err.message);
+      setCreateErrors({ _form: err.message });
     }
   };
 
@@ -382,12 +410,24 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
           <h1 className="portal-page-title">Users &amp; Approvals</h1>
           <p className="portal-page-sub">{users.length} users</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="portal-btn-outline" onClick={exportCsv}>
             <Download size={15} />
             Export CSV
           </button>
-          <button type="button" className="portal-btn-primary" onClick={() => setShowCreate(true)}>
+          <button type="button" className="portal-btn-outline" onClick={() => setShowBulkUpload(true)}>
+            <Upload size={15} />
+            Bulk Upload
+          </button>
+          <button
+            type="button"
+            className="portal-btn-primary"
+            onClick={() => {
+              setCreateErrors({});
+              setCreateForm((prev) => ({ ...prev, branchId: prev.branchId || String(branches[0]?.id || '') }));
+              setShowCreate(true);
+            }}
+          >
             <UserPlus size={15} />
             Create user
           </button>
@@ -877,10 +917,10 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                               {batches.filter((b) =>
                                 `${b.name} ${b.level}`.toLowerCase().includes(batchSearch.trim().toLowerCase())
                               ).length === 0 && (
-                                <div style={{ padding: '10px 12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                                  No matching batches
-                                </div>
-                              )}
+                                  <div style={{ padding: '10px 12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                    No matching batches
+                                  </div>
+                                )}
                             </div>
                           </div>
                         )}
@@ -1013,62 +1053,187 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
 
       {showCreate && (
         <div className="portal-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <div className="portal-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Create User</h3>
-            <form onSubmit={handleCreateUser}>
-              <div className="auth-grid-2">
-                <div className="auth-field">
-                  <label>Full Name</label>
-                  <input className="auth-input" required value={createForm.name} onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} />
+          <div className="portal-modal manage-modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+            <div className="manage-modal-header">
+              <div className="manage-modal-user">
+                <div className="manage-modal-avatar">
+                  <UserPlus size={18} />
                 </div>
-                <div className="auth-field">
-                  <label>Username</label>
-                  <input className="auth-input" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Email</label>
-                  <input className="auth-input" type="email" required value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Mobile</label>
-                  <input className="auth-input" value={createForm.mobile} onChange={(e) => setCreateForm({ ...createForm, mobile: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Role</label>
-                  <select className="auth-input" value={createForm.role} onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}>
-                    <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-                {createForm.role === 'student' && (
-                  <div className="auth-field">
-                    <label>Student Course</label>
-                    <select
-                      className="auth-input"
-                      value={createForm.courseLevel}
-                      onChange={(e) => setCreateForm({ ...createForm, courseLevel: e.target.value })}
-                    >
-                      <option value="">Use Batch Level</option>
-                      <option value="A1">A1</option>
-                      <option value="A2">A2</option>
-                      <option value="B1">B1</option>
-                    </select>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.06rem', color: 'var(--text-primary)' }}>Create New User</h3>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                    Account is created as Approved &amp; Verified immediately
                   </div>
-                )}
-                <div className="auth-field">
-                  <label>Password</label>
-                  <input className="auth-input" type="password" required value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
-                <button type="button" className="portal-btn-outline" onClick={() => setShowCreate(false)}>Cancel</button>
-                <button type="submit" className="portal-btn-primary">Create</button>
+              <button type="button" className="manage-modal-close" onClick={() => setShowCreate(false)} aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUser} className="manage-modal-form">
+              <div className="manage-modal-body">
+                {createErrors._form && <div className="portal-alert-error">{createErrors._form}</div>}
+
+                <div className="manage-modal-section">
+                  <div className="manage-modal-section-title">Identity &amp; Contact</div>
+                  <div className="manage-modal-grid">
+                    <div className="auth-field">
+                      <label>Full Name *</label>
+                      <input
+                        className="auth-input"
+                        required
+                        placeholder="e.g. Aarav Patel"
+                        value={createForm.name}
+                        onChange={(e) => {
+                          setCreateForm({ ...createForm, name: e.target.value });
+                          setCreateErrors((p) => ({ ...p, name: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.name && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>{createErrors.name}</div>}
+                    </div>
+                    <div className="auth-field">
+                      <label>Username</label>
+                      <input
+                        className="auth-input"
+                        placeholder="Auto-generated from email if blank"
+                        value={createForm.username}
+                        onChange={(e) => {
+                          setCreateForm({ ...createForm, username: e.target.value });
+                          setCreateErrors((p) => ({ ...p, username: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.username && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>{createErrors.username}</div>}
+                    </div>
+                    <div className="auth-field">
+                      <label>Email *</label>
+                      <input
+                        className="auth-input"
+                        type="email"
+                        required
+                        placeholder="user@example.com"
+                        value={createForm.email}
+                        onChange={(e) => {
+                          setCreateForm({ ...createForm, email: e.target.value });
+                          setCreateErrors((p) => ({ ...p, email: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.email && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>{createErrors.email}</div>}
+                    </div>
+                    <div className="auth-field">
+                      <label>Mobile Number (10 digits)</label>
+                      <input
+                        className="auth-input"
+                        inputMode="numeric"
+                        maxLength={10}
+                        placeholder="e.g. 9876543210"
+                        value={createForm.mobile}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                          setCreateForm({ ...createForm, mobile: digits });
+                          setCreateErrors((p) => ({ ...p, mobile: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.mobile && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>{createErrors.mobile}</div>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="manage-modal-section">
+                  <div className="manage-modal-section-title">Role, Branch &amp; Course</div>
+                  <div className="manage-modal-grid">
+                    <div className="auth-field">
+                      <label>Role *</label>
+                      <select
+                        className="auth-input"
+                        value={createForm.role}
+                        onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
+                      >
+                        <option value="student">Student</option>
+                        <option value="teacher">Teacher</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    </div>
+                    <div className="auth-field">
+                      <label>Branch</label>
+                      <select
+                        className="auth-input"
+                        value={createForm.branchId}
+                        onChange={(e) => setCreateForm({ ...createForm, branchId: e.target.value })}
+                      >
+                        {branches.map((br) => (
+                          <option key={br.id} value={br.id}>
+                            {br.name} ({br.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {createForm.role === 'student' && (
+                      <div className="auth-field">
+                        <label>Student Course</label>
+                        <select
+                          className="auth-input"
+                          value={createForm.courseLevel}
+                          onChange={(e) => setCreateForm({ ...createForm, courseLevel: e.target.value })}
+                        >
+                          <option value="">Use Batch Level</option>
+                          <option value="A1">A1</option>
+                          <option value="A2">A2</option>
+                          <option value="B1">B1</option>
+                        </select>
+                      </div>
+                    )}
+                    <div className="auth-field">
+                      <label>Qualification</label>
+                      <input
+                        className="auth-input"
+                        placeholder="e.g. MA German / Graduate"
+                        value={createForm.qualification}
+                        onChange={(e) => setCreateForm({ ...createForm, qualification: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="manage-modal-section">
+                  <div className="manage-modal-section-title">Credentials</div>
+                  <div className="auth-field" style={{ marginBottom: 0 }}>
+                    <label>Password * (min 8 characters)</label>
+                    <input
+                      className="auth-input"
+                      type="password"
+                      required
+                      placeholder="Minimum 8 characters"
+                      value={createForm.password}
+                      onChange={(e) => {
+                        setCreateForm({ ...createForm, password: e.target.value });
+                        setCreateErrors((p) => ({ ...p, password: '', _form: '' }));
+                      }}
+                    />
+                    {createErrors.password && <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>{createErrors.password}</div>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="manage-modal-footer">
+                <button type="button" className="portal-btn-outline" onClick={() => setShowCreate(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="portal-btn-primary">
+                  Create User
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <BulkUploadUsersModal
+        open={showBulkUpload}
+        branches={branches}
+        onClose={() => setShowBulkUpload(false)}
+        onImported={loadUsers}
+      />
 
       {approveTarget && (
         <div className="portal-modal-backdrop" onClick={() => setApproveTarget(null)}>

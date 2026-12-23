@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import * as XLSX from 'xlsx';
 import { pool } from '../../config/db.js';
 
 export async function listUsers(req, res) {
@@ -67,38 +68,254 @@ export async function listUsers(req, res) {
 }
 
 export async function createUser(req, res) {
+  const client = await pool.connect();
   try {
-    const { username, name, email, mobile, qualification, password, role = 'student', status = 'approved', courseLevel } = req.body;
-    if (!name || !email || !password) {
-      return res.status(400).json({ error: 'Name, email, and password are required' });
+    const {
+      username,
+      name,
+      email,
+      mobile,
+      qualification,
+      password,
+      role = 'student',
+      status = 'approved',
+      courseLevel,
+      branchId,
+    } = req.body;
+
+    const trimmedName = String(name || '').trim();
+    const trimmedEmail = String(email || '').trim().toLowerCase();
+    const trimmedMobile = mobile ? String(mobile).trim() : '';
+    const trimmedUsername = username
+      ? String(username).trim().toLowerCase()
+      : trimmedEmail.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+
+    if (trimmedName.length < 2) {
+      return res.status(400).json({ error: 'Full name must be at least 2 characters' });
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      return res.status(400).json({ error: 'Valid email address is required' });
+    }
+    if (trimmedUsername.length < 2 || !/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+      return res.status(400).json({ error: 'Username must be at least 2 characters (letters, numbers, ., _, -)' });
+    }
+    if (trimmedMobile && !/^\d{10}$/.test(trimmedMobile)) {
+      return res.status(400).json({ error: 'Mobile number must be exactly 10 digits' });
+    }
+    if (!password || String(password).length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    if (!['student', 'teacher', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
+    if (courseLevel && !['A1', 'A2', 'B1'].includes(courseLevel)) {
+      return res.status(400).json({ error: 'Invalid course level (must be A1, A2, or B1)' });
+    }
+
     const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
+      role === 'student' && courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedUsername = username ? username.trim().toLowerCase() : normalizedEmail.split('@')[0];
+    await client.query('BEGIN');
 
-    const existing = await pool.query(
+    const existing = await client.query(
       'SELECT id FROM users WHERE email = $1 OR username = $2',
-      [normalizedEmail, normalizedUsername]
+      [trimmedEmail, trimmedUsername]
     );
     if (existing.rows.length > 0) {
+      await client.query('ROLLBACK');
       return res.status(409).json({ error: 'Email or username already exists' });
     }
 
+    let resolvedBranchId = branchId ? Number(branchId) : null;
+    if (!resolvedBranchId) {
+      const defBr = await client.query('SELECT id FROM branches WHERE is_active = TRUE ORDER BY id ASC LIMIT 1');
+      resolvedBranchId = defBr.rows[0]?.id || null;
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
-    const { rows } = await pool.query(
-      `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, course_level, status, is_verified)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
-       RETURNING id, username, name, email, mobile, qualification, role, course_level, status, is_verified, created_at`,
-      [normalizedUsername, name.trim(), normalizedEmail, mobile || null, qualification || null, passwordHash, role, normalizedCourseLevel, status]
+    const { rows } = await client.query(
+      `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, course_level, branch_id, status, is_verified)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+       RETURNING id, username, name, email, mobile, qualification, role, course_level, branch_id, status, is_verified, created_at`,
+      [
+        trimmedUsername,
+        trimmedName,
+        trimmedEmail,
+        trimmedMobile || null,
+        qualification?.trim() || null,
+        passwordHash,
+        role,
+        normalizedCourseLevel,
+        resolvedBranchId,
+        status,
+      ]
     );
 
+    if (role === 'teacher' && resolvedBranchId) {
+      await client.query(
+        `INSERT INTO teacher_branches (user_id, branch_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+        [rows[0].id, resolvedBranchId]
+      );
+    }
+
+    await client.query('COMMIT');
     return res.status(201).json({ user: rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error('Create user error:', err);
     return res.status(500).json({ error: 'Failed to create user' });
+  } finally {
+    client.release();
   }
+}
+
+export async function parseUsersFile(req, res) {
+  try {
+    if (!req.file?.buffer) {
+      return res.status(400).json({ error: 'Please upload a CSV or Excel file' });
+    }
+    const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
+    const firstSheet = wb.SheetNames[0];
+    if (!firstSheet) {
+      return res.status(400).json({ error: 'The uploaded file has no sheets' });
+    }
+    const rawJson = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+    const users = rawJson
+      .map((raw, idx) => {
+        const map = {};
+        for (const [k, v] of Object.entries(raw || {})) {
+          map[String(k).trim().toLowerCase().replace(/[\s-]+/g, '_')] = v;
+        }
+        return {
+          row: idx + 2,
+          name: String(map.name || map.full_name || '').trim(),
+          username: String(map.username || '').trim(),
+          email: String(map.email || '').trim().toLowerCase(),
+          mobile: String(map.mobile || map.phone || map.mobile_number || '').replace(/\D/g, ''),
+          role: String(map.role || 'student').trim().toLowerCase(),
+          courseLevel: String(map.course_level || map.course || map.level || '').trim().toUpperCase(),
+          branch: String(map.branch || '').trim(),
+          qualification: String(map.qualification || '').trim(),
+          password: String(map.password || '').trim(),
+        };
+      })
+      .filter((r) => r.name || r.email);
+
+    if (users.length === 0) {
+      return res.status(400).json({ error: 'No user rows found in the uploaded file' });
+    }
+    return res.json({ users });
+  } catch (err) {
+    console.error('Parse users file error:', err);
+    return res.status(400).json({ error: 'Could not parse CSV/Excel file' });
+  }
+}
+
+export async function bulkCreateUsers(req, res) {
+  const { users: rowsInput, defaultPassword = '', defaultBranchId = null, defaultCourseLevel = '' } = req.body || {};
+  if (!Array.isArray(rowsInput) || rowsInput.length === 0) {
+    return res.status(400).json({ error: 'At least one user row is required' });
+  }
+  if (rowsInput.length > 500) {
+    return res.status(400).json({ error: 'Maximum 500 users per bulk upload' });
+  }
+
+  const branchesRes = await pool.query('SELECT id, name, code FROM branches WHERE is_active = TRUE ORDER BY id ASC');
+  const branches = branchesRes.rows;
+  const fallbackBranchId = defaultBranchId ? Number(defaultBranchId) : branches[0]?.id || null;
+
+  const created = [];
+  const failed = [];
+
+  for (let idx = 0; idx < rowsInput.length; idx += 1) {
+    const raw = rowsInput[idx] || {};
+    const rowNum = raw.row || idx + 1;
+    const trimmedName = String(raw.name || '').trim();
+    const trimmedEmail = String(raw.email || '').trim().toLowerCase();
+    const role = String(raw.role || 'student').trim().toLowerCase();
+    const trimmedMobile = raw.mobile ? String(raw.mobile).replace(/\D/g, '') : '';
+    const rawCourse = String(raw.courseLevel || raw.course_level || defaultCourseLevel || '').trim().toUpperCase();
+    const rawPassword = String(raw.password || defaultPassword || '').trim();
+    const trimmedUsername = raw.username
+      ? String(raw.username).trim().toLowerCase()
+      : trimmedEmail.split('@')[0]?.replace(/[^a-zA-Z0-9._-]/g, '') || '';
+
+    const fail = (reason) => {
+      failed.push({ row: rowNum, name: trimmedName || '—', email: trimmedEmail || '—', role, reason });
+    };
+
+    if (trimmedName.length < 2) { fail('Full name is required (min 2 chars)'); continue; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) { fail('Invalid email address'); continue; }
+    if (!['student', 'teacher', 'admin'].includes(role)) { fail(`Invalid role "${role}" (must be student, teacher, or admin)`); continue; }
+    if (trimmedUsername.length < 2 || !/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) { fail('Invalid username'); continue; }
+    if (trimmedMobile && !/^\d{10}$/.test(trimmedMobile)) { fail('Mobile must be 10 digits'); continue; }
+    if (rawCourse && !['A1', 'A2', 'B1'].includes(rawCourse)) { fail(`Invalid course level "${rawCourse}" (must be A1, A2, or B1)`); continue; }
+    if (rawPassword.length < 8) { fail('Password must be at least 8 characters (provide in file or set Default Password)'); continue; }
+
+    let resolvedBranchId = fallbackBranchId;
+    if (raw.branch) {
+      const bKey = String(raw.branch).trim().toLowerCase();
+      const matched = branches.find((b) => b.name.toLowerCase() === bKey || b.code.toLowerCase() === bKey);
+      if (!matched) { fail(`Unknown branch "${raw.branch}"`); continue; }
+      resolvedBranchId = matched.id;
+    }
+
+    const normalizedCourseLevel = role === 'student' && rawCourse ? rawCourse : null;
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const dup = await client.query('SELECT id FROM users WHERE email = $1 OR username = $2', [trimmedEmail, trimmedUsername]);
+      if (dup.rows.length > 0) {
+        await client.query('ROLLBACK');
+        fail('Email or username already exists');
+        continue;
+      }
+
+      const passwordHash = await bcrypt.hash(rawPassword, 10);
+      const { rows } = await client.query(
+        `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, course_level, branch_id, status, is_verified)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'approved', TRUE)
+         RETURNING id, username, name, email, role, course_level`,
+        [
+          trimmedUsername,
+          trimmedName,
+          trimmedEmail,
+          trimmedMobile || null,
+          raw.qualification ? String(raw.qualification).trim() : null,
+          passwordHash,
+          role,
+          normalizedCourseLevel,
+          resolvedBranchId,
+        ]
+      );
+
+      if (role === 'teacher' && resolvedBranchId) {
+        await client.query(
+          `INSERT INTO teacher_branches (user_id, branch_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [rows[0].id, resolvedBranchId]
+        );
+      }
+
+      await client.query('COMMIT');
+      created.push(rows[0]);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      fail(err.message || 'Database error');
+    } finally {
+      client.release();
+    }
+  }
+
+  return res.status(201).json({
+    created,
+    failed,
+    summary: {
+      total: rowsInput.length,
+      createdCount: created.length,
+      failedCount: failed.length,
+    },
+  });
 }
 
 export async function updateUserStatus(req, res) {

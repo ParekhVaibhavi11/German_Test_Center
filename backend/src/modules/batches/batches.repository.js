@@ -5,7 +5,7 @@ export async function listActiveBranches() {
     `SELECT id, name, code, is_active
      FROM branches
      WHERE is_active = TRUE
-     ORDER BY name ASC`
+     ORDER BY CASE WHEN code = 'NDD' THEN 0 ELSE 1 END, name ASC`
   );
   return rows;
 }

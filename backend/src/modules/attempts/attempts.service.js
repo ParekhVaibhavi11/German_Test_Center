@@ -186,13 +186,14 @@ function resolveMonthRange(monthStr) {
 
 export async function getAttemptsHistory(user, query) {
   const range = query.month ? resolveMonthRange(query.month) : null;
+  const effectiveMode = user.role === 'admin' ? 'exam' : query.mode;
   const [attempts, filters] = await Promise.all([
     repo.findAttemptsHistory({
       userId: user.id,
       role: user.role,
       batchId: query.batchId,
       studentId: query.studentId,
-      mode: query.mode,
+      mode: effectiveMode,
       monthStart: range?.monthStart || null,
       monthEnd: range?.monthEnd || null,
       search: query.search,

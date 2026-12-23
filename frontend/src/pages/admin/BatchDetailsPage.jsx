@@ -2,25 +2,23 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Building2,
   CalendarClock,
   ChevronRight,
   GraduationCap,
   History,
   Layers,
-  LayoutDashboard,
   Pencil,
   Users,
 } from 'lucide-react';
 import { batchesApi } from '../../features/batches/api/batches.api.js';
 import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
-import BatchOverviewTab from '../../features/batches/components/BatchOverviewTab.jsx';
 import BatchMembersTab from '../../features/batches/components/BatchMembersTab.jsx';
 import BatchCoursesTab from '../../features/batches/components/BatchCoursesTab.jsx';
 import BatchScheduleTab from '../../features/batches/components/BatchScheduleTab.jsx';
 import BatchActivityTab from '../../features/batches/components/BatchActivityTab.jsx';
 
 const TABS = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'teachers', label: 'Teachers', icon: GraduationCap },
   { id: 'courses', label: 'Courses & Levels', icon: BookOpen },
@@ -34,7 +32,7 @@ export default function BatchDetailsPage({ batchId, onBack }) {
   const [courseLevels, setCourseLevels] = useState([]);
   const [studentsCatalog, setStudentsCatalog] = useState([]);
   const [teachersCatalog, setTeachersCatalog] = useState([]);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('students');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showEdit, setShowEdit] = useState(false);
@@ -87,10 +85,17 @@ export default function BatchDetailsPage({ batchId, onBack }) {
   }
 
   const members = batch.members || [];
-  const studentsCount = members.filter((m) => m.member_role === 'student').length;
-  const teachersCount = members.filter((m) => m.member_role === 'teacher').length;
+  const studentsList = members.filter((m) => m.member_role === 'student');
+  const teachersList = members.filter((m) => m.member_role === 'teacher');
+  const studentsCount = studentsList.length;
+  const teachersCount = teachersList.length;
   const totalUniqueMembers = new Set(members.map((m) => m.id)).size;
-  const enabledLevelsCount = (batch.enabled_levels || []).length;
+  const enabledLevels = batch.enabled_levels || [];
+  const enabledLevelsCount = enabledLevels.length;
+  const schedules = batch.schedules || [];
+  const capacityPct = batch.capacity
+    ? Math.min(100, Math.round((studentsCount / batch.capacity) * 100))
+    : null;
 
   return (
     <div className="portal-panel">
@@ -124,7 +129,7 @@ export default function BatchDetailsPage({ batchId, onBack }) {
             </span>
           </div>
           <p className="portal-page-sub">
-            {batch.branch_name || 'Unassigned Branch'}
+            {batch.branch_name || 'Nadiad'}
             {batch.timing ? ` · ${batch.timing}` : ''}
           </p>
         </div>
@@ -180,6 +185,86 @@ export default function BatchDetailsPage({ batchId, onBack }) {
         </div>
       </div>
 
+      {/* Top Batch Details Bar */}
+      <div
+        className="manage-modal-section"
+        style={{
+          marginBottom: 18,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 14,
+          alignItems: 'start',
+        }}
+      >
+        <div>
+          <div className="manage-modal-section-title" style={{ marginBottom: 6 }}>Batch Details</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.84rem' }}>
+            <div>
+              <span style={{ color: 'var(--text-muted)' }}>Branch: </span>
+              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Building2 size={13} />
+                {batch.branch_name || 'Nadiad'}
+              </strong>
+            </div>
+            <div>
+              <span style={{ color: 'var(--text-muted)' }}>Timing: </span>
+              <strong>{batch.timing || '—'}</strong>
+            </div>
+            <div>
+              <span style={{ color: 'var(--text-muted)' }}>Capacity: </span>
+              <strong>
+                {studentsCount} {batch.capacity ? `/ ${batch.capacity} (${capacityPct}%)` : '(Unlimited)'}
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div className="manage-modal-section-title" style={{ marginBottom: 6 }}>Course-Level Distribution</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {enabledLevels.length === 0 ? (
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>No levels enabled</span>
+            ) : (
+              enabledLevels.map((lvl) => {
+                const sc = studentsList.filter((s) => (s.assigned_levels || []).includes(lvl)).length;
+                const tc = teachersList.filter((t) => (t.assigned_levels || []).includes(lvl)).length;
+                return (
+                  <span
+                    key={lvl}
+                    className="portal-badge indigo"
+                    style={{ fontSize: '0.78rem', padding: '5px 10px' }}
+                  >
+                    {lvl}: {sc} students · {tc} teachers
+                  </span>
+                );
+              })
+            )}
+          </div>
+          {batch.description && (
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 8 }}>
+              {batch.description}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="manage-modal-section-title" style={{ marginBottom: 6 }}>Schedule Slots</div>
+          {schedules.length === 0 ? (
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              No structured schedule slots yet (add in Schedule tab).
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem' }}>
+              {schedules.map((s) => (
+                <div key={s.id}>
+                  <strong>{s.level}</strong> · {(s.days_of_week || []).join(', ')} ({s.start_time} – {s.end_time})
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Tabs */}
       <div className="portal-tabs" style={{ marginBottom: 18 }}>
         {TABS.map((t) => {
@@ -200,7 +285,6 @@ export default function BatchDetailsPage({ batchId, onBack }) {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'overview' && <BatchOverviewTab batch={batch} />}
       {activeTab === 'students' && (
         <BatchMembersTab
           batch={batch}
