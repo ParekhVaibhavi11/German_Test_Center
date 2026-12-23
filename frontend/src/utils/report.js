@@ -1,5 +1,5 @@
 import { answerStorageKey, getSavedJson, writingStorageKey } from './storage.js';
-import { NO_INFORMATION_VALUE } from './constants.js';
+import { NO_INFORMATION_VALUE } from '../constants/constants.js';
 
 const INVISIBLE_CHARACTERS = /[­​-‍⁠﻿]/g;
 const APOSTROPHE_VARIANTS = /[‘’ʼ´`]/g;

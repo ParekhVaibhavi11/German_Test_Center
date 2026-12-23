@@ -1,6 +1,6 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../utils/formatters';
-import { NO_INFORMATION_VALUE } from '../../../utils/constants';
+import { NO_INFORMATION_VALUE } from '../../../constants/constants';
 
 export function NoteCompletionQuestion({ block, answers = {}, setAnswer = () => { } }) {
   const raw = answers[block.q];

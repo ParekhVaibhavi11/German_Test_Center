@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CalendarClock, Upload } from 'lucide-react';
 import Modal from '../../components/common/Modal.jsx';
 import { apiRequest } from '../../services/api.js';
-import { createExamSession, fetchLibraryPapers } from './api/sessions.api.js';
+import { createExamSession, fetchLibraryPapers } from '../../services/api/sessions.api.js';
 
 export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
   const [source, setSource] = useState('existing'); // 'existing' | 'upload'

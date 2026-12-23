@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { acceptedAnswersFor, normalize } from '../src/utils/report.js';
-import { NO_INFORMATION_VALUE } from '../src/utils/constants.js';
+import { NO_INFORMATION_VALUE } from '../src/constants/constants.js';
 
 const INVISIBLE_CHARACTER = /[­​-‍⁠﻿]/;
 // UTF-8 umlauts re-read as Windows-1252/Latin-1, e.g. "Ã¤" (ä), "Ã¼" (ü), "ÃŸ" (ß), "Ã–" (Ö).
