@@ -38,6 +38,19 @@ function App() {
   const [examFlow, setExamFlow] = useState(null);
   const [nextModule, setNextModule] = useState(null);
   const [completedAttempt, setCompletedAttempt] = useState(null);
+  const [portalSection, setPortalSection] = useState('dashboard');
+  const [portalReturnKey, setPortalReturnKey] = useState(0);
+
+  const exitToLibrary = () => {
+    const target = examFlow?.mode === 'exam' ? 'assigned' : 'practice';
+    setPortalSection(target);
+    setPortalReturnKey((k) => k + 1);
+    setActiveAttempt(null);
+    setExamFlow(null);
+    setPendingModule(null);
+    setNextModule(null);
+    setScreen('select');
+  };
 
   useEffect(() => {
     const token = getAuthToken();
@@ -56,6 +69,7 @@ function App() {
     setAuthUser(null);
     setCurrentTest(null);
     setScreen('select');
+    window.history.replaceState({}, '', '/');
   };
 
   const handleUserUpdated = (updatedUser) => {
@@ -389,13 +403,15 @@ function App() {
     setScreen('result');
   };
 
-  if (screen === 'select' || !currentTest) {
+  if (screen === 'select' || screen === 'home' || !currentTest) {
     if (authUser.role === 'student') {
       return (
         <StudentPortal
           user={authUser}
           tests={testService.getAvailableTests()}
           initialTestId={initialTestId}
+          initialSection={portalSection}
+          returnKey={portalReturnKey}
           loadingTestId={loadingTestId}
           onSelectTest={startSelectedTest}
           onUserUpdated={handleUserUpdated}
@@ -436,7 +452,7 @@ function App() {
             : null
         }
         backLabel="Back to Assigned Exams"
-        onBack={() => setScreen('select')}
+        onBack={exitToLibrary}
         onProceed={async () => {
           if (examFlow?.mode === 'exam' && currentTest?.id) {
             try {
@@ -453,7 +469,7 @@ function App() {
           if (firstMod && currentTest[firstMod]) {
             setScreen(firstMod);
           } else {
-            setScreen('home');
+            exitToLibrary();
           }
         }}
       />
@@ -490,26 +506,17 @@ function App() {
             testBundle={currentTest}
             onBack={() => {
               setCompletedAttempt(null);
+              setPortalSection('dashboard');
+              setPortalReturnKey((k) => k + 1);
               setActiveAttempt(null);
               setExamFlow(null);
+              setPendingModule(null);
+              setNextModule(null);
               setScreen('select');
             }}
           />
         </div>
       </div>
-    );
-  }
-
-  if (screen === 'home') {
-    return (
-      <HomePage
-        profile={studentProfile}
-        selectedTest={currentTest}
-        moduleStatuses={moduleStatuses}
-        onStart={setScreen}
-        onChangeStudent={() => setScreen('registration')}
-        onChangeTest={() => setScreen('select')}
-      />
     );
   }
 
@@ -522,13 +529,28 @@ function App() {
         isExamMode={examFlow?.mode === 'exam'}
         warningCount={activeAttempt?.warning_count || 0}
         onWarning={handleExamWarning}
-        onBack={() => setScreen('home')}
+        onBack={exitToLibrary}
         onComplete={(reason, answers) => completeModule('writing', reason, answers)}
       />
     );
   }
 
   if (!currentTest[screen]) {
+    if (authUser.role === 'student') {
+      return (
+        <StudentPortal
+          user={authUser}
+          tests={testService.getAvailableTests()}
+          initialTestId={initialTestId}
+          initialSection={portalSection}
+          returnKey={portalReturnKey}
+          loadingTestId={loadingTestId}
+          onSelectTest={startSelectedTest}
+          onUserUpdated={handleUserUpdated}
+          onLogout={handleLogout}
+        />
+      );
+    }
     return (
       <HomePage
         profile={studentProfile}
@@ -549,7 +571,7 @@ function App() {
       isExamMode={examFlow?.mode === 'exam'}
       warningCount={activeAttempt?.warning_count || 0}
       onWarning={handleExamWarning}
-      onBack={() => setScreen('home')}
+      onBack={exitToLibrary}
       onComplete={(reason, answers) => completeModule(screen, reason, answers)}
     />
   );

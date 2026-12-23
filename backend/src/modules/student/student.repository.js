@@ -5,10 +5,31 @@ export async function findCoursesByStudentId(studentId) {
     `SELECT b.id,
             b.name,
             b.level,
+            b.level AS batch_level,
+            su.course_level AS student_course_level,
+            COALESCE(su.course_level, b.level) AS effective_level,
             b.description,
             b.timing,
             b.is_active,
             sbm.assigned_at,
+            (
+              SELECT COUNT(*)::int
+              FROM batch_members bm2
+              WHERE bm2.batch_id = b.id AND bm2.member_role = 'student'
+            ) AS student_count,
+            (
+              SELECT COUNT(*)::int
+              FROM test_papers tp
+              WHERE tp.status = 'published'
+                AND tp.level = COALESCE(su.course_level, b.level)
+            ) AS published_test_count,
+            (
+              SELECT COUNT(*)::int
+              FROM exam_sessions es
+              WHERE es.batch_id = b.id
+                AND es.status <> 'cancelled'
+                AND es.is_active = TRUE
+            ) AS upcoming_exam_count,
             COALESCE(
               json_agg(
                 DISTINCT jsonb_build_object(
@@ -24,12 +45,14 @@ export async function findCoursesByStudentId(studentId) {
        ON sbm.batch_id = b.id
       AND sbm.user_id = $1
       AND sbm.member_role = 'student'
+     INNER JOIN users su
+       ON su.id = sbm.user_id
      LEFT JOIN batch_members tbm
        ON tbm.batch_id = b.id
       AND tbm.member_role = 'teacher'
      LEFT JOIN users tu
        ON tu.id = tbm.user_id
-     GROUP BY b.id, sbm.assigned_at
+     GROUP BY b.id, sbm.assigned_at, su.course_level
      ORDER BY sbm.assigned_at DESC`,
     [studentId]
   );

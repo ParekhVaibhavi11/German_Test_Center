@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import StudentDashboardView from './StudentDashboardView.jsx';
 import PortalNavbarActions from '../../components/common/PortalNavbarActions.jsx';
+import { usePortalRoute } from '../../hooks/usePortalRoute.js';
 import StudentCoursesView from './StudentCoursesView.jsx';
 import StudentTestLibraryView from './StudentTestLibraryView.jsx';
 import StudentAssignedExamsView from './StudentAssignedExamsView.jsx';
@@ -66,16 +67,23 @@ function getInitials(name = '') {
   );
 }
 
+const VALID_SECTIONS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+
 export default function StudentPortal({
   user,
   tests = [],
   initialTestId,
+  initialSection = 'dashboard',
+  returnKey = 0,
   loadingTestId,
   onSelectTest,
   onUserUpdated,
   onLogout,
 }) {
-  const [section, setSection] = useState('dashboard');
+  const [section, setRouteSection] = usePortalRoute('/student', VALID_SECTIONS, 'dashboard', {
+    initialSection,
+    returnKey,
+  });
   const [practiceLevel, setPracticeLevel] = useState('A1');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -85,7 +93,7 @@ export default function StudentPortal({
   const navigateTo = (nextSection) => {
     if (nextSection !== section) {
       setHistory((prev) => [...prev, section]);
-      setSection(nextSection);
+      setRouteSection(nextSection);
     }
     setSidebarOpen(false);
   };
@@ -94,9 +102,9 @@ export default function StudentPortal({
     if (history.length > 0) {
       const prev = history[history.length - 1];
       setHistory((h) => h.slice(0, -1));
-      setSection(prev);
+      setRouteSection(prev);
     } else {
-      setSection('dashboard');
+      setRouteSection('dashboard');
     }
     setSidebarOpen(false);
   };
@@ -117,7 +125,15 @@ export default function StudentPortal({
           />
         );
       case 'courses':
-        return <StudentCoursesView />;
+        return (
+          <StudentCoursesView
+            onOpenLevel={(lvl) => {
+              setPracticeLevel(lvl);
+              navigateTo('practice');
+            }}
+            onNavigate={navigateTo}
+          />
+        );
       case 'assigned':
         return (
           <StudentAssignedExamsView

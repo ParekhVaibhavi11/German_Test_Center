@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import TeacherDashboardView from './TeacherDashboardView.jsx';
 import PortalNavbarActions from '../../components/common/PortalNavbarActions.jsx';
+import { usePortalRoute } from '../../hooks/usePortalRoute.js';
 import TeacherBatchesView from './TeacherBatchesView.jsx';
 import TeacherStudentsView from './TeacherStudentsView.jsx';
 import TestLibraryView from '../admin/TestLibraryView.jsx';
@@ -79,8 +80,10 @@ function getInitials(name = '') {
   );
 }
 
+const VALID_SECTIONS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+
 export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
-  const [section, setSection] = useState('dashboard');
+  const [section, setRouteSection] = usePortalRoute('/teacher', VALID_SECTIONS, 'dashboard');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -90,7 +93,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
   const navigateTo = (nextSection) => {
     if (nextSection !== section) {
       setHistory((prev) => [...prev, section]);
-      setSection(nextSection);
+      setRouteSection(nextSection);
     }
     setSidebarOpen(false);
   };
@@ -99,9 +102,9 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
     if (history.length > 0) {
       const prev = history[history.length - 1];
       setHistory((h) => h.slice(0, -1));
-      setSection(prev);
+      setRouteSection(prev);
     } else {
-      setSection('dashboard');
+      setRouteSection('dashboard');
     }
     setSidebarOpen(false);
   };
@@ -109,7 +112,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
   const renderContent = () => {
     switch (section) {
       case 'dashboard':
-        return <TeacherDashboardView onNavigate={navigateTo} />;
+        return <TeacherDashboardView user={user} onNavigate={navigateTo} />;
       case 'batches':
         return (
           <TeacherBatchesView

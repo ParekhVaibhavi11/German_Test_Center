@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import UsersView from './UsersView.jsx';
 import PortalNavbarActions from '../../components/common/PortalNavbarActions.jsx';
+import { usePortalRoute } from '../../hooks/usePortalRoute.js';
 import BatchesView from './BatchesView.jsx';
 import CategoriesView from './CategoriesView.jsx';
 import TestLibraryView from './TestLibraryView.jsx';
@@ -74,8 +75,10 @@ function getInitials(name = '') {
     .join('') || 'A';
 }
 
+const VALID_SECTIONS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+
 export default function AdminPortal({ user, onUserUpdated, onLogout }) {
-  const [section, setSection] = useState('library');
+  const [section, setRouteSection] = usePortalRoute('/admin', VALID_SECTIONS, 'library');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -85,7 +88,7 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
   const navigateTo = (nextSection) => {
     if (nextSection !== section) {
       setHistory((prev) => [...prev, section]);
-      setSection(nextSection);
+      setRouteSection(nextSection);
     }
     setSidebarOpen(false);
   };
@@ -94,9 +97,9 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
     if (history.length > 0) {
       const prev = history[history.length - 1];
       setHistory((h) => h.slice(0, -1));
-      setSection(prev);
+      setRouteSection(prev);
     } else {
-      setSection('users');
+      setRouteSection('users');
     }
     setSidebarOpen(false);
   };
