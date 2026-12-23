@@ -9,7 +9,7 @@ async function getStudentAllowedLevels(userId) {
     [userId]
   );
   const individualLevel = userRows[0]?.course_level;
-  if (individualLevel && ['A1', 'A2'].includes(individualLevel)) {
+  if (individualLevel && ['A1', 'A2', 'B1'].includes(individualLevel)) {
     return [individualLevel];
   }
 
@@ -22,7 +22,7 @@ async function getStudentAllowedLevels(userId) {
        AND b.is_active = TRUE`,
     [userId]
   );
-  return rows.map((r) => r.level).filter((lvl) => ['A1', 'A2'].includes(lvl));
+  return rows.map((r) => r.level).filter((lvl) => ['A1', 'A2', 'B1'].includes(lvl));
 }
 
 export async function listLibraryCategories(req, res) {
@@ -41,7 +41,7 @@ export async function listLibraryCategories(req, res) {
       params.push(allowedLevels);
       conditions.push(`level = ANY($${params.length}::text[])`);
     }
-    if (level && ['A1', 'A2'].includes(level)) {
+    if (level && ['A1', 'A2', 'B1'].includes(level)) {
       params.push(level);
       conditions.push(`level = $${params.length}`);
     }
@@ -85,7 +85,7 @@ export async function listLibrary(req, res) {
       conditions.push(`tp.status = $${params.length}`);
     }
 
-    if (level && ['A1', 'A2'].includes(level)) {
+    if (level && ['A1', 'A2', 'B1'].includes(level)) {
       params.push(level);
       conditions.push(`tp.level = $${params.length}`);
     }

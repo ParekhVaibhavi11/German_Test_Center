@@ -78,7 +78,7 @@ export default function StudentCoursesView({ onOpenLevel, onNavigate }) {
               type="text"
               className="portal-header-search-input"
               style={{ width: 260, paddingRight: 28 }}
-              placeholder="Search batch, course (A1/A2), teacher..."
+              placeholder="Search batch, course (A1/A2/B1), teacher..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />

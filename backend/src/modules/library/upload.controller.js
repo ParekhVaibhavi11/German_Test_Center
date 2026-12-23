@@ -88,7 +88,7 @@ export async function uploadTestPackage(req, res) {
       [
         cleanId,
         name.trim(),
-        ['A1', 'A2'].includes(level) ? level : 'A1',
+        ['A1', 'A2', 'B1'].includes(level) ? level : 'A1',
         categoryId ? Number(categoryId) : null,
         JSON.stringify(validation),
         replacesTestId || null,

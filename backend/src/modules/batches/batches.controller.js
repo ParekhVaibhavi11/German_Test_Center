@@ -31,8 +31,8 @@ export async function listBatches(_req, res) {
 export async function createBatch(req, res) {
   try {
     const { name, level = 'A1', description = '', timing = '' } = req.body;
-    if (!name || !['A1', 'A2'].includes(level)) {
-      return res.status(400).json({ error: 'Batch name and valid level (A1 or A2) are required' });
+    if (!name || !['A1', 'A2', 'B1'].includes(level)) {
+      return res.status(400).json({ error: 'Batch name and valid level (A1, A2, or B1) are required' });
     }
     const { rows } = await pool.query(
       `INSERT INTO batches (name, level, description, timing)

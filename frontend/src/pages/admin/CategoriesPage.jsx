@@ -4,7 +4,7 @@ import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import Modal from '../../components/common/Modal.jsx';
 
-const LEVELS = ['A1', 'A2'];
+const LEVELS = ['A1', 'A2', 'B1'];
 
 export default function CategoriesView() {
   const [categories, setCategories] = useState([]);
@@ -196,7 +196,7 @@ export default function CategoriesView() {
 
       {error && <div className="auth-alert error">{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20 }}>
+      <div className="portal-card-grid-2">
         {activeLevels
           .filter((lvl) => !levelFilter || lvl === levelFilter)
           .map((lvl) => {

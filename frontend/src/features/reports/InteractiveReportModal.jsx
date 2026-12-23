@@ -1,8 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Award, Check, Download, Filter, Printer, X } from 'lucide-react';
 import { generateEvaluationData, downloadCompleteReport } from '../../utils/report';
 
 export function InteractiveReportModal({ profile, selectedTest, onClose }) {
+  useEffect(() => {
+    document.body.classList.add('printing-report-modal');
+    return () => document.body.classList.remove('printing-report-modal');
+  }, []);
+
   const data = useMemo(() => generateEvaluationData(profile, selectedTest), [profile, selectedTest]);
   const [activeTab, setActiveTab] = useState('all');
   const [filterResult, setFilterResult] = useState('all');

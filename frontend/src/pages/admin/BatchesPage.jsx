@@ -243,6 +243,7 @@ export default function BatchesView() {
               <select className="auth-input" value={editBatch.level} onChange={(e) => setEditBatch({ ...editBatch, level: e.target.value })}>
                 <option value="A1">A1</option>
                 <option value="A2">A2</option>
+                <option value="B1">B1</option>
               </select>
             </div>
             <div className="auth-field">
@@ -285,6 +286,7 @@ export default function BatchesView() {
                 >
                   <option value="A1">A1</option>
                   <option value="A2">A2</option>
+                  <option value="B1">B1</option>
                 </select>
               </div>
               <div className="auth-field">

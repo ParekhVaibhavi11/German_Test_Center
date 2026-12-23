@@ -530,13 +530,8 @@
     print-color-adjust: exact !important;
   }
 
-  body * {
-    visibility: hidden;
-  }
-
-  .report-modal-backdrop,
-  .report-modal-backdrop * {
-    visibility: visible;
+  body.printing-report-modal #root> :not(.report-modal-backdrop) {
+    display: none !important;
   }
 
   .report-modal-backdrop {
@@ -593,5 +588,3 @@
     font-size: 12px !important;
   }
 }
-
-

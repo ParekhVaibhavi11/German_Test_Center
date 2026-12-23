@@ -358,6 +358,7 @@ export default function TestLibraryView() {
           <option value="">All levels</option>
           <option value="A1">A1</option>
           <option value="A2">A2</option>
+          <option value="B1">B1</option>
         </select>
         <select className="portal-select" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
           <option value="">All categories</option>
@@ -529,6 +530,7 @@ export default function TestLibraryView() {
               >
                 <option value="A1">A1</option>
                 <option value="A2">A2</option>
+                <option value="B1">B1</option>
               </select>
             </div>
             <div className="auth-field">

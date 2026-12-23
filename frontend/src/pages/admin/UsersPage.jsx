@@ -457,6 +457,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                       <option value="">Use Batch Level</option>
                       <option value="A1">A1</option>
                       <option value="A2">A2</option>
+                      <option value="B1">B1</option>
                     </select>
                   </div>
                 )}
@@ -557,6 +558,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                       <option value="">Use Batch Level</option>
                       <option value="A1">A1</option>
                       <option value="A2">A2</option>
+                      <option value="B1">B1</option>
                     </select>
                   </div>
                 )}
@@ -591,6 +593,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                 >
                   <option value="A1">A1</option>
                   <option value="A2">A2</option>
+                  <option value="B1">B1</option>
                   <option value="">Use Batch Level</option>
                 </select>
               </div>

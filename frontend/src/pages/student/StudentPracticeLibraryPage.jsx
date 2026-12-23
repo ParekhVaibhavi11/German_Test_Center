@@ -17,6 +17,7 @@ export default function StudentTestLibraryView({
 }) {
   const [papers, setPapers] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [allowedLevels, setAllowedLevels] = useState([]);
   const [level, setLevel] = useState(initialLevel);
   const [categoryId, setCategoryId] = useState('');
   const [search, setSearch] = useState('');
@@ -35,8 +36,23 @@ export default function StudentTestLibraryView({
         apiRequest('/library'),
         apiRequest('/library/categories'),
       ]);
-      setPapers(paperRes.papers || []);
+      const loadedPapers = paperRes.papers || [];
+      setPapers(loadedPapers);
       setCategories(catRes.categories || []);
+      const rawLevels = Array.isArray(paperRes.allowedLevels)
+        ? paperRes.allowedLevels
+        : Array.isArray(catRes.allowedLevels)
+          ? catRes.allowedLevels
+          : [...new Set(loadedPapers.map((p) => p.level).filter(Boolean))];
+      const orderedLevels = ['A1', 'A2', 'B1'].filter((l) => rawLevels.includes(l));
+      setAllowedLevels(orderedLevels);
+      setLevel((prev) => {
+        if (orderedLevels.length > 0 && !orderedLevels.includes(prev)) {
+          setCategoryId('');
+          return orderedLevels[0];
+        }
+        return prev;
+      });
     } catch (err) {
       setError(err.message || 'Failed to load published tests');
     } finally {
@@ -52,6 +68,7 @@ export default function StudentTestLibraryView({
 
   const a1Count = papers.filter((p) => p.level === 'A1').length;
   const a2Count = papers.filter((p) => p.level === 'A2').length;
+  const b1Count = papers.filter((p) => p.level === 'B1').length;
   const levelCategories = categories.filter((c) => c.level === level);
 
   const filtered = papers.filter((p) => {
@@ -95,28 +112,26 @@ export default function StudentTestLibraryView({
         </button>
       </div>
 
-      <div className="portal-tabs">
-        <button
-          type="button"
-          className={`portal-tab ${level === 'A1' ? 'active' : ''}`}
-          onClick={() => {
-            setLevel('A1');
-            setCategoryId('');
-          }}
-        >
-          A1 ({a1Count})
-        </button>
-        <button
-          type="button"
-          className={`portal-tab ${level === 'A2' ? 'active' : ''}`}
-          onClick={() => {
-            setLevel('A2');
-            setCategoryId('');
-          }}
-        >
-          A2 ({a2Count})
-        </button>
-      </div>
+      {allowedLevels.length > 0 && (
+        <div className="portal-tabs">
+          {allowedLevels.map((lvl) => {
+            const count = lvl === 'A1' ? a1Count : lvl === 'A2' ? a2Count : b1Count;
+            return (
+              <button
+                key={lvl}
+                type="button"
+                className={`portal-tab ${level === lvl ? 'active' : ''}`}
+                onClick={() => {
+                  setLevel(lvl);
+                  setCategoryId('');
+                }}
+              >
+                {lvl} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <SearchToolbar
         value={search}
@@ -149,6 +164,10 @@ export default function StudentTestLibraryView({
       {loading ? (
         <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
           Loading tests...
+        </div>
+      ) : allowedLevels.length === 0 ? (
+        <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
+          You are not enrolled in an active batch or course yet. Contact your administrator to access A1, A2, or B1 practice materials.
         </div>
       ) : groups.length === 0 ? (
         <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>

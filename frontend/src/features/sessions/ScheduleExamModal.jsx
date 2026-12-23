@@ -183,6 +183,7 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
                 >
                   <option value="A1">A1</option>
                   <option value="A2">A2</option>
+                  <option value="B1">B1</option>
                 </select>
               </label>
             </div>

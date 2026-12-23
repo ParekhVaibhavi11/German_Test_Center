@@ -63,7 +63,7 @@ export async function createUser(req, res) {
       return res.status(400).json({ error: 'Name, email, and password are required' });
     }
     const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2'].includes(courseLevel) ? courseLevel : null;
+      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
 
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedUsername = username ? username.trim().toLowerCase() : normalizedEmail.split('@')[0];
@@ -98,12 +98,12 @@ export async function updateUserStatus(req, res) {
     if (!['pending', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
-    if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2'].includes(courseLevel)) {
-      return res.status(400).json({ error: 'Invalid course level (must be A1 or A2)' });
+    if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2', 'B1'].includes(courseLevel)) {
+      return res.status(400).json({ error: 'Invalid course level (must be A1, A2, or B1)' });
     }
     const updateCourse = courseLevel !== undefined;
     const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2'].includes(courseLevel) ? courseLevel : null;
+      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
 
     const { rows } = await pool.query(
       `UPDATE users
@@ -153,13 +153,13 @@ export async function updateUser(req, res) {
   try {
     const { id } = req.params;
     const { name, username, email, mobile, qualification, address, subject, role, status, batchIds, courseLevel } = req.body;
-    if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2'].includes(courseLevel)) {
+    if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2', 'B1'].includes(courseLevel)) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Invalid course level (must be A1 or A2)' });
+      return res.status(400).json({ error: 'Invalid course level (must be A1, A2, or B1)' });
     }
     const updateCourse = courseLevel !== undefined;
     const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2'].includes(courseLevel) ? courseLevel : null;
+      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
 
     await client.query('BEGIN');
     const { rows } = await client.query(
