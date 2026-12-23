@@ -142,3 +142,80 @@ export async function computePackageHash(dirPath) {
   await walk(dirPath);
   return hash.digest('hex');
 }
+
+const VALID_TIMED_MODULES = ['listening', 'reading', 'grammar', 'writing'];
+
+function moduleJsonPath(dirPath, mod) {
+  return path.join(dirPath, mod, mod === 'writing' ? 'tasks.json' : 'questions.json');
+}
+
+export async function readModuleDurations(dirPath) {
+  const durations = {};
+  let config = null;
+  const configPath = path.join(dirPath, 'config.json');
+  if (await exists(configPath)) {
+    try {
+      config = await readJsonClean(configPath);
+    } catch {
+      config = null;
+    }
+  }
+
+  for (const mod of VALID_TIMED_MODULES) {
+    const jsonFile = moduleJsonPath(dirPath, mod);
+    const hasMod = await exists(jsonFile);
+    if (!hasMod) continue;
+
+    let mins = Number(config?.durations?.[mod]);
+    if (!Number.isFinite(mins) || mins <= 0) {
+      try {
+        const modData = await readJsonClean(jsonFile);
+        mins = Number(modData?.durationMinutes);
+      } catch {
+        mins = NaN;
+      }
+    }
+    if (Number.isFinite(mins) && mins > 0) {
+      durations[mod] = Math.round(mins);
+    }
+  }
+  return durations;
+}
+
+export async function updatePackageDurations(dirPath, rawDurations = {}) {
+  if (!rawDurations || typeof rawDurations !== 'object') return {};
+
+  const clean = {};
+  for (const mod of VALID_TIMED_MODULES) {
+    if (rawDurations[mod] === undefined || rawDurations[mod] === null || rawDurations[mod] === '') continue;
+    const mins = Number(rawDurations[mod]);
+    if (!Number.isInteger(mins) || mins < 1 || mins > 240) {
+      throw new Error(`Invalid duration for ${mod}: must be an integer between 1 and 240 minutes`);
+    }
+    clean[mod] = mins;
+  }
+
+  if (Object.keys(clean).length === 0) {
+    return readModuleDurations(dirPath);
+  }
+
+  const configPath = path.join(dirPath, 'config.json');
+  if (await exists(configPath)) {
+    const config = await readJsonClean(configPath);
+    config.durations = { ...(config.durations || {}), ...clean };
+    await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+  }
+
+  for (const [mod, mins] of Object.entries(clean)) {
+    const jsonFile = moduleJsonPath(dirPath, mod);
+    if (await exists(jsonFile)) {
+      const modData = await readJsonClean(jsonFile);
+      if (modData && typeof modData === 'object' && !Array.isArray(modData)) {
+        modData.durationMinutes = mins;
+        await fs.writeFile(jsonFile, `${JSON.stringify(modData, null, 2)}\n`, 'utf8');
+      }
+    }
+  }
+
+  return readModuleDurations(dirPath);
+}

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool } from '../../config/db.js';
-import { TESTS_ROOT, computePackageHash, readJsonClean, resolvePaperDir, validatePackage } from './packageUtils.js';
+import { TESTS_ROOT, computePackageHash, readJsonClean, readModuleDurations, resolvePaperDir, updatePackageDurations, validatePackage } from './packageUtils.js';
 
 async function getStudentAllowedLevels(userId) {
   const { rows: userRows } = await pool.query(
@@ -206,7 +206,9 @@ export async function getPaperDetails(req, res) {
       'SELECT * FROM question_corrections WHERE test_id = $1 ORDER BY updated_at DESC',
       [id]
     );
-    return res.json({ paper: rows[0], corrections: corrections.rows });
+    const dirPath = await resolvePaperDir(id, rows[0].name || '');
+    const durations = await readModuleDurations(dirPath).catch(() => ({}));
+    return res.json({ paper: rows[0], corrections: corrections.rows, durations });
   } catch (err) {
     console.error('Get paper details error:', err);
     return res.status(500).json({ error: 'Failed to load paper details' });
@@ -234,6 +236,33 @@ export async function updateDraftPaper(req, res) {
   } catch (err) {
     console.error('Update draft paper error:', err);
     return res.status(500).json({ error: 'Failed to update draft paper' });
+  }
+}
+
+export async function updatePaperDurations(req, res) {
+  try {
+    const { id } = req.params;
+    const { durations } = req.body || {};
+    if (!durations || typeof durations !== 'object') {
+      return res.status(400).json({ error: 'durations object is required' });
+    }
+    const { rows } = await pool.query(
+      'SELECT id, name FROM test_papers WHERE id = $1',
+      [id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Test paper not found' });
+    }
+    const dirPath = await resolvePaperDir(id, rows[0].name || '');
+    const updated = await updatePackageDurations(dirPath, durations);
+    await pool.query('UPDATE test_papers SET updated_at = NOW() WHERE id = $1', [id]);
+    return res.json({ durations: updated });
+  } catch (err) {
+    if (err.message?.startsWith('Invalid duration')) {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error('Update paper durations error:', err);
+    return res.status(500).json({ error: 'Failed to update module timings' });
   }
 }
 

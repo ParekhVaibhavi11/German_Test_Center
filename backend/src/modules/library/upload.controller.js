@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import multer from 'multer';
 import { pool } from '../../config/db.js';
-import { TESTS_ROOT, validatePackage } from '../library/packageUtils.js';
+import { TESTS_ROOT, updatePackageDurations, validatePackage } from '../library/packageUtils.js';
 import { BadRequestError } from '../../errors/AppError.js';
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -47,7 +47,7 @@ function safeRelativePath(encodedName) {
 }
 
 export async function uploadTestPackage(req, res) {
-  const { id, name, level = 'A1', categoryId, replacesTestId } = req.body;
+  const { id, name, level = 'A1', categoryId, replacesTestId, durations } = req.body;
   const files = req.files || [];
 
   if (!id?.trim() || !name?.trim() || files.length === 0) {
@@ -77,6 +77,20 @@ export async function uploadTestPackage(req, res) {
       const dest = path.join(stagingDir, rel);
       await fs.mkdir(path.dirname(dest), { recursive: true });
       await fs.writeFile(dest, file.buffer);
+    }
+
+    if (durations) {
+      let parsedDurations = durations;
+      if (typeof durations === 'string') {
+        try {
+          parsedDurations = JSON.parse(durations);
+        } catch {
+          await client.query('ROLLBACK');
+          await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+          return res.status(400).json({ error: 'Invalid durations JSON payload' });
+        }
+      }
+      await updatePackageDurations(stagingDir, parsedDurations);
     }
 
     const validation = await validatePackage(stagingDir);

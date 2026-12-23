@@ -3,6 +3,7 @@ import {
   Archive,
   BookOpen,
   CheckCircle2,
+  Clock,
   Eye,
   Headphones,
   Info,
@@ -19,6 +20,9 @@ import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import ModuleDurationsEditor, {
+  extractDurationsFromFiles,
+} from '../../features/library/components/ModuleDurationsEditor.jsx';
 import { ObjectiveExam } from '../exam/ObjectiveExamPage.jsx';
 import { WritingExam } from '../exam/WritingExamPage.jsx';
 import { buildModulePreviewBundle } from '../../services/loadTest.js';
@@ -54,7 +58,15 @@ export default function TestLibraryView() {
     replacesTestId: '',
   });
   const [uploadFiles, setUploadFiles] = useState([]);
+  const [uploadDurations, setUploadDurations] = useState({});
+  const [uploadModules, setUploadModules] = useState([]);
   const [uploading, setUploading] = useState(false);
+
+  // Edit timings modal
+  const [timingsPaper, setTimingsPaper] = useState(null);
+  const [editDurations, setEditDurations] = useState({});
+  const [editDurationModules, setEditDurationModules] = useState([]);
+  const [savingTimings, setSavingTimings] = useState(false);
 
   // Details modal (no hash)
   const [detailsPaper, setDetailsPaper] = useState(null);
@@ -149,6 +161,42 @@ export default function TestLibraryView() {
       setDetailsPaper(res.paper);
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const openTimingsModal = async (paper) => {
+    setOpenMenuId(null);
+    setError('');
+    setTimingsPaper(paper);
+    const mods = Object.keys(paper.validation?.modules || {});
+    setEditDurationModules(mods);
+    setEditDurations({});
+    try {
+      const res = await apiRequest(`/library/${paper.id}/details`);
+      setEditDurations(res.durations || {});
+      const detailMods = Object.keys(res.paper?.validation?.modules || {});
+      if (detailMods.length > 0) setEditDurationModules(detailMods);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleSaveTimings = async (e) => {
+    e.preventDefault();
+    if (!timingsPaper) return;
+    setSavingTimings(true);
+    setError('');
+    try {
+      await apiRequest(`/library/${timingsPaper.id}/durations`, {
+        method: 'PATCH',
+        body: JSON.stringify({ durations: editDurations }),
+      });
+      setTimingsPaper(null);
+      loadLibrary();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingTimings(false);
     }
   };
 
@@ -265,7 +313,7 @@ export default function TestLibraryView() {
     }
   };
 
-  const handleFolderSelect = (e) => {
+  const handleFolderSelect = async (e) => {
     const files = Array.from(e.target.files || []);
     setUploadFiles(files);
     if (files.length > 0 && files[0].webkitRelativePath) {
@@ -276,6 +324,14 @@ export default function TestLibraryView() {
         id: cleanId,
         name: prev.name || folderName,
       }));
+    }
+    if (files.length > 0) {
+      const extracted = await extractDurationsFromFiles(files);
+      setUploadDurations(extracted.durations || {});
+      setUploadModules(extracted.modules || []);
+    } else {
+      setUploadDurations({});
+      setUploadModules([]);
     }
   };
 
@@ -294,6 +350,9 @@ export default function TestLibraryView() {
       formData.append('level', uploadForm.level);
       if (uploadForm.categoryId) formData.append('categoryId', uploadForm.categoryId);
       if (uploadForm.replacesTestId) formData.append('replacesTestId', uploadForm.replacesTestId);
+      if (Object.keys(uploadDurations).length > 0) {
+        formData.append('durations', JSON.stringify(uploadDurations));
+      }
 
       for (const file of uploadFiles) {
         const rel = (file.webkitRelativePath || file.name).replace(/\//g, '___');
@@ -307,6 +366,8 @@ export default function TestLibraryView() {
       setShowUpload(false);
       setUploadForm({ id: '', name: '', level: 'A1', categoryId: '', replacesTestId: '' });
       setUploadFiles([]);
+      setUploadDurations({});
+      setUploadModules([]);
       loadLibrary();
     } catch (err) {
       setError(err.message);
@@ -461,6 +522,11 @@ export default function TestLibraryView() {
                                 <Pencil size={14} /> Correct a question
                               </span>
                             </button>
+                            <button type="button" className="portal-menu-item" onClick={() => openTimingsModal(p)}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <Clock size={14} /> Edit timings
+                              </span>
+                            </button>
                             {p.status === 'published' ? (
                               <button type="button" className="portal-menu-item" onClick={() => handleUnpublish(p.id)}>
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -566,10 +632,50 @@ export default function TestLibraryView() {
             </select>
           </div>
 
+          <div className="auth-field">
+            <ModuleDurationsEditor
+              durations={uploadDurations}
+              modules={uploadModules}
+              onChange={setUploadDurations}
+            />
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
             <button type="button" className="portal-btn-outline" onClick={() => setShowUpload(false)}>Cancel</button>
             <button type="submit" className="portal-btn-primary" disabled={uploading}>
               {uploading ? 'Uploading...' : 'Upload as Draft'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Module Timings Modal */}
+      <Modal
+        open={Boolean(timingsPaper)}
+        onClose={() => setTimingsPaper(null)}
+        title={`Edit timings — ${timingsPaper?.name || ''}`}
+        maxWidth={520}
+      >
+        <form onSubmit={handleSaveTimings} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            Update the time limit (in minutes) for each test part. Changes are saved directly to <code>config.json</code> and each module&apos;s JSON file.
+          </p>
+          <ModuleDurationsEditor
+            durations={editDurations}
+            modules={editDurationModules}
+            onChange={setEditDurations}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              onClick={() => setTimingsPaper(null)}
+              disabled={savingTimings}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="portal-btn-primary" disabled={savingTimings}>
+              {savingTimings ? 'Saving...' : 'Save timings'}
             </button>
           </div>
         </form>

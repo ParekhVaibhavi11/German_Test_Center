@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from '../../errors/AppError.js';
+import { resolvePaperDir, updatePackageDurations } from '../library/packageUtils.js';
 import * as repo from './sessions.repository.js';
 
 export async function listBatchesForUser(user, query) {
@@ -46,6 +47,11 @@ export async function scheduleExamSession(user, payload) {
   const paper = await repo.findPaperById(payload.paperId);
   if (!paper) {
     throw new NotFoundError('Selected test paper not found');
+  }
+
+  if (payload.moduleDurations && Object.keys(payload.moduleDurations).length > 0) {
+    const dirPath = await resolvePaperDir(paper.id, paper.name || '');
+    await updatePackageDurations(dirPath, payload.moduleDurations);
   }
 
   const startDate = new Date(payload.startTime);

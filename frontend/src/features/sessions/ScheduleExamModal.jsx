@@ -3,6 +3,10 @@ import { CalendarClock, Upload } from 'lucide-react';
 import Modal from '../../components/common/Modal.jsx';
 import { apiRequest } from '../../services/api.js';
 import { createExamSession, fetchLibraryPapers } from '../../services/api/sessions.api.js';
+import ModuleDurationsEditor, {
+  extractDurationsFromFiles,
+  sumDurations,
+} from '../library/components/ModuleDurationsEditor.jsx';
 
 export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
   const [source, setSource] = useState('existing'); // 'existing' | 'upload'
@@ -17,6 +21,9 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
   const [uploadName, setUploadName] = useState('');
   const [uploadLevel, setUploadLevel] = useState(batch?.level || 'A1');
   const [uploadFiles, setUploadFiles] = useState([]);
+
+  const [moduleDurations, setModuleDurations] = useState({});
+  const [detectedModules, setDetectedModules] = useState([]);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -33,7 +40,30 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
       });
   }, []);
 
-  const handleFolderPick = (e) => {
+  useEffect(() => {
+    if (source !== 'existing' || !paperId) return;
+    let active = true;
+    apiRequest(`/library/${encodeURIComponent(paperId)}/details`)
+      .then((res) => {
+        if (!active) return;
+        const durs = res.durations || {};
+        const mods = Object.keys(res.paper?.validation?.modules || durs);
+        setModuleDurations(durs);
+        setDetectedModules(mods);
+        const total = sumDurations(durs, mods);
+        if (total > 0) setDurationMinutes(total);
+      })
+      .catch(() => {
+        if (!active) return;
+        setModuleDurations({});
+        setDetectedModules([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [source, paperId]);
+
+  const handleFolderPick = async (e) => {
     const files = Array.from(e.target.files || []);
     setUploadFiles(files);
     if (files.length > 0 && files[0].webkitRelativePath) {
@@ -42,6 +72,22 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
       setUploadId(cleanId);
       setUploadName((prev) => prev || folderName);
     }
+    if (files.length > 0) {
+      const extracted = await extractDurationsFromFiles(files);
+      setModuleDurations(extracted.durations || {});
+      setDetectedModules(extracted.modules || []);
+      const total = sumDurations(extracted.durations, extracted.modules);
+      if (total > 0) setDurationMinutes(total);
+    } else {
+      setModuleDurations({});
+      setDetectedModules([]);
+    }
+  };
+
+  const handleDurationsChange = (nextDurations) => {
+    setModuleDurations(nextDurations);
+    const total = sumDurations(nextDurations, detectedModules);
+    if (total > 0) setDurationMinutes(total);
   };
 
   const handleSubmit = async (e) => {
@@ -68,6 +114,9 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
         formData.append('id', uploadId.trim());
         formData.append('name', uploadName.trim());
         formData.append('level', uploadLevel);
+        if (Object.keys(moduleDurations).length > 0) {
+          formData.append('durations', JSON.stringify(moduleDurations));
+        }
         for (const file of uploadFiles) {
           const rel = (file.webkitRelativePath || file.name).replace(/\//g, '___');
           formData.append('files', file, rel);
@@ -89,6 +138,7 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
         title: title.trim() || undefined,
         startTime: new Date(startTime).toISOString(),
         durationMinutes: Number(durationMinutes),
+        ...(Object.keys(moduleDurations).length > 0 ? { moduleDurations } : {}),
       });
 
       onScheduled?.();
@@ -189,6 +239,12 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
             </div>
           </div>
         )}
+
+        <ModuleDurationsEditor
+          durations={moduleDurations}
+          modules={detectedModules}
+          onChange={handleDurationsChange}
+        />
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600, minWidth: 0 }}>
           Session title (optional)

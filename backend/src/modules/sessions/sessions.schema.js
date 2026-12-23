@@ -21,6 +21,12 @@ export const createSessionSchema = z.object({
     message: 'Valid start date/time is required',
   }),
   durationMinutes: z.coerce.number().int().min(5).max(480),
+  moduleDurations: z
+    .record(
+      z.enum(['listening', 'reading', 'grammar', 'writing']),
+      z.coerce.number().int().min(1).max(240)
+    )
+    .optional(),
 });
 
 export const listBatchesQuerySchema = z.object({

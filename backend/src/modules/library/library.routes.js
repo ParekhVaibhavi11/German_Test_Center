@@ -5,6 +5,7 @@ import {
   listLibraryCategories,
   getPaperDetails,
   updateDraftPaper,
+  updatePaperDurations,
   validatePaper,
   publishPaper,
   unpublishPaper,
@@ -27,6 +28,7 @@ router.get('/categories', listLibraryCategories);
 router.get('/', listLibrary);
 router.get('/:id/details', requireRole('admin', 'teacher'), getPaperDetails);
 router.patch('/:id', requireRole('admin', 'teacher'), updateDraftPaper);
+router.patch('/:id/durations', requireRole('admin', 'teacher'), updatePaperDurations);
 router.post('/:id/validate', requireRole('admin', 'teacher'), validatePaper);
 router.post('/:id/publish', requireRole('admin', 'teacher'), publishPaper);
 router.post('/:id/unpublish', requireRole('admin', 'teacher'), unpublishPaper);
