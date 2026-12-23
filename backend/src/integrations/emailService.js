@@ -100,13 +100,21 @@ export async function sendOtpEmail({ to, name, otp, purpose }) {
     return { delivered: false, devOtp: otp };
   }
 
-  await mailTransport.sendMail({
-    from: env.smtp.from,
-    to,
-    subject,
-    text,
-    html,
-  });
+  try {
+    await mailTransport.sendMail({
+      from: env.smtp.from,
+      to,
+      subject,
+      text,
+      html,
+    });
 
-  return { delivered: true };
+    return { delivered: true };
+  } catch (err) {
+    console.error(`[Email] Failed to send OTP (${purpose}) to ${to}:`, err?.code || '', err?.message || err);
+    if (env.isProduction) {
+      throw new Error('Failed to send verification email. Please try again later.');
+    }
+    return { delivered: false, devOtp: otp };
+  }
 }

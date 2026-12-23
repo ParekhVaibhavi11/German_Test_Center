@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   signup,
+  signupSendOtp,
+  signupComplete,
   verifyOtp,
   resendOtp,
   login,
@@ -15,6 +17,7 @@ import { authLimiter } from '../../middleware/rateLimiter.js';
 import { validate } from '../../middleware/validate.js';
 import {
   signupSchema,
+  completeSignupSchema,
   verifyOtpSchema,
   resendOtpSchema,
   loginSchema,
@@ -27,6 +30,8 @@ import {
 const router = Router();
 
 router.post('/signup', authLimiter, validate(signupSchema), signup);
+router.post('/signup/send-otp', authLimiter, validate(signupSchema), signupSendOtp);
+router.post('/signup/complete', authLimiter, validate(completeSignupSchema), signupComplete);
 router.post('/verify-otp', authLimiter, validate(verifyOtpSchema), verifyOtp);
 router.post('/resend-otp', authLimiter, validate(resendOtpSchema), resendOtp);
 router.post('/login', authLimiter, validate(loginSchema), login);

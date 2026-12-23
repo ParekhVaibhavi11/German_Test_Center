@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, MoreVertical, Search, UserPlus, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Download, MoreVertical, Search, ShieldAlert, UserPlus, X } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
@@ -25,6 +25,12 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [showCreate, setShowCreate] = useState(false);
   const [manageUser, setManageUser] = useState(null);
+  const [manageOriginal, setManageOriginal] = useState(null);
+  const [manageErrors, setManageErrors] = useState({});
+  const [manageConfirmStep, setManageConfirmStep] = useState(false);
+  const [manageSaving, setManageSaving] = useState(false);
+  const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
+  const [batchSearch, setBatchSearch] = useState('');
   const [approveTarget, setApproveTarget] = useState(null);
   const [createForm, setCreateForm] = useState({
     username: '',
@@ -88,7 +94,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
 
   const matchesActiveTab = (u) => {
     if (tab === 'pending') return u.status === 'pending';
-    if (['student', 'teacher', 'admin'].includes(tab)) return u.role === tab;
+    if (['student', 'teacher', 'admin'].includes(tab)) return u.role === tab && u.status !== 'pending';
     return true;
   };
 
@@ -106,9 +112,12 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     }
   };
 
-  const handleStatusChange = async (userId, status, courseLevel) => {
+  const handleStatusChange = async (userId, status, role, courseLevel) => {
     setOpenMenuId(null);
     const body = { status };
+    if (role !== undefined) {
+      body.role = role;
+    }
     if (courseLevel !== undefined) {
       body.courseLevel = courseLevel || null;
     }
@@ -118,6 +127,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     });
     applyRowUpdate(userId, {
       status,
+      ...(res?.user?.role ? { role: res.user.role } : {}),
       ...(res?.user?.course_level !== undefined ? { course_level: res.user.course_level } : {}),
     });
   };
@@ -125,9 +135,18 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const handleConfirmApprove = async (e) => {
     e.preventDefault();
     if (!approveTarget) return;
+    if (!approveTarget.confirmStep) {
+      setApproveTarget((prev) => ({ ...prev, confirmStep: true }));
+      return;
+    }
     setError('');
     try {
-      await handleStatusChange(approveTarget.user.id, 'approved', approveTarget.courseLevel);
+      await handleStatusChange(
+        approveTarget.user.id,
+        'approved',
+        approveTarget.role,
+        approveTarget.role === 'student' ? approveTarget.courseLevel : null
+      );
       setApproveTarget(null);
     } catch (err) {
       setError(err.message);
@@ -145,7 +164,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
 
   const openManageModal = (u) => {
     setOpenMenuId(null);
-    setManageUser({
+    const initial = {
       id: u.id,
       name: u.name || '',
       username: u.username || '',
@@ -158,23 +177,160 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       courseLevel: u.course_level || '',
       status: u.status || 'approved',
       batchIds: (u.batches || []).map((b) => b.id),
+      roleChangeReason: '',
+      batchChangeReason: '',
+    };
+    setManageOriginal({
+      ...initial,
+      lastRoleChangeReason: u.role_change_reason || '',
+      lastRoleChangedAt: u.role_changed_at || null,
     });
+    setManageUser(initial);
+    setManageErrors({});
+    setManageConfirmStep(false);
+    setBatchDropdownOpen(false);
+    setBatchSearch('');
+  };
+
+  const closeManageModal = () => {
+    if (manageSaving) return;
+    setManageUser(null);
+    setManageOriginal(null);
+    setManageErrors({});
+    setManageConfirmStep(false);
+    setBatchDropdownOpen(false);
+    setBatchSearch('');
+  };
+
+  const isBatchChanged = useMemo(() => {
+    if (!manageOriginal || !manageUser) return false;
+    const orig = [...manageOriginal.batchIds].sort((a, b) => a - b);
+    const next = [...manageUser.batchIds].sort((a, b) => a - b);
+    return JSON.stringify(orig) !== JSON.stringify(next);
+  }, [manageOriginal, manageUser]);
+
+  const isStudentTeacherSwitch = Boolean(
+    manageOriginal &&
+      manageUser &&
+      ((manageOriginal.role === 'student' && manageUser.role === 'teacher') ||
+        (manageOriginal.role === 'teacher' && manageUser.role === 'student'))
+  );
+
+  const manageChanges = useMemo(() => {
+    if (!manageOriginal || !manageUser) return [];
+    const diffs = [];
+    const check = (label, a, b) => {
+      const va = String(a || '').trim();
+      const vb = String(b || '').trim();
+      if (va !== vb) diffs.push({ label, from: va || '—', to: vb || '—' });
+    };
+    check('Full Name', manageOriginal.name, manageUser.name);
+    check('Username', manageOriginal.username.toLowerCase(), manageUser.username.toLowerCase());
+    check('Email', manageOriginal.email.toLowerCase(), manageUser.email.toLowerCase());
+    check('Mobile Number', manageOriginal.mobile, manageUser.mobile);
+    check('Role', manageOriginal.role, manageUser.role);
+    check('Status', manageOriginal.status, manageUser.status);
+    if (manageUser.role === 'student' || manageOriginal.role === 'student') {
+      const origCourse = manageOriginal.role === 'student' ? manageOriginal.courseLevel || 'Use Batch Level' : '—';
+      const nextCourse = manageUser.role === 'student' ? manageUser.courseLevel || 'Use Batch Level' : '—';
+      if (origCourse !== nextCourse) diffs.push({ label: 'Student Course', from: origCourse, to: nextCourse });
+    }
+    check('Qualification', manageOriginal.qualification, manageUser.qualification);
+    check('Subject', manageOriginal.subject, manageUser.subject);
+    check('Address', manageOriginal.address, manageUser.address);
+
+    const origBatchIds = [...manageOriginal.batchIds].sort((x, y) => x - y);
+    const nextBatchIds = [...manageUser.batchIds].sort((x, y) => x - y);
+    if (JSON.stringify(origBatchIds) !== JSON.stringify(nextBatchIds)) {
+      const formatBatches = (ids) =>
+        ids.length ? ids.map((id) => batches.find((b) => b.id === id)?.name || `#${id}`).join(', ') : 'None';
+      diffs.push({
+        label: 'Assigned Batches',
+        from: formatBatches(origBatchIds),
+        to: formatBatches(nextBatchIds),
+      });
+    }
+    return diffs;
+  }, [manageOriginal, manageUser, batches]);
+
+  const validateManageForm = () => {
+    const errs = {};
+    const trimmedName = (manageUser.name || '').trim();
+    const trimmedUsername = (manageUser.username || '').trim();
+    const trimmedEmail = (manageUser.email || '').trim();
+    const trimmedMobile = (manageUser.mobile || '').trim();
+
+    if (trimmedName.length < 2) {
+      errs.name = 'Full name must be at least 2 characters.';
+    }
+    if (trimmedUsername.length < 2 || !/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+      errs.username = 'Username must be 2+ chars (letters, numbers, ., _, -).';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errs.email = 'Enter a valid email address.';
+    }
+    if (trimmedMobile && !/^\d{10}$/.test(trimmedMobile)) {
+      errs.mobile = 'Mobile number must be exactly 10 digits.';
+    }
+    if (isStudentTeacherSwitch && (manageUser.roleChangeReason || '').trim().length < 5) {
+      errs.roleChangeReason = 'Please enter a reason (min 5 characters) for switching between Student and Teacher.';
+    }
+    if (isBatchChanged && (manageUser.batchChangeReason || '').trim().length < 5) {
+      errs.batchChangeReason = 'Please enter a reason (min 5 characters) for changing assigned batches.';
+    }
+    return errs;
   };
 
   const handleSaveManage = async (e) => {
     e.preventDefault();
     if (!manageUser) return;
     setError('');
+
+    const errs = validateManageForm();
+    if (Object.keys(errs).length > 0) {
+      setManageErrors(errs);
+      setManageConfirmStep(false);
+      return;
+    }
+
+    if (manageChanges.length === 0) {
+      setManageErrors({ _form: 'No changes to save.' });
+      return;
+    }
+
+    if (!manageConfirmStep) {
+      setManageErrors({});
+      setManageConfirmStep(true);
+      return;
+    }
+
+    setManageSaving(true);
     try {
+      const payload = {
+        ...manageUser,
+        name: manageUser.name.trim(),
+        username: manageUser.username.trim().toLowerCase(),
+        email: manageUser.email.trim().toLowerCase(),
+        mobile: manageUser.mobile.trim(),
+        courseLevel: manageUser.role === 'student' ? manageUser.courseLevel : '',
+        roleChangeReason: isStudentTeacherSwitch ? manageUser.roleChangeReason.trim() : undefined,
+        batchChangeReason: isBatchChanged ? manageUser.batchChangeReason.trim() : undefined,
+      };
       const res = await apiRequest(`/admin/users/${manageUser.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(manageUser),
+        body: JSON.stringify(payload),
       });
       const updatedBatches = batches.filter((b) => manageUser.batchIds.includes(b.id));
       applyRowUpdate(manageUser.id, { ...res.user, batches: updatedBatches });
       setManageUser(null);
+      setManageOriginal(null);
+      setManageErrors({});
+      setManageConfirmStep(false);
     } catch (err) {
       setError(err.message);
+      setManageConfirmStep(false);
+    } finally {
+      setManageSaving(false);
     }
   };
 
@@ -323,12 +479,16 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                     </div>
                   </td>
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="portal-badge indigo">{u.role}</span>
-                      {u.role === 'student' && u.course_level && (
-                        <span className="portal-badge green">{u.course_level}</span>
-                      )}
-                    </div>
+                    {u.status === 'pending' ? (
+                      <span className="portal-badge amber">Pending Role</span>
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="portal-badge indigo">{u.role}</span>
+                        {u.role === 'student' && u.course_level && (
+                          <span className="portal-badge green">{u.course_level}</span>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td>
                     {u.batches?.length > 0
@@ -366,12 +526,13 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                               type="button"
                               className="portal-menu-item"
                               onClick={() => {
-                                if (u.role === 'student') {
-                                  setOpenMenuId(null);
-                                  setApproveTarget({ user: u, courseLevel: u.course_level || 'A1' });
-                                } else {
-                                  handleStatusChange(u.id, 'approved');
-                                }
+                                setOpenMenuId(null);
+                                setApproveTarget({
+                                  user: u,
+                                  role: u.role === 'teacher' ? 'teacher' : 'student',
+                                  courseLevel: u.course_level || 'A1',
+                                  confirmStep: false,
+                                });
                               }}
                             >
                               Approve User
@@ -380,21 +541,6 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                           {u.status !== 'rejected' && (
                             <button type="button" className="portal-menu-item danger" onClick={() => handleStatusChange(u.id, 'rejected')}>
                               Reject / Deactivate
-                            </button>
-                          )}
-                          {u.role !== 'teacher' && (
-                            <button type="button" className="portal-menu-item" onClick={() => handleRoleChange(u.id, 'teacher')}>
-                              Make Teacher
-                            </button>
-                          )}
-                          {u.role !== 'student' && (
-                            <button type="button" className="portal-menu-item" onClick={() => handleRoleChange(u.id, 'student')}>
-                              Make Student
-                            </button>
-                          )}
-                          {u.role !== 'admin' && (
-                            <button type="button" className="portal-menu-item" onClick={() => handleRoleChange(u.id, 'admin')}>
-                              Make Admin
                             </button>
                           )}
                         </div>
@@ -409,108 +555,456 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       </div>
 
       {manageUser && (
-        <div className="portal-modal-backdrop" onClick={() => setManageUser(null)}>
-          <div className="portal-modal" style={{ maxWidth: 600, maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <h3>Manage User — {manageUser.name}</h3>
-            <form onSubmit={handleSaveManage}>
-              <div className="auth-grid-2">
-                <div className="auth-field">
-                  <label>Full Name</label>
-                  <input className="auth-input" required value={manageUser.name} onChange={(e) => setManageUser({ ...manageUser, name: e.target.value })} />
+        <div className="portal-modal-backdrop" onClick={closeManageModal}>
+          <div className="portal-modal manage-modal" onClick={(e) => e.stopPropagation()}>
+            {/* Fixed Modal Header */}
+            <div className="manage-modal-header">
+              <div className="manage-modal-user">
+                <div className="manage-modal-avatar">{getInitials(manageUser.name)}</div>
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ margin: 0, fontSize: '1.06rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {manageConfirmStep ? 'Confirm Changes' : `Manage User — ${manageUser.name || 'User'}`}
+                  </h3>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {manageUser.email}
+                  </div>
                 </div>
-                <div className="auth-field">
-                  <label>Username</label>
-                  <input className="auth-input" value={manageUser.username} onChange={(e) => setManageUser({ ...manageUser, username: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Email</label>
-                  <input className="auth-input" type="email" required value={manageUser.email} onChange={(e) => setManageUser({ ...manageUser, email: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Mobile Number</label>
-                  <input className="auth-input" value={manageUser.mobile} onChange={(e) => setManageUser({ ...manageUser, mobile: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Role</label>
-                  <select className="auth-input" value={manageUser.role} onChange={(e) => setManageUser({ ...manageUser, role: e.target.value })}>
-                    <option value="student">Student</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-                <div className="auth-field">
-                  <label>Status</label>
-                  <select className="auth-input" value={manageUser.status} onChange={(e) => setManageUser({ ...manageUser, status: e.target.value })}>
-                    <option value="approved">Approved</option>
-                    <option value="pending">Pending</option>
-                    <option value="rejected">Rejected / Deactivated</option>
-                  </select>
-                </div>
-                {manageUser.role === 'student' && (
-                  <div className="auth-field">
-                    <label>Student Course (Priority over Batch)</label>
-                    <select
-                      className="auth-input"
-                      value={manageUser.courseLevel}
-                      onChange={(e) => setManageUser({ ...manageUser, courseLevel: e.target.value })}
-                    >
-                      <option value="">Use Batch Level</option>
-                      <option value="A1">A1</option>
-                      <option value="A2">A2</option>
-                      <option value="B1">B1</option>
-                    </select>
+              </div>
+
+              <div className="manage-modal-header-right">
+                <span className={`portal-badge role-${manageUser.role}`}>{manageUser.role}</span>
+                <span className={`portal-badge status-${manageUser.status}`}>{manageUser.status}</span>
+                <button
+                  type="button"
+                  className="manage-modal-close"
+                  onClick={closeManageModal}
+                  aria-label="Close modal"
+                  disabled={manageSaving}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveManage} className="manage-modal-form">
+              <div className="manage-modal-body">
+                {manageOriginal?.lastRoleChangeReason && !manageConfirmStep && (
+                  <div
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 10,
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-subtle)',
+                      fontSize: '0.82rem',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <strong style={{ color: 'var(--text-primary)' }}>Admin Only — Last Role Change Reason:</strong>{' '}
+                    {manageOriginal.lastRoleChangeReason}
+                    {manageOriginal.lastRoleChangedAt && (
+                      <span style={{ marginLeft: 6, color: 'var(--text-muted)' }}>
+                        ({new Date(manageOriginal.lastRoleChangedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })})
+                      </span>
+                    )}
                   </div>
                 )}
-                <div className="auth-field">
-                  <label>Qualification</label>
-                  <input className="auth-input" placeholder="e.g. MA German / Graduate" value={manageUser.qualification} onChange={(e) => setManageUser({ ...manageUser, qualification: e.target.value })} />
-                </div>
-                <div className="auth-field">
-                  <label>Subject (Teachers)</label>
-                  <input className="auth-input" placeholder="e.g. German A1 & A2" value={manageUser.subject} onChange={(e) => setManageUser({ ...manageUser, subject: e.target.value })} />
-                </div>
-              </div>
 
-              <div className="auth-field">
-                <label>Address</label>
-                <input className="auth-input" placeholder="Full address" value={manageUser.address} onChange={(e) => setManageUser({ ...manageUser, address: e.target.value })} />
-              </div>
+                {manageErrors._form && (
+                  <div className="portal-alert-error">{manageErrors._form}</div>
+                )}
 
-              <div className="auth-field">
-                <label>Assigned Batches</label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-                  {batches.map((b) => {
-                    const checked = manageUser.batchIds.includes(b.id);
-                    return (
-                      <label
-                        key={b.id}
+                {!manageConfirmStep ? (
+                  <>
+                    {/* Identity & Contact */}
+                    <div className="manage-modal-section">
+                      <div className="manage-modal-section-title">Identity &amp; Contact</div>
+                      <div className="manage-modal-grid">
+                        <div className="auth-field">
+                          <label>Full Name *</label>
+                          <input
+                            className="auth-input"
+                            required
+                            value={manageUser.name}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, name: e.target.value });
+                              setManageErrors((p) => ({ ...p, name: '', _form: '' }));
+                            }}
+                          />
+                          {manageErrors.name && <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 4 }}>{manageErrors.name}</div>}
+                        </div>
+                        <div className="auth-field">
+                          <label>Username *</label>
+                          <input
+                            className="auth-input"
+                            required
+                            value={manageUser.username}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, username: e.target.value });
+                              setManageErrors((p) => ({ ...p, username: '', _form: '' }));
+                            }}
+                          />
+                          {manageErrors.username && <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 4 }}>{manageErrors.username}</div>}
+                        </div>
+                        <div className="auth-field">
+                          <label>Email *</label>
+                          <input
+                            className="auth-input"
+                            type="email"
+                            required
+                            value={manageUser.email}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, email: e.target.value });
+                              setManageErrors((p) => ({ ...p, email: '', _form: '' }));
+                            }}
+                          />
+                          {manageErrors.email && <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 4 }}>{manageErrors.email}</div>}
+                        </div>
+                        <div className="auth-field">
+                          <label>Mobile Number (10 digits)</label>
+                          <input
+                            className="auth-input"
+                            inputMode="numeric"
+                            maxLength={10}
+                            placeholder="e.g. 9876543210"
+                            value={manageUser.mobile}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                              setManageUser({ ...manageUser, mobile: digits });
+                              setManageErrors((p) => ({ ...p, mobile: '', _form: '' }));
+                            }}
+                          />
+                          {manageErrors.mobile && <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 4 }}>{manageErrors.mobile}</div>}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Role & Academic Details */}
+                    <div className="manage-modal-section">
+                      <div className="manage-modal-section-title">Role &amp; Academic Details</div>
+                      <div className="manage-modal-grid">
+                        <div className="auth-field">
+                          <label>Role</label>
+                          <select
+                            className="auth-input"
+                            value={manageUser.role}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, role: e.target.value });
+                              setManageErrors((p) => ({ ...p, roleChangeReason: '', _form: '' }));
+                            }}
+                          >
+                            <option value="student">Student</option>
+                            <option value="teacher">Teacher</option>
+                            <option value="admin">Admin</option>
+                          </select>
+                        </div>
+                        <div className="auth-field">
+                          <label>Status</label>
+                          <select
+                            className="auth-input"
+                            value={manageUser.status}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, status: e.target.value });
+                              setManageErrors((p) => ({ ...p, _form: '' }));
+                            }}
+                          >
+                            <option value="approved">Approved</option>
+                            <option value="pending">Pending</option>
+                            <option value="rejected">Rejected / Deactivated</option>
+                          </select>
+                        </div>
+                        <div className="auth-field">
+                          <label>Qualification</label>
+                          <input
+                            className="auth-input"
+                            placeholder="e.g. MA German / Graduate"
+                            value={manageUser.qualification}
+                            onChange={(e) => setManageUser({ ...manageUser, qualification: e.target.value })}
+                          />
+                        </div>
+                        {manageUser.role === 'student' && (
+                          <div className="auth-field">
+                            <label>Student Course (Priority over Batch)</label>
+                            <select
+                              className="auth-input"
+                              value={manageUser.courseLevel}
+                              onChange={(e) => setManageUser({ ...manageUser, courseLevel: e.target.value })}
+                            >
+                              <option value="">Use Batch Level</option>
+                              <option value="A1">A1</option>
+                              <option value="A2">A2</option>
+                              <option value="B1">B1</option>
+                            </select>
+                          </div>
+                        )}
+                        {manageUser.role === 'teacher' && (
+                          <div className="auth-field">
+                            <label>Subject</label>
+                            <input
+                              className="auth-input"
+                              placeholder="e.g. German A1 & A2"
+                              value={manageUser.subject}
+                              onChange={(e) => setManageUser({ ...manageUser, subject: e.target.value })}
+                            />
+                          </div>
+                        )}
+                        <div className="auth-field manage-modal-full">
+                          <label>Address</label>
+                          <input
+                            className="auth-input"
+                            placeholder="Full address"
+                            value={manageUser.address}
+                            onChange={(e) => setManageUser({ ...manageUser, address: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      {isStudentTeacherSwitch && (
+                        <div
+                          style={{
+                            marginTop: 14,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: '1px solid #f59e0b',
+                            background: 'rgba(245, 158, 11, 0.08)',
+                          }}
+                        >
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: '0.84rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                            <ShieldAlert size={15} color="#d97706" />
+                            Reason for Role Change ({manageOriginal.role} → {manageUser.role}) * (Visible to Admin Only)
+                          </label>
+                          <textarea
+                            className="auth-input"
+                            rows={2}
+                            required
+                            placeholder="Explain why this user is switching between Student and Teacher..."
+                            value={manageUser.roleChangeReason}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, roleChangeReason: e.target.value });
+                              setManageErrors((p) => ({ ...p, roleChangeReason: '', _form: '' }));
+                            }}
+                            style={{ resize: 'vertical', minHeight: 62 }}
+                          />
+                          {manageErrors.roleChangeReason && (
+                            <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 4 }}>
+                              {manageErrors.roleChangeReason}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Assigned Batches */}
+                    <div className="manage-modal-section">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                        <span className="manage-modal-section-title" style={{ marginBottom: 0 }}>
+                          Assigned Batches
+                        </span>
+                        <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--accent-blue)' }}>
+                          {manageUser.batchIds.length} selected
+                        </span>
+                      </div>
+
+                      {manageUser.batchIds.length > 0 && (
+                        <div className="manage-batch-chips">
+                          {manageUser.batchIds.map((bId) => {
+                            const b = batches.find((item) => item.id === bId);
+                            if (!b) return null;
+                            return (
+                              <span key={b.id} className="manage-batch-chip">
+                                <span>{b.name} ({b.level})</span>
+                                <button
+                                  type="button"
+                                  className="manage-batch-chip-remove"
+                                  onClick={() => toggleManageBatch(b.id)}
+                                  title={`Remove ${b.name}`}
+                                  aria-label={`Remove ${b.name}`}
+                                >
+                                  <X size={11} />
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="manage-batch-dropdown-wrap">
+                        <button
+                          type="button"
+                          className="manage-batch-trigger"
+                          onClick={() => setBatchDropdownOpen((o) => !o)}
+                        >
+                          <span>
+                            {manageUser.batchIds.length > 0
+                              ? 'Add or remove batches...'
+                              : 'Select batches from dropdown...'}
+                          </span>
+                          <ChevronDown size={16} style={{ transform: batchDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                        </button>
+
+                        {batchDropdownOpen && (
+                          <div className="manage-batch-dropdown-menu">
+                            <div style={{ padding: 8, borderBottom: '1px solid var(--border-subtle)' }}>
+                              <input
+                                className="auth-input"
+                                placeholder="Search batches..."
+                                value={batchSearch}
+                                onChange={(e) => setBatchSearch(e.target.value)}
+                                style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                              />
+                            </div>
+                            <div className="manage-batch-dropdown-list">
+                              {batches
+                                .filter((b) =>
+                                  `${b.name} ${b.level}`.toLowerCase().includes(batchSearch.trim().toLowerCase())
+                                )
+                                .map((b) => {
+                                  const selected = manageUser.batchIds.includes(b.id);
+                                  return (
+                                    <button
+                                      key={b.id}
+                                      type="button"
+                                      className={`manage-batch-option ${selected ? 'selected' : ''}`}
+                                      onClick={() => {
+                                        toggleManageBatch(b.id);
+                                        setManageErrors((p) => ({ ...p, batchChangeReason: '', _form: '' }));
+                                      }}
+                                    >
+                                      <span>{b.name} ({b.level})</span>
+                                      {selected && <Check size={15} />}
+                                    </button>
+                                  );
+                                })}
+                              {batches.filter((b) =>
+                                `${b.name} ${b.level}`.toLowerCase().includes(batchSearch.trim().toLowerCase())
+                              ).length === 0 && (
+                                <div style={{ padding: '10px 12px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                  No matching batches
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {isBatchChanged && (
+                        <div
+                          style={{
+                            marginTop: 12,
+                            padding: 12,
+                            borderRadius: 10,
+                            border: '1px solid var(--accent-blue)',
+                            background: 'rgba(37, 99, 235, 0.06)',
+                          }}
+                        >
+                          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.84rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                            Reason for Batch Change * (Sent to Student &amp; Teacher in Notification)
+                          </label>
+                          <textarea
+                            className="auth-input"
+                            rows={2}
+                            required
+                            placeholder="Explain why the assigned batches are being changed..."
+                            value={manageUser.batchChangeReason}
+                            onChange={(e) => {
+                              setManageUser({ ...manageUser, batchChangeReason: e.target.value });
+                              setManageErrors((p) => ({ ...p, batchChangeReason: '', _form: '' }));
+                            }}
+                            style={{ resize: 'vertical', minHeight: 62 }}
+                          />
+                          {manageErrors.batchChangeReason && (
+                            <div style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: 4 }}>
+                              {manageErrors.batchChangeReason}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                      <CheckCircle2 size={18} color="var(--accent-blue)" />
+                      Are you sure you want to save these changes?
+                    </div>
+                    <p style={{ margin: '0 0 12px 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                      Review the updates below for <strong>{manageOriginal?.name}</strong> before applying them:
+                    </p>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {manageChanges.map((ch) => (
+                        <div key={ch.label} className="manage-modal-diff-row">
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ch.label}</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
+                            <span style={{ textDecoration: 'line-through', opacity: 0.7 }}>{ch.from}</span>
+                            <ArrowRight size={13} />
+                            <strong style={{ color: 'var(--accent-blue)' }}>{ch.to}</strong>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {isStudentTeacherSwitch && (
+                      <div
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 10px',
+                          marginTop: 12,
+                          padding: '10px 12px',
                           borderRadius: 8,
-                          border: `1px solid ${checked ? 'var(--accent-blue)' : 'var(--border-strong)'}`,
-                          background: checked ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
-                          fontSize: '0.82rem',
-                          cursor: 'pointer',
+                          border: '1px solid #f59e0b',
+                          background: 'rgba(245, 158, 11, 0.08)',
+                          fontSize: '0.83rem',
+                          color: 'var(--text-primary)',
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleManageBatch(b.id)}
-                        />
-                        {b.name} ({b.level})
-                      </label>
-                    );
-                  })}
-                </div>
+                        <strong>Role Change Reason (Admin Only):</strong> {manageUser.roleChangeReason.trim()}
+                      </div>
+                    )}
+
+                    {isBatchChanged && (
+                      <div
+                        style={{
+                          marginTop: 12,
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          border: '1px solid var(--accent-blue)',
+                          background: 'rgba(37, 99, 235, 0.06)',
+                          fontSize: '0.83rem',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <strong>Batch Change Reason (Notified to Student &amp; Teacher):</strong>{' '}
+                        {manageUser.batchChangeReason.trim()}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-                <button type="button" className="portal-btn-outline" onClick={() => setManageUser(null)}>Cancel</button>
-                <button type="submit" className="portal-btn-primary">Save Changes</button>
+              {/* Fixed Modal Footer */}
+              <div className="manage-modal-footer">
+                {!manageConfirmStep ? (
+                  <>
+                    <button type="button" className="portal-btn-outline" onClick={closeManageModal}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="portal-btn-primary" disabled={manageChanges.length === 0}>
+                      Save Changes
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="portal-btn-outline"
+                      onClick={() => setManageConfirmStep(false)}
+                      disabled={manageSaving}
+                    >
+                      Back to Edit
+                    </button>
+                    <button type="submit" className="portal-btn-primary" disabled={manageSaving}>
+                      {manageSaving ? 'Saving...' : 'Yes, Save Changes'}
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </div>
@@ -578,33 +1072,74 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
 
       {approveTarget && (
         <div className="portal-modal-backdrop" onClick={() => setApproveTarget(null)}>
-          <div className="portal-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
-            <h3>Approve Student — {approveTarget.user.name}</h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
-              Select the student&apos;s individual course level. Individual course takes priority over batch level.
-            </p>
+          <div className="portal-modal" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <h3>{approveTarget.confirmStep ? 'Confirm Role & Approval' : `Approve User — ${approveTarget.user.name}`}</h3>
             <form onSubmit={handleConfirmApprove}>
-              <div className="auth-field">
-                <label>Course Level</label>
-                <select
-                  className="auth-input"
-                  value={approveTarget.courseLevel}
-                  onChange={(e) => setApproveTarget({ ...approveTarget, courseLevel: e.target.value })}
-                >
-                  <option value="A1">A1</option>
-                  <option value="A2">A2</option>
-                  <option value="B1">B1</option>
-                  <option value="">Use Batch Level</option>
-                </select>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-                <button type="button" className="portal-btn-outline" onClick={() => setApproveTarget(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="portal-btn-primary">
-                  Approve Student
-                </button>
-              </div>
+              {!approveTarget.confirmStep ? (
+                <>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
+                    Assign this user&apos;s role before approving their account.
+                  </p>
+                  <div className="auth-field">
+                    <label>Assign Role</label>
+                    <select
+                      className="auth-input"
+                      value={approveTarget.role}
+                      onChange={(e) => setApproveTarget({ ...approveTarget, role: e.target.value })}
+                    >
+                      <option value="student">Student</option>
+                      <option value="teacher">Teacher</option>
+                    </select>
+                  </div>
+                  {approveTarget.role === 'student' && (
+                    <div className="auth-field">
+                      <label>Course Level</label>
+                      <select
+                        className="auth-input"
+                        value={approveTarget.courseLevel}
+                        onChange={(e) => setApproveTarget({ ...approveTarget, courseLevel: e.target.value })}
+                      >
+                        <option value="A1">A1</option>
+                        <option value="A2">A2</option>
+                        <option value="B1">B1</option>
+                        <option value="">Use Batch Level</option>
+                      </select>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
+                    <button type="button" className="portal-btn-outline" onClick={() => setApproveTarget(null)}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="portal-btn-primary">
+                      Continue
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', lineHeight: 1.55, marginTop: 4 }}>
+                    Are you sure you want to approve <strong>{approveTarget.user.name}</strong> as a{' '}
+                    <strong>
+                      {approveTarget.role === 'teacher'
+                        ? 'Teacher'
+                        : `Student${approveTarget.courseLevel ? ` (${approveTarget.courseLevel})` : ' (Batch Level)'}`}
+                    </strong>
+                    ?
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+                    <button
+                      type="button"
+                      className="portal-btn-outline"
+                      onClick={() => setApproveTarget({ ...approveTarget, confirmStep: false })}
+                    >
+                      Back
+                    </button>
+                    <button type="submit" className="portal-btn-primary">
+                      Yes, Approve
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           </div>
         </div>

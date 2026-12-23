@@ -107,9 +107,6 @@ export default function StudentTestLibraryView({
             Practice a section or complete all modules. Categories stay synced with Admin.
           </p>
         </div>
-        <button type="button" className="portal-btn-outline" onClick={loadData}>
-          Refresh
-        </button>
       </div>
 
       {allowedLevels.length > 0 && (

@@ -81,9 +81,6 @@ export default function AnalysisReportView({ role = 'admin' }) {
         </div>
 
         <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="portal-btn-outline" onClick={loadAnalysis} disabled={loading}>
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </button>
           <button type="button" className="portal-btn-primary" onClick={() => window.print()}>
             <Printer size={15} />
             Print / PDF Report

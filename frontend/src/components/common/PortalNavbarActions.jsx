@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, Moon, Plus, Send, Sun, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
+import { clearRequestBuffer } from '../../services/requestBuffer.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
+import RefreshButton from './RefreshButton.jsx';
 
 const THEME_KEY = 'bff_theme';
 
@@ -13,7 +15,7 @@ function getInitialTheme() {
   }
 }
 
-export default function PortalNavbarActions({ user }) {
+export default function PortalNavbarActions({ user, onRefresh }) {
   const isAdmin = user?.role === 'admin';
   const [theme, setTheme] = useState(getInitialTheme);
   const [open, setOpen] = useState(false);
@@ -121,6 +123,14 @@ export default function PortalNavbarActions({ user }) {
 
   return (
     <>
+      {onRefresh && (
+        <RefreshButton
+          onRefresh={() => {
+            clearRequestBuffer();
+            onRefresh();
+          }}
+        />
+      )}
       <button
         type="button"
         className="portal-icon-btn"

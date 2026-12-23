@@ -54,9 +54,6 @@ export default function TeacherBatchesView({ onSelectBatch }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <button type="button" className="portal-btn-outline" onClick={loadBatches}>
-            Refresh
-          </button>
         </div>
       </div>
 

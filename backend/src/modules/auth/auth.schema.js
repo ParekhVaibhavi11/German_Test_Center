@@ -5,12 +5,28 @@ const otpField = z.string().trim().regex(/^\d{6}$/, 'OTP must be a 6-digit code'
 
 export const signupSchema = {
   body: z.object({
-    username: z.string().trim().min(2, 'Username is required'),
-    name: z.string().trim().min(1, 'Full name is required'),
+    username: z
+      .string()
+      .trim()
+      .min(2, 'Username must be at least 2 characters')
+      .regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
+    name: z.string().trim().min(2, 'Full name is required'),
     email: emailField,
-    mobile: z.string().trim().optional().nullable(),
+    mobile: z.string().trim().regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
     qualification: z.string().trim().optional().nullable(),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .regex(/[A-Z]/, 'Password must include at least 1 uppercase letter')
+      .regex(/[a-z]/, 'Password must include at least 1 lowercase letter')
+      .regex(/\d/, 'Password must include at least 1 number'),
+  }),
+};
+
+export const completeSignupSchema = {
+  body: z.object({
+    signupToken: z.string().min(10, 'Signup session expired. Please submit signup again.'),
+    otp: otpField,
   }),
 };
 

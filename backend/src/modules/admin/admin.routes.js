@@ -7,13 +7,35 @@ import {
   updateUserStatus,
   updateUserRole,
 } from '../users/users.controller.js';
+import { validate } from '../../middleware/validate.js';
 import {
-  listBatches,
-  createBatch,
-  updateBatch,
   addBatchMember,
+  bulkAssignMembers,
+  createBatch,
+  createSchedule,
+  deleteSchedule,
+  getBatch,
+  listBatches,
+  listBranches,
+  listCourseLevels,
   removeBatchMember,
+  updateBatch,
+  updateCourses,
+  updateMemberCourses,
 } from '../batches/batches.controller.js';
+import {
+  assignMemberSchema,
+  batchIdParamSchema,
+  bulkAssignSchema,
+  createBatchSchema,
+  createScheduleSchema,
+  deleteScheduleSchema,
+  listBatchesQuerySchema,
+  removeMemberSchema,
+  updateBatchSchema,
+  updateCoursesSchema,
+  updateMemberCoursesSchema,
+} from '../batches/batches.schema.js';
 import {
   listCategories,
   createCategory,
@@ -33,11 +55,20 @@ router.patch('/users/:id', updateUser);
 router.patch('/users/:id/status', updateUserStatus);
 router.patch('/users/:id/role', updateUserRole);
 
-router.get('/batches', listBatches);
-router.post('/batches', createBatch);
-router.patch('/batches/:id', updateBatch);
-router.post('/batches/:id/members', addBatchMember);
-router.delete('/batches/:id/members/:userId', removeBatchMember);
+router.get('/branches', listBranches);
+router.get('/courses/levels', listCourseLevels);
+
+router.get('/batches', validate(listBatchesQuerySchema), listBatches);
+router.get('/batches/:id', validate(batchIdParamSchema), getBatch);
+router.post('/batches', validate(createBatchSchema), createBatch);
+router.patch('/batches/:id', validate(updateBatchSchema), updateBatch);
+router.put('/batches/:id/courses', validate(updateCoursesSchema), updateCourses);
+router.post('/batches/:id/schedules', validate(createScheduleSchema), createSchedule);
+router.delete('/batches/:id/schedules/:scheduleId', validate(deleteScheduleSchema), deleteSchedule);
+router.post('/batches/:id/members', validate(assignMemberSchema), addBatchMember);
+router.post('/batches/:id/members/bulk', validate(bulkAssignSchema), bulkAssignMembers);
+router.patch('/batches/:id/members/:userId/courses', validate(updateMemberCoursesSchema), updateMemberCourses);
+router.delete('/batches/:id/members/:userId', validate(removeMemberSchema), removeBatchMember);
 
 router.get('/categories', listCategories);
 router.post('/categories', createCategory);

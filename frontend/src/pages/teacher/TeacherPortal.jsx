@@ -87,6 +87,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedBatchId, setSelectedBatchId] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   useOutsideMenuClose(profileMenuOpen, () => setProfileMenuOpen(false));
 
@@ -177,7 +178,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
         </div>
 
         <div className="portal-topbar-actions">
-          <PortalNavbarActions user={user} />
+          <PortalNavbarActions user={user} onRefresh={() => setRefreshKey((k) => k + 1)} />
           <div className="portal-menu-wrap">
             <button
               type="button"
@@ -255,7 +256,7 @@ export default function TeacherPortal({ user, onUserUpdated, onLogout }) {
           ))}
         </aside>
 
-        <main className="portal-main">
+        <main className="portal-main" key={`${section}-${refreshKey}`}>
           {renderContent()}
         </main>
       </div>

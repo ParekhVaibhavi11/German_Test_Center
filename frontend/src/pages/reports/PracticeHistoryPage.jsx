@@ -115,9 +115,6 @@ export default function PracticeHistoryView({ role = 'admin' }) {
                 : 'Attempt data across all batches and students'}
           </p>
         </div>
-        <button type="button" className="portal-btn-outline" onClick={loadHistory} disabled={loading}>
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
       </div>
 
       <SearchToolbar

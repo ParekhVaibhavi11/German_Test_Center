@@ -1,15 +1,27 @@
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import {
   changeUserPassword,
+  completeSignupWithOtp,
   getUserProfile,
   loginUser,
   requestPasswordReset,
+  requestSignupOtp,
   resendUserOtp,
   resetUserPassword,
   signupUser,
   updateUserProfile,
   verifyUserOtp,
 } from './auth.service.js';
+
+export const signupSendOtp = asyncHandler(async (req, res) => {
+  const result = await requestSignupOtp(req.body);
+  return res.json(result);
+});
+
+export const signupComplete = asyncHandler(async (req, res) => {
+  const result = await completeSignupWithOtp(req.body);
+  return res.status(201).json(result);
+});
 
 export const signup = asyncHandler(async (req, res) => {
   const result = await signupUser(req.body);

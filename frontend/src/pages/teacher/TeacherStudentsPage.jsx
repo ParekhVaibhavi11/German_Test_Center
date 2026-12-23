@@ -54,9 +54,6 @@ export default function TeacherStudentsView({ initialBatchId = '' }) {
           <h1 className="portal-page-title">My students</h1>
           <p className="portal-page-sub">Students enrolled in your assigned batches</p>
         </div>
-        <button type="button" className="portal-btn-outline" onClick={loadData}>
-          Refresh
-        </button>
       </div>
 
       <SearchToolbar

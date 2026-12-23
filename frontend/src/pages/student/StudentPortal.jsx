@@ -87,6 +87,7 @@ export default function StudentPortal({
   const [practiceLevel, setPracticeLevel] = useState('A1');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   useOutsideMenuClose(profileMenuOpen, () => setProfileMenuOpen(false));
 
@@ -203,7 +204,7 @@ export default function StudentPortal({
         </div>
 
         <div className="portal-topbar-actions">
-          <PortalNavbarActions user={user} />
+          <PortalNavbarActions user={user} onRefresh={() => setRefreshKey((k) => k + 1)} />
           <div className="portal-menu-wrap">
             <button
               type="button"
@@ -281,7 +282,7 @@ export default function StudentPortal({
           ))}
         </aside>
 
-        <main className="portal-main">
+        <main className="portal-main" key={`${section}-${refreshKey}`}>
           {renderContent()}
         </main>
       </div>

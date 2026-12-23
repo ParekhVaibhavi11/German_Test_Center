@@ -25,6 +25,7 @@ export async function listNotificationsForUser(userId, role) {
             n.title,
             n.message,
             n.target_role,
+            n.target_user_id,
             n.created_at,
             u.name AS sender_name,
             (nr.user_id IS NOT NULL) AS is_read
@@ -33,7 +34,8 @@ export async function listNotificationsForUser(userId, role) {
      LEFT JOIN notification_reads nr
        ON nr.notification_id = n.id
       AND nr.user_id = $1
-     WHERE n.target_role IN ($2, 'all')
+     WHERE n.target_user_id = $1
+        OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
      ORDER BY n.created_at DESC
      LIMIT 50`,
     [userId, role]
@@ -70,7 +72,8 @@ export async function markAllNotificationsRead(userId, role) {
     `INSERT INTO notification_reads (notification_id, user_id)
      SELECT n.id, $1
      FROM notifications n
-     WHERE n.target_role IN ($2, 'all')
+     WHERE n.target_user_id = $1
+        OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
      ON CONFLICT (notification_id, user_id) DO NOTHING`,
     [userId, role]
   );

@@ -67,6 +67,86 @@ async function createAndSendOtp(user, purpose) {
   return sendOtpEmail({ to: user.email, name: user.name, otp, purpose });
 }
 
+export async function requestSignupOtp({ username, name, email, mobile, qualification, password }) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedUsername = username.trim().toLowerCase();
+
+  const existing = await findUserIdByEmailOrUsername(normalizedEmail, normalizedUsername);
+  if (existing) {
+    throw new ConflictError('Email or username already registered');
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const otp = generateSixDigitOtp();
+  const otpHash = await bcrypt.hash(otp, 10);
+
+  const signupToken = jwt.sign(
+    {
+      kind: 'signup_otp',
+      username: normalizedUsername,
+      name: name.trim(),
+      email: normalizedEmail,
+      mobile: mobile || null,
+      qualification: qualification || null,
+      passwordHash,
+      otpHash,
+    },
+    env.jwtSecret,
+    { expiresIn: '10m' }
+  );
+
+  const emailResult = await sendOtpEmail({
+    to: normalizedEmail,
+    name: name.trim(),
+    otp,
+    purpose: 'email_verification',
+  });
+
+  return {
+    message: 'Verification OTP sent to your email.',
+    email: normalizedEmail,
+    signupToken,
+    ...(emailResult?.devOtp ? { devOtp: emailResult.devOtp } : {}),
+  };
+}
+
+export async function completeSignupWithOtp({ signupToken, otp }) {
+  let payload;
+  try {
+    payload = jwt.verify(signupToken, env.jwtSecret);
+  } catch {
+    throw new BadRequestError('Verification session expired. Please sign up again.');
+  }
+  if (payload?.kind !== 'signup_otp') {
+    throw new BadRequestError('Invalid verification session.');
+  }
+
+  const valid = await bcrypt.compare(String(otp).trim(), payload.otpHash);
+  if (!valid) {
+    throw new BadRequestError('Invalid 6-digit OTP');
+  }
+
+  const existing = await findUserIdByEmailOrUsername(payload.email, payload.username);
+  if (existing) {
+    throw new ConflictError('Email or username already registered');
+  }
+
+  const user = await createStudentUser({
+    username: payload.username,
+    name: payload.name,
+    email: payload.email,
+    mobile: payload.mobile,
+    qualification: payload.qualification,
+    passwordHash: payload.passwordHash,
+  });
+
+  return {
+    message: 'Email verified. Account created and pending admin approval.',
+    token: signToken(user),
+    user,
+  };
+}
+
 export async function signupUser({ username, name, email, mobile, qualification, password }) {
   const normalizedEmail = email.trim().toLowerCase();
   const normalizedUsername = username.trim().toLowerCase();
@@ -148,7 +228,7 @@ export async function loginUser({ identifier, password }) {
     throw new UnauthorizedError('Invalid credentials');
   }
 
-  if (user.role === 'teacher' || user.role === 'admin') {
+  if (user.status === 'approved' && (user.role === 'teacher' || user.role === 'admin')) {
     await createAndSendOtp(user, 'email_verification');
     return {
       needsVerification: true,

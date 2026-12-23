@@ -93,9 +93,6 @@ export default function StudentCoursesView({ onOpenLevel, onNavigate }) {
               </button>
             )}
           </div>
-          <button type="button" className="portal-btn-outline" onClick={loadCourses}>
-            Refresh
-          </button>
         </div>
       </div>
 

@@ -230,14 +230,6 @@ export default function ExamSessionsView() {
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              className="portal-btn-outline"
-              onClick={() => openParticipantsView(selectedSession)}
-              disabled={loadingParticipants}
-            >
-              {loadingParticipants ? 'Refreshing...' : 'Refresh'}
-            </button>
             <span className={`portal-badge ${sBadge.tone}`}>
               <span className="portal-status-dot" />
               {sBadge.label}

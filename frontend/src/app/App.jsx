@@ -40,6 +40,8 @@ function App() {
   const [completedAttempt, setCompletedAttempt] = useState(null);
   const [portalSection, setPortalSection] = useState('dashboard');
   const [portalReturnKey, setPortalReturnKey] = useState(0);
+  const [approvalCheckResult, setApprovalCheckResult] = useState(null);
+  const [checkingApproval, setCheckingApproval] = useState(false);
 
   const exitToLibrary = () => {
     const target = examFlow?.mode === 'exam' ? 'assigned' : 'practice';
@@ -67,6 +69,7 @@ function App() {
   const handleLogout = () => {
     setAuthToken(null);
     setAuthUser(null);
+    setApprovalCheckResult(null);
     setCurrentTest(null);
     setScreen('select');
     window.history.replaceState({}, '', '/');
@@ -99,6 +102,151 @@ function App() {
 
   if (authUser.role === 'admin') {
     return <AdminPortal user={authUser} onUserUpdated={handleUserUpdated} onLogout={handleLogout} />;
+  }
+
+  if (authUser.status === 'pending' || authUser.status === 'rejected') {
+    const checkedUser = approvalCheckResult;
+    const displayStatus = checkedUser?.status || authUser.status;
+    const isRejected = displayStatus === 'rejected';
+    const isAccepted = displayStatus === 'approved';
+    const assignedRole = checkedUser?.role || authUser.role;
+
+    const statusBadgeStyle = isAccepted
+      ? { background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }
+      : isRejected
+        ? { background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' }
+        : { background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' };
+
+    const statusLabel = isAccepted
+      ? `Status: Accepted (${assignedRole === 'teacher' ? 'Teacher' : 'Student'})`
+      : isRejected
+        ? 'Status: Rejected'
+        : 'Status: Pending';
+
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+          background: 'var(--bg-canvas)',
+        }}
+      >
+        <div
+          className="portal-card"
+          style={{
+            maxWidth: 480,
+            width: '100%',
+            padding: 28,
+            borderTop: `3px solid ${isAccepted ? '#16a34a' : isRejected ? 'var(--accent-red)' : 'var(--accent-blue)'}`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="portal-bff-badge">BFF</span>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                  Bright Future Foundation
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>German CBT</div>
+              </div>
+            </div>
+            {(checkedUser || isRejected) && (
+              <span
+                style={{
+                  ...statusBadgeStyle,
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                }}
+              >
+                {statusLabel}
+              </span>
+            )}
+          </div>
+
+          <h2 style={{ margin: '0 0 8px 0', fontSize: '1.25rem', color: 'var(--text-primary)' }}>
+            {isAccepted
+              ? 'Account Accepted'
+              : isRejected
+                ? 'Account Deactivated'
+                : 'Waiting for Admin Approval'}
+          </h2>
+          <p style={{ margin: '0 0 18px 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+            {isAccepted
+              ? assignedRole === 'teacher'
+                ? 'Your account has been accepted as a Teacher. Please log in with email OTP verification to access your Teacher Portal.'
+                : 'Your account has been accepted as a Student. No email verification is required — you can open your Student Portal directly.'
+              : isRejected
+                ? 'Your account has been rejected or deactivated by an administrator. Please contact BFF administration for assistance.'
+                : `Hi ${authUser.name}, your account (${authUser.email}) has been verified and sent to the administrator. Once approved and assigned a role (Student or Teacher), you will be able to access your portal.`}
+          </p>
+
+          {checkedUser && !isAccepted && !isRejected && (
+            <div
+              style={{
+                marginBottom: 16,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: '0.84rem',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              Your request is still <strong>Pending</strong> administrator approval.
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {isAccepted ? (
+              assignedRole === 'teacher' ? (
+                <button type="button" className="portal-btn-primary" onClick={handleLogout}>
+                  Log in with Email Verification
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="portal-btn-primary"
+                  onClick={() => {
+                    setApprovalCheckResult(null);
+                    setAuthUser(checkedUser);
+                  }}
+                >
+                  Open Student Portal
+                </button>
+              )
+            ) : (
+              !isRejected && (
+                <button
+                  type="button"
+                  className="portal-btn-primary"
+                  disabled={checkingApproval}
+                  onClick={() => {
+                    setCheckingApproval(true);
+                    apiRequest('/auth/me', { skipBuffer: true })
+                      .then((data) => {
+                        if (data?.user) setApprovalCheckResult(data.user);
+                      })
+                      .catch(() => {})
+                      .finally(() => setCheckingApproval(false));
+                  }}
+                >
+                  {checkingApproval ? 'Checking...' : 'Check Approval Status'}
+                </button>
+              )
+            )}
+            <button type="button" className="portal-btn-outline" onClick={handleLogout}>
+              <LogOut size={15} />
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (authUser.role === 'teacher') {

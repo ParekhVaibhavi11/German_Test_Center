@@ -10,6 +10,9 @@ export async function listUsers(req, res) {
     if (role) {
       params.push(role);
       conditions.push(`u.role = $${params.length}`);
+      if (!status) {
+        conditions.push(`u.status <> 'pending'`);
+      }
     }
     if (status) {
       params.push(status);
@@ -32,17 +35,24 @@ export async function listUsers(req, res) {
 
     const { rows } = await pool.query(
       `SELECT u.id, u.username, u.name, u.email, u.mobile, u.qualification,
-              u.role, u.course_level, u.status, u.is_verified, u.created_at, u.updated_at,
+              u.address, u.subject, u.role, u.course_level, u.status, u.is_verified,
+              u.branch_id, br.name AS branch_name,
+              COALESCE(
+                (SELECT array_agg(tb.branch_id) FROM teacher_branches tb WHERE tb.user_id = u.id),
+                ARRAY[]::integer[]
+              ) AS authorized_branch_ids,
+              u.role_change_reason, u.role_changed_at, u.created_at, u.updated_at,
               COALESCE(
                 json_agg(json_build_object('id', b.id, 'name', b.name, 'level', b.level))
                 FILTER (WHERE b.id IS NOT NULL),
                 '[]'::json
               ) AS batches
        FROM users u
+       LEFT JOIN branches br ON br.id = u.branch_id
        LEFT JOIN batch_members bm ON bm.user_id = u.id
        LEFT JOIN batches b ON b.id = bm.batch_id
        ${whereClause}
-       GROUP BY u.id
+       GROUP BY u.id, br.name
        ORDER BY
          CASE WHEN u.status = 'pending' THEN 0 ELSE 1 END,
          u.created_at DESC`,
@@ -94,25 +104,33 @@ export async function createUser(req, res) {
 export async function updateUserStatus(req, res) {
   try {
     const { id } = req.params;
-    const { status, courseLevel } = req.body;
+    const { status, role, courseLevel } = req.body;
     if (!['pending', 'approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'Invalid status' });
+    }
+    if (role !== undefined && role !== null && !['student', 'teacher', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
     }
     if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2', 'B1'].includes(courseLevel)) {
       return res.status(400).json({ error: 'Invalid course level (must be A1, A2, or B1)' });
     }
-    const updateCourse = courseLevel !== undefined;
+    const updateCourse = courseLevel !== undefined || (role && role !== 'student');
     const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
+      role && role !== 'student'
+        ? null
+        : courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel)
+          ? courseLevel
+          : null;
 
     const { rows } = await pool.query(
       `UPDATE users
        SET status = $1,
-           course_level = CASE WHEN $2::boolean THEN $3 ELSE course_level END,
+           role = COALESCE($2, role),
+           course_level = CASE WHEN $3::boolean THEN $4 ELSE course_level END,
            updated_at = NOW()
-       WHERE id = $4
+       WHERE id = $5
        RETURNING id, username, name, email, role, course_level, status`,
-      [status, updateCourse, normalizedCourseLevel, id]
+      [status, role ?? null, updateCourse, normalizedCourseLevel, id]
     );
     if (rows.length === 0) {
       return res.status(404).json({ error: 'User not found' });
@@ -152,43 +170,111 @@ export async function updateUser(req, res) {
   const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { name, username, email, mobile, qualification, address, subject, role, status, batchIds, courseLevel } = req.body;
+    const {
+      name,
+      username,
+      email,
+      mobile,
+      qualification,
+      address,
+      subject,
+      role,
+      status,
+      batchIds,
+      courseLevel,
+      roleChangeReason,
+      batchChangeReason,
+    } = req.body;
+
+    const trimmedName = name !== undefined ? String(name).trim() : undefined;
+    const trimmedUsername = username !== undefined ? String(username).trim().toLowerCase() : undefined;
+    const trimmedEmail = email !== undefined ? String(email).trim().toLowerCase() : undefined;
+    const trimmedMobile = mobile !== undefined && mobile !== null ? String(mobile).trim() : '';
+
+    if (trimmedName !== undefined && trimmedName.length < 2) {
+      return res.status(400).json({ error: 'Full name must be at least 2 characters' });
+    }
+    if (trimmedUsername !== undefined && (trimmedUsername.length < 2 || !/^[a-zA-Z0-9._-]+$/.test(trimmedUsername))) {
+      return res.status(400).json({ error: 'Username must be at least 2 characters (letters, numbers, ., _, -)' });
+    }
+    if (trimmedEmail !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      return res.status(400).json({ error: 'Valid email address is required' });
+    }
+    if (trimmedMobile && !/^\d{10}$/.test(trimmedMobile)) {
+      return res.status(400).json({ error: 'Mobile number must be exactly 10 digits' });
+    }
+    if (role !== undefined && !['student', 'teacher', 'admin'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role' });
+    }
+    if (status !== undefined && !['approved', 'pending', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
     if (courseLevel !== undefined && courseLevel !== null && courseLevel !== '' && !['A1', 'A2', 'B1'].includes(courseLevel)) {
-      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Invalid course level (must be A1, A2, or B1)' });
     }
-    const updateCourse = courseLevel !== undefined;
-    const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
 
     await client.query('BEGIN');
+
+    const currentRes = await client.query('SELECT role FROM users WHERE id = $1', [id]);
+    if (currentRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const existingRole = currentRes.rows[0].role;
+    const nextRole = role || existingRole;
+    const isStudentTeacherSwitch =
+      (existingRole === 'student' && nextRole === 'teacher') ||
+      (existingRole === 'teacher' && nextRole === 'student');
+
+    const trimmedReason = typeof roleChangeReason === 'string' ? roleChangeReason.trim() : '';
+    if (isStudentTeacherSwitch && trimmedReason.length < 5) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: 'Please provide a reason (at least 5 characters) when changing between Student and Teacher.',
+      });
+    }
+
+    const updateCourse = courseLevel !== undefined || nextRole !== 'student';
+    const normalizedCourseLevel =
+      nextRole !== 'student'
+        ? null
+        : courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel)
+          ? courseLevel
+          : null;
+
     const { rows } = await client.query(
       `UPDATE users
        SET name = COALESCE($1, name),
            username = COALESCE($2, username),
            email = COALESCE($3, email),
-           mobile = COALESCE($4, mobile),
-           qualification = COALESCE($5, qualification),
-           address = COALESCE($6, address),
-           subject = COALESCE($7, subject),
+           mobile = $4,
+           qualification = $5,
+           address = $6,
+           subject = $7,
            role = COALESCE($8, role),
            status = COALESCE($9, status),
            course_level = CASE WHEN $10::boolean THEN $11 ELSE course_level END,
+           role_change_reason = CASE WHEN $12::boolean THEN $13 ELSE role_change_reason END,
+           role_changed_at = CASE WHEN $12::boolean THEN NOW() ELSE role_changed_at END,
+           role_changed_by = CASE WHEN $12::boolean THEN $14 ELSE role_changed_by END,
            updated_at = NOW()
-       WHERE id = $12
-       RETURNING id, username, name, email, mobile, qualification, address, subject, role, course_level, status`,
+       WHERE id = $15
+       RETURNING id, username, name, email, mobile, qualification, address, subject, role, course_level, status, role_change_reason, role_changed_at`,
       [
-        name?.trim() || null,
-        username?.trim() ? username.trim().toLowerCase() : null,
-        email?.trim() ? email.trim().toLowerCase() : null,
-        mobile || null,
-        qualification || null,
-        address || null,
-        subject || null,
+        trimmedName || null,
+        trimmedUsername || null,
+        trimmedEmail || null,
+        trimmedMobile || null,
+        qualification?.trim() || null,
+        address?.trim() || null,
+        subject?.trim() || null,
         role || null,
         status || null,
         updateCourse,
         normalizedCourseLevel,
+        isStudentTeacherSwitch,
+        isStudentTeacherSwitch ? trimmedReason : null,
+        isStudentTeacherSwitch ? req.user?.id || null : null,
         id,
       ]
     );
@@ -201,6 +287,24 @@ export async function updateUser(req, res) {
     if (Array.isArray(batchIds)) {
       const memberRole = rows[0].role === 'teacher' ? 'teacher' : 'student';
       const uniqueBatchIds = [...new Set(batchIds.map(Number).filter(Boolean))];
+
+      const prevBatchesRes = await client.query(
+        'SELECT batch_id FROM batch_members WHERE user_id = $1',
+        [id]
+      );
+      const prevBatchIds = prevBatchesRes.rows.map((r) => Number(r.batch_id));
+      const addedBatchIds = uniqueBatchIds.filter((bId) => !prevBatchIds.includes(bId));
+      const removedBatchIds = prevBatchIds.filter((bId) => !uniqueBatchIds.includes(bId));
+      const hasBatchChanged = addedBatchIds.length > 0 || removedBatchIds.length > 0;
+
+      const trimmedBatchReason = typeof batchChangeReason === 'string' ? batchChangeReason.trim() : '';
+      if (hasBatchChanged && trimmedBatchReason.length < 5) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'Please provide a reason (at least 5 characters) when changing assigned batches.',
+        });
+      }
+
       await client.query('DELETE FROM batch_members WHERE user_id = $1', [id]);
       for (const bId of uniqueBatchIds) {
         await client.query(
@@ -209,6 +313,62 @@ export async function updateUser(req, res) {
            ON CONFLICT (batch_id, user_id) DO UPDATE SET member_role = EXCLUDED.member_role`,
           [bId, id, memberRole]
         );
+      }
+
+      if (hasBatchChanged) {
+        const allInvolvedIds = [...new Set([...addedBatchIds, ...removedBatchIds, ...uniqueBatchIds])];
+        const batchNamesRes = allInvolvedIds.length
+          ? await client.query('SELECT id, name FROM batches WHERE id = ANY($1::int[])', [allInvolvedIds])
+          : { rows: [] };
+        const nameById = new Map(batchNamesRes.rows.map((b) => [Number(b.id), b.name]));
+        const parts = [];
+        if (addedBatchIds.length > 0) {
+          parts.push(`Added: ${addedBatchIds.map((bId) => nameById.get(bId) || `#${bId}`).join(', ')}`);
+        }
+        if (removedBatchIds.length > 0) {
+          parts.push(`Removed: ${removedBatchIds.map((bId) => nameById.get(bId) || `#${bId}`).join(', ')}`);
+        }
+        const changeSummary = parts.join(' | ');
+
+        if (rows[0].role === 'student' || rows[0].role === 'teacher') {
+          await client.query(
+            `INSERT INTO notifications (title, message, target_role, target_user_id, created_by)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [
+              'Batch Assignment Updated',
+              `Your batch assignment was updated (${changeSummary}). Reason: ${trimmedBatchReason}`,
+              rows[0].role,
+              rows[0].id,
+              req.user?.id || null,
+            ]
+          );
+        }
+
+        if (rows[0].role === 'student') {
+          const affectedIds = [...new Set([...addedBatchIds, ...removedBatchIds])];
+          if (affectedIds.length > 0) {
+            const teachersRes = await client.query(
+              `SELECT DISTINCT user_id
+               FROM batch_members
+               WHERE batch_id = ANY($1::int[])
+                 AND member_role = 'teacher'
+                 AND user_id <> $2`,
+              [affectedIds, rows[0].id]
+            );
+            for (const t of teachersRes.rows) {
+              await client.query(
+                `INSERT INTO notifications (title, message, target_role, target_user_id, created_by)
+                 VALUES ($1, $2, 'teacher', $3, $4)`,
+                [
+                  'Student Batch Updated',
+                  `${rows[0].name}'s batch assignment changed (${changeSummary}). Reason: ${trimmedBatchReason}`,
+                  t.user_id,
+                  req.user?.id || null,
+                ]
+              );
+            }
+          }
+        }
       }
     }
 

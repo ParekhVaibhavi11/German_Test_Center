@@ -11,7 +11,6 @@ import {
   Layers,
   LogOut,
   Menu,
-  RefreshCw,
   User,
   UserRound,
   Users,
@@ -21,6 +20,7 @@ import UsersView from './UsersPage.jsx';
 import PortalNavbarActions from '../../components/common/PortalNavbarActions.jsx';
 import { usePortalRoute } from '../../hooks/usePortalRoute.js';
 import BatchesView from './BatchesPage.jsx';
+import BatchDetailsPage from './BatchDetailsPage.jsx';
 import CategoriesView from './CategoriesPage.jsx';
 import TestLibraryView from './TestLibraryPage.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsPage.jsx';
@@ -78,17 +78,17 @@ function getInitials(name = '') {
 const VALID_SECTIONS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
 
 export default function AdminPortal({ user, onUserUpdated, onLogout }) {
-  const [section, setRouteSection] = usePortalRoute('/admin', VALID_SECTIONS, 'library');
+  const [section, setRouteSection, subPath] = usePortalRoute('/admin', VALID_SECTIONS, 'library');
   const [history, setHistory] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   useOutsideMenuClose(profileMenuOpen, () => setProfileMenuOpen(false));
 
-  const navigateTo = (nextSection) => {
-    if (nextSection !== section) {
-      setHistory((prev) => [...prev, section]);
-      setRouteSection(nextSection);
+  const navigateTo = (nextTarget) => {
+    if (nextTarget !== section || subPath) {
+      setHistory((prev) => [...prev, subPath ? `${section}/${subPath}` : section]);
+      setRouteSection(nextTarget);
     }
     setSidebarOpen(false);
   };
@@ -124,16 +124,7 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
         </div>
 
         <div className="portal-topbar-actions">
-          <button
-            type="button"
-            className="portal-btn-outline"
-            onClick={() => setRefreshKey((k) => k + 1)}
-          >
-            <RefreshCw size={14} />
-            Refresh
-          </button>
-
-          <PortalNavbarActions user={user} />
+          <PortalNavbarActions user={user} onRefresh={() => setRefreshKey((k) => k + 1)} />
 
           <div className="portal-menu-wrap">
             <button
@@ -216,7 +207,18 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
           {section === 'users' && <UsersView key={`users-${refreshKey}`} initialTab="all" />}
           {section === 'teachers' && <UsersView key={`teachers-${refreshKey}`} initialTab="teacher" />}
           {section === 'students' && <UsersView key={`students-${refreshKey}`} initialTab="student" />}
-          {section === 'batches' && <BatchesView key={`batches-${refreshKey}`} />}
+          {section === 'batches' && subPath ? (
+            <BatchDetailsPage
+              key={`batch-${subPath}-${refreshKey}`}
+              batchId={Number(subPath)}
+              onBack={() => navigateTo('batches')}
+            />
+          ) : section === 'batches' ? (
+            <BatchesView
+              key={`batches-${refreshKey}`}
+              onOpenBatch={(id) => navigateTo(`batches/${id}`)}
+            />
+          ) : null}
           {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
           {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} />}
           {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}

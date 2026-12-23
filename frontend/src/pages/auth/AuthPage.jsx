@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { apiRequest, setAuthToken } from '../../services/api.js';
+import { signupSchema } from '../../schemas/auth.schema.js';
 import '../../styles/auth.css';
 
 function maskEmail(email = '') {
@@ -36,6 +37,7 @@ export default function AuthPage({ onAuthSuccess }) {
   const [otpEmail, setOtpEmail] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [newPassword, setNewPassword] = useState('');
+  const [signupToken, setSignupToken] = useState('');
   const [resendTimer, setResendTimer] = useState(0);
   const otpRefs = useRef([]);
 
@@ -106,22 +108,27 @@ export default function AuthPage({ onAuthSuccess }) {
     e.preventDefault();
     setError('');
     setInfo('');
+    const parsed = signupSchema.safeParse(signupForm);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Please check all required signup fields');
+      return;
+    }
     setLoading(true);
     try {
-      const data = await apiRequest('/auth/signup', {
+      const data = await apiRequest('/auth/signup/send-otp', {
         method: 'POST',
-        body: JSON.stringify(signupForm),
+        body: JSON.stringify(parsed.data),
       });
-      if (data.token && data.user) {
-        setAuthToken(data.token);
-        onAuthSuccess(data.user);
-      } else {
-        setOtpEmail(data.email);
-        setOtpDigits(['', '', '', '', '', '']);
-        setResendTimer(60);
-        setInfo('An OTP has been sent to your email.');
-        setMode('verify_otp');
-      }
+      setSignupToken(data.signupToken || '');
+      setOtpEmail(data.email || parsed.data.email);
+      setOtpDigits(['', '', '', '', '', '']);
+      setResendTimer(60);
+      setInfo(
+        data.devOtp
+          ? `SMTP email delivery failed/unavailable in dev. Use OTP: ${data.devOtp}`
+          : 'A 6-digit OTP has been sent to your email. Verify it to create your account.'
+      );
+      setMode('verify_otp');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -139,10 +146,16 @@ export default function AuthPage({ onAuthSuccess }) {
     setError('');
     setLoading(true);
     try {
-      const data = await apiRequest('/auth/verify-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email: otpEmail, otp, purpose: 'email_verification' }),
-      });
+      const data = signupToken
+        ? await apiRequest('/auth/signup/complete', {
+            method: 'POST',
+            body: JSON.stringify({ signupToken, otp }),
+          })
+        : await apiRequest('/auth/verify-otp', {
+            method: 'POST',
+            body: JSON.stringify({ email: otpEmail, otp, purpose: 'email_verification' }),
+          });
+      setSignupToken('');
       setAuthToken(data.token);
       onAuthSuccess(data.user);
     } catch (err) {
@@ -200,12 +213,25 @@ export default function AuthPage({ onAuthSuccess }) {
     if (resendTimer > 0) return;
     setError('');
     try {
-      await apiRequest('/auth/resend-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email: otpEmail, purpose }),
-      });
+      let data = null;
+      if (signupToken && purpose === 'email_verification') {
+        data = await apiRequest('/auth/signup/send-otp', {
+          method: 'POST',
+          body: JSON.stringify(signupForm),
+        });
+        setSignupToken(data.signupToken || '');
+      } else {
+        data = await apiRequest('/auth/resend-otp', {
+          method: 'POST',
+          body: JSON.stringify({ email: otpEmail, purpose }),
+        });
+      }
       setResendTimer(60);
-      setInfo('A new 6-digit OTP has been sent.');
+      setInfo(
+        data?.devOtp
+          ? `SMTP email delivery failed/unavailable in dev. Use OTP: ${data.devOtp}`
+          : 'A new 6-digit OTP has been sent.'
+      );
     } catch (err) {
       setError(err.message);
     }
@@ -252,6 +278,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
                   onClick={() => {
                     setMode('login');
+                    setSignupToken('');
                     setError('');
                     setInfo('');
                   }}
@@ -263,6 +290,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   className={`auth-tab ${mode === 'signup' ? 'active' : ''}`}
                   onClick={() => {
                     setMode('signup');
+                    setSignupToken('');
                     setError('');
                     setInfo('');
                   }}
@@ -336,7 +364,7 @@ export default function AuthPage({ onAuthSuccess }) {
             <form onSubmit={handleSignup}>
               <div className="auth-grid-2">
                 <div className="auth-field">
-                  <label>Username</label>
+                  <label>Username *</label>
                   <input
                     className="auth-input"
                     type="text"
@@ -347,7 +375,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   />
                 </div>
                 <div className="auth-field">
-                  <label>Student Full Name</label>
+                  <label>Full Name *</label>
                   <input
                     className="auth-input"
                     type="text"
@@ -358,24 +386,33 @@ export default function AuthPage({ onAuthSuccess }) {
                   />
                 </div>
                 <div className="auth-field">
-                  <label>Email Address</label>
+                  <label>Email Address *</label>
                   <input
                     className="auth-input"
                     type="email"
-                    placeholder="student@example.com"
+                    placeholder="name@example.com"
                     value={signupForm.email}
                     onChange={(e) => setSignupForm({ ...signupForm, email: e.target.value })}
                     required
                   />
                 </div>
                 <div className="auth-field">
-                  <label>Mobile Number</label>
+                  <label>Mobile Number (10 digits) *</label>
                   <input
                     className="auth-input"
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="\d{10}"
                     placeholder="e.g. 9876543210"
                     value={signupForm.mobile}
-                    onChange={(e) => setSignupForm({ ...signupForm, mobile: e.target.value })}
+                    onChange={(e) =>
+                      setSignupForm({
+                        ...signupForm,
+                        mobile: e.target.value.replace(/\D/g, '').slice(0, 10),
+                      })
+                    }
+                    required
                   />
                 </div>
                 <div className="auth-field">
@@ -389,7 +426,7 @@ export default function AuthPage({ onAuthSuccess }) {
                   />
                 </div>
                 <div className="auth-field">
-                  <label>Password</label>
+                  <label>Password *</label>
                   <div className="auth-input-wrap">
                     <input
                       className="auth-input"
@@ -408,11 +445,14 @@ export default function AuthPage({ onAuthSuccess }) {
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 4 }}>
+                    Min 8 chars, 1 uppercase, 1 lowercase, 1 number
+                  </div>
                 </div>
               </div>
 
               <button type="submit" className="auth-submit-btn" disabled={loading}>
-                {loading ? 'Creating Account...' : 'Sign Up'}
+                {loading ? 'Sending OTP...' : 'Sign Up'}
               </button>
             </form>
           )}
