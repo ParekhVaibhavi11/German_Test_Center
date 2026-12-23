@@ -1,4 +1,4 @@
-import { ConflictError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../errors/AppError.js';
 import * as repo from './attempts.repository.js';
 
 export async function startOrResumeAttempt(user, { paperId, sessionId, mode }) {
@@ -303,4 +303,97 @@ export async function getDashboardStats(user) {
   }
 
   return { moduleAverages };
+}
+
+async function loadOwnedFinalizedAttempt(user, attemptId) {
+  const attempt = await repo.findAttemptById(attemptId);
+  if (!attempt) {
+    throw new NotFoundError('Attempt not found');
+  }
+  if (attempt.user_id !== user.id) {
+    throw new ForbiddenError('Access denied');
+  }
+  if (attempt.status === 'in_progress') {
+    throw new BadRequestError('Finish submitting your attempt before reviewing it.');
+  }
+  return attempt;
+}
+
+function buildInitialRevision(attempt) {
+  return {
+    attempt_id: attempt.id,
+    user_id: attempt.user_id,
+    revised_responses_json: attempt.responses_json || {},
+    revealed_questions_json: {},
+    revised_score: Number(attempt.objective_score ?? 0),
+    revised_max: Number(attempt.objective_max ?? 0),
+  };
+}
+
+export async function getAttemptRevision(user, attemptId) {
+  const attempt = await loadOwnedFinalizedAttempt(user, attemptId);
+  const existing = await repo.findRevisionByAttemptId(attemptId);
+  return {
+    attempt,
+    revision: existing || buildInitialRevision(attempt),
+  };
+}
+
+export async function revealRevisionQuestion(user, attemptId, { module, questionId }) {
+  const attempt = await loadOwnedFinalizedAttempt(user, attemptId);
+  const base = (await repo.findRevisionByAttemptId(attemptId)) || buildInitialRevision(attempt);
+
+  const revealedMap = { ...(base.revealed_questions_json || {}) };
+  const currentList = Array.isArray(revealedMap[module]) ? revealedMap[module] : [];
+  if (!currentList.includes(questionId)) {
+    revealedMap[module] = [...currentList, questionId];
+  }
+
+  const revision = await repo.upsertRevisionRecord({
+    attemptId,
+    userId: user.id,
+    revisedResponsesJson: base.revised_responses_json || attempt.responses_json || {},
+    revealedQuestionsJson: revealedMap,
+    revisedScore: base.revised_score ?? attempt.objective_score ?? 0,
+    revisedMax: base.revised_max ?? attempt.objective_max ?? 0,
+  });
+
+  return { revision };
+}
+
+export async function saveAttemptRevision(user, attemptId, { module, responses, revisedScore, revisedMax }) {
+  const attempt = await loadOwnedFinalizedAttempt(user, attemptId);
+  const base = (await repo.findRevisionByAttemptId(attemptId)) || buildInitialRevision(attempt);
+
+  const revealedIds = new Set(
+    Array.isArray(base.revealed_questions_json?.[module]) ? base.revealed_questions_json[module] : []
+  );
+
+  const prevModuleResponses = { ...(base.revised_responses_json?.[module] || attempt.responses_json?.[module] || {}) };
+  const nextModuleResponses = { ...prevModuleResponses };
+
+  for (const [qId, val] of Object.entries(responses || {})) {
+    if (revealedIds.has(qId) && JSON.stringify(val) !== JSON.stringify(prevModuleResponses[qId])) {
+      throw new BadRequestError(`Cannot revise question "${qId}" after revealing its answer.`);
+    }
+    if (!revealedIds.has(qId)) {
+      nextModuleResponses[qId] = val;
+    }
+  }
+
+  const nextResponsesJson = {
+    ...(base.revised_responses_json || attempt.responses_json || {}),
+    [module]: nextModuleResponses,
+  };
+
+  const revision = await repo.upsertRevisionRecord({
+    attemptId,
+    userId: user.id,
+    revisedResponsesJson: nextResponsesJson,
+    revealedQuestionsJson: base.revealed_questions_json || {},
+    revisedScore: revisedScore ?? base.revised_score ?? attempt.objective_score ?? 0,
+    revisedMax: revisedMax ?? base.revised_max ?? attempt.objective_max ?? 0,
+  });
+
+  return { revision };
 }

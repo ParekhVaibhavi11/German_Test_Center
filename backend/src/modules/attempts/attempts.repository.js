@@ -764,3 +764,47 @@ export async function isTeacherForAttempt(teacherId, attempt) {
   );
   return rows.length > 0;
 }
+
+export async function findRevisionByAttemptId(attemptId) {
+  const { rows } = await pool.query(
+    `SELECT id, attempt_id, user_id, revised_responses_json, revealed_questions_json,
+            revised_score, revised_max, created_at, updated_at
+     FROM attempt_revisions
+     WHERE attempt_id = $1`,
+    [attemptId]
+  );
+  return rows[0] || null;
+}
+
+export async function upsertRevisionRecord({
+  attemptId,
+  userId,
+  revisedResponsesJson,
+  revealedQuestionsJson,
+  revisedScore,
+  revisedMax,
+}) {
+  const { rows } = await pool.query(
+    `INSERT INTO attempt_revisions (
+       attempt_id, user_id, revised_responses_json, revealed_questions_json, revised_score, revised_max
+     )
+     VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6)
+     ON CONFLICT (attempt_id) DO UPDATE
+       SET revised_responses_json = EXCLUDED.revised_responses_json,
+           revealed_questions_json = EXCLUDED.revealed_questions_json,
+           revised_score = EXCLUDED.revised_score,
+           revised_max = EXCLUDED.revised_max,
+           updated_at = NOW()
+     RETURNING id, attempt_id, user_id, revised_responses_json, revealed_questions_json,
+               revised_score, revised_max, created_at, updated_at`,
+    [
+      attemptId,
+      userId,
+      JSON.stringify(revisedResponsesJson || {}),
+      JSON.stringify(revealedQuestionsJson || {}),
+      Number(revisedScore ?? 0),
+      Number(revisedMax ?? 0),
+    ]
+  );
+  return rows[0];
+}

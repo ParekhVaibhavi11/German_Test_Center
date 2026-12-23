@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, FileCheck2 } from 'lucide-react';
+import { BookOpen, ChevronRight, FileCheck2 } from 'lucide-react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import { fetchAttemptDetail, fetchMyAttempts } from '../../services/api/attempts.api.js';
 import AttemptResultPage from '../reports/AttemptResultPage.jsx';
+import StudentPaperReviewPage from './StudentPaperReviewPage.jsx';
 
 function formatDateTime(value) {
   if (!value) return '-';
@@ -29,6 +30,7 @@ export default function StudentResultsView() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [reviewAttemptId, setReviewAttemptId] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -71,8 +73,24 @@ export default function StudentResultsView() {
     }
   };
 
+  if (reviewAttemptId) {
+    return (
+      <StudentPaperReviewPage
+        attemptId={reviewAttemptId}
+        onBack={() => setReviewAttemptId(null)}
+      />
+    );
+  }
+
   if (selected) {
-    return <AttemptResultPage attempt={selected} onBack={() => setSelected(null)} />;
+    return (
+      <AttemptResultPage
+        attempt={selected}
+        backLabel="Back to results"
+        allowReview
+        onBack={() => setSelected(null)}
+      />
+    );
   }
 
   return (
@@ -163,10 +181,23 @@ export default function StudentResultsView() {
                       {formatDateTime(a.submitted_at || a.started_at)}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <button type="button" className="portal-btn-logout" onClick={() => openDetail(a.id)}>
-                        View
-                        <ChevronRight size={14} />
-                      </button>
+                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                        {a.status !== 'in_progress' && (
+                          <button
+                            type="button"
+                            className="portal-btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                            onClick={() => setReviewAttemptId(a.id)}
+                          >
+                            <BookOpen size={13} />
+                            Review
+                          </button>
+                        )}
+                        <button type="button" className="portal-btn-logout" onClick={() => openDetail(a.id)}>
+                          View
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

@@ -51,3 +51,15 @@ export const analysisQuerySchema = z.object({
   batchId: z.coerce.number().int().positive().optional(),
   studentId: z.coerce.number().int().positive().optional(),
 });
+
+export const revealRevisionSchema = z.object({
+  module: z.enum(['listening', 'reading', 'grammar']),
+  questionId: z.string().trim().min(1, 'questionId is required').max(80),
+});
+
+export const saveRevisionSchema = z.object({
+  module: z.enum(['listening', 'reading', 'grammar']),
+  responses: z.record(z.any()).default({}),
+  revisedScore: z.coerce.number().min(0).optional(),
+  revisedMax: z.coerce.number().min(0).optional(),
+});

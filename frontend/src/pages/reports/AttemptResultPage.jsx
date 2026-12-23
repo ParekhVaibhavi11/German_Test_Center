@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Printer } from 'lucide-react';
+import { BookOpen, ChevronLeft, Printer } from 'lucide-react';
 import { testService } from '../../services/testService';
 import { acceptedAnswersFor, isCorrect, objectiveRows } from '../../utils/report';
+import StudentPaperReviewPage from '../student/StudentPaperReviewPage';
 
 const OBJECTIVE_MODULES = [
   { key: 'listening', label: 'Listening (Hören)', short: 'Listening' },
@@ -53,10 +54,12 @@ export default function AttemptResultPage({
   attempt,
   testBundle: initialBundle = null,
   backLabel = 'Go to dashboard',
+  allowReview = false,
   onBack,
 }) {
   const [bundle, setBundle] = useState(initialBundle);
   const [loadingBundle, setLoadingBundle] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
     setBundle(initialBundle);
@@ -200,9 +203,18 @@ export default function AttemptResultPage({
     : [];
   const timeTaken = formatElapsedDuration(attempt.started_at, attempt.submitted_at);
 
+  if (reviewing && attempt?.id) {
+    return (
+      <StudentPaperReviewPage
+        attemptId={attempt.id}
+        onBack={() => setReviewing(false)}
+      />
+    );
+  }
+
   return (
     <div className="portal-panel printable-result">
-      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 10, flexWrap: 'wrap' }}>
         {onBack ? (
           <button
             type="button"
@@ -216,10 +228,18 @@ export default function AttemptResultPage({
         ) : (
           <div />
         )}
-        <button type="button" className="portal-btn-primary" onClick={() => window.print()}>
-          <Printer size={15} />
-          Download result (PDF)
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {allowReview && attempt?.id && attempt?.status !== 'in_progress' && (
+            <button type="button" className="portal-btn-outline" onClick={() => setReviewing(true)}>
+              <BookOpen size={15} />
+              Review &amp; Revise Paper
+            </button>
+          )}
+          <button type="button" className="portal-btn-primary" onClick={() => window.print()}>
+            <Printer size={15} />
+            Download result (PDF)
+          </button>
+        </div>
       </div>
 
       <div className="portal-page-header">

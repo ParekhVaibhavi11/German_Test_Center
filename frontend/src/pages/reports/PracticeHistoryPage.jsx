@@ -96,6 +96,7 @@ export default function PracticeHistoryView({ role = 'admin' }) {
       <AttemptResultPage
         attempt={selectedAttempt}
         backLabel="Back to history"
+        allowReview={isStudent}
         onBack={() => setSelectedAttempt(null)}
       />
     );

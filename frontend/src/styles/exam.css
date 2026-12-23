@@ -1259,3 +1259,370 @@ th {
 .branded-header .exam-title h1 {
   margin: 0;
 }
+
+/* Full-size Exam Paper Review UI */
+.review-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  height: 100vh;
+  background: var(--bg-app, #f4f6fa);
+  overflow: hidden;
+}
+
+.review-shell .passage-panel,
+.review-shell .question-panel {
+  height: 100%;
+  min-height: 0;
+}
+
+.review-audio-inline {
+  margin: 8px 0 12px;
+}
+
+.review-audio-inline audio {
+  width: 100%;
+  max-width: 480px;
+  height: 36px;
+}
+
+.review-header {
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+}
+
+.review-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.review-header-left .brand-mark.compact {
+  margin: 0;
+}
+
+.review-back-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.review-back-btn:hover {
+  background: #eff6ff;
+}
+
+.review-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.review-version-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-version-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.review-select {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-score-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-score-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.review-score-pill.original {
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.review-score-pill.revised {
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #c7d2fe;
+}
+
+.review-status-bar {
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px solid #dbe3ef;
+}
+
+.review-status-bar.is-success {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.review-status-bar.is-error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.review-loading-state {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.review-audio-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #dbe3ef;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.review-audio-box audio {
+  flex: 1;
+  min-width: 240px;
+  height: 36px;
+}
+
+.review-question-wrap {
+  margin-bottom: 12px;
+}
+
+.review-question-wrap .question-card,
+.review-question-wrap .option-list-box,
+.review-question-wrap .table-card,
+.review-question-wrap .form-card {
+  margin-bottom: 0;
+}
+
+.review-question-wrap.is-correct .question-card {
+  border-color: #86efac;
+}
+
+.review-question-wrap.is-revealed .question-card {
+  border-color: #fcd34d;
+}
+
+.review-question-locked {
+  pointer-events: none;
+  opacity: 0.94;
+}
+
+.review-question-footer {
+  margin-top: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #dbe3ef;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.review-question-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.review-q-tag {
+  font-weight: 800;
+  color: #4f46e5;
+}
+
+.review-original-text {
+  color: #475569;
+}
+
+.review-original-text strong {
+  color: #0f172a;
+}
+
+.review-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.review-status-pill.green {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.review-status-pill.blue {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.review-status-pill.amber {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.review-status-pill.red {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.review-status-pill.muted {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.review-show-answer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-show-answer-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.review-accepted-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.review-accepted-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.review-accepted-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.review-accepted-chip {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #166534;
+}
+
+.palette button.review-pal-correct {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.palette button.review-pal-revised {
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+.palette button.review-pal-revealed {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.palette button.review-pal-incorrect {
+  background: #ffffff;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.review-writing-grid {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.review-writing-summary {
+  background: #ffffff;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-writing-readonly-tag {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.review-writing-feedback {
+  font-size: 13.5px;
+  color: #334155;
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+}
+
+@media (max-width: 960px) {
+  .review-header {
+    height: auto;
+    padding: 10px 14px;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .review-header-right {
+    justify-content: flex-start;
+  }
+}

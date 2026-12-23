@@ -55,3 +55,15 @@ export function fetchAttemptsAnalysis(params = {}) {
 export function fetchDashboardStats() {
   return apiClient.get('/attempts/dashboard-stats');
 }
+
+export function fetchAttemptRevision(attemptId) {
+  return apiClient.get(`/attempts/${attemptId}/revision`);
+}
+
+export function revealRevisionAnswer(attemptId, payload) {
+  return apiClient.post(`/attempts/${attemptId}/revision/reveal`, payload);
+}
+
+export function saveAttemptRevision(attemptId, payload) {
+  return apiClient.put(`/attempts/${attemptId}/revision`, payload);
+}

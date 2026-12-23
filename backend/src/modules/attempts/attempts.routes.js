@@ -8,6 +8,8 @@ import {
   gradeWritingSchema,
   historyQuerySchema,
   recordWarningSchema,
+  revealRevisionSchema,
+  saveRevisionSchema,
   startAttemptSchema,
   submitModuleSchema,
 } from './attempts.schema.js';
@@ -50,6 +52,26 @@ router.patch(
   validate(attemptIdParamSchema, 'params'),
   validate(gradeWritingSchema, 'body'),
   controller.gradeWriting
+);
+router.get(
+  '/:attemptId/revision',
+  requireRole('student'),
+  validate(attemptIdParamSchema, 'params'),
+  controller.getRevision
+);
+router.post(
+  '/:attemptId/revision/reveal',
+  requireRole('student'),
+  validate(attemptIdParamSchema, 'params'),
+  validate(revealRevisionSchema, 'body'),
+  controller.revealRevision
+);
+router.put(
+  '/:attemptId/revision',
+  requireRole('student'),
+  validate(attemptIdParamSchema, 'params'),
+  validate(saveRevisionSchema, 'body'),
+  controller.saveRevision
 );
 
 export default router;

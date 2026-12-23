@@ -67,3 +67,26 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   const result = await service.getDashboardStats(req.user);
   res.json(result);
 });
+
+export const getRevision = asyncHandler(async (req, res) => {
+  const result = await service.getAttemptRevision(req.user, Number(req.params.attemptId));
+  res.json(result);
+});
+
+export const revealRevision = asyncHandler(async (req, res) => {
+  const result = await service.revealRevisionQuestion(
+    req.user,
+    Number(req.params.attemptId),
+    req.body
+  );
+  res.json(result);
+});
+
+export const saveRevision = asyncHandler(async (req, res) => {
+  const result = await service.saveAttemptRevision(
+    req.user,
+    Number(req.params.attemptId),
+    req.body
+  );
+  res.json(result);
+});
