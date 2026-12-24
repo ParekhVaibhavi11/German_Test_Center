@@ -1,217 +1,39 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool } from '../../config/db.js';
-import { TESTS_ROOT, computePackageHash, readJsonClean, readModuleDurations, resolvePaperDir, updatePackageDurations, validatePackage } from './packageUtils.js';
+import { TESTS_ROOT, computePackageHash, resolvePaperDir, updatePackageDurations, validatePackage } from './packageUtils.js';
+import * as library from './library.service.js';
+import { NotFoundError } from '../../errors/AppError.js';
+import { logger } from '../../utils/logger.js';
 
-async function getStudentAllowedLevels(userId) {
-  const { rows: userRows } = await pool.query(
-    'SELECT course_level FROM users WHERE id = $1',
-    [userId]
-  );
-  const individualLevel = userRows[0]?.course_level;
-  if (individualLevel && ['A1', 'A2', 'B1'].includes(individualLevel)) {
-    return [individualLevel];
-  }
-
-  const { rows } = await pool.query(
-    `SELECT DISTINCT b.level
-     FROM batches b
-     INNER JOIN batch_members bm ON bm.batch_id = b.id
-     WHERE bm.user_id = $1
-       AND bm.member_role = 'student'
-       AND b.is_active = TRUE`,
-    [userId]
-  );
-  return rows.map((r) => r.level).filter((lvl) => ['A1', 'A2', 'B1'].includes(lvl));
+// The global production error handler masks 500 messages. Keep these legacy responses.
+function readFailure(req, res, message) {
+  logger.error('library_read_failed', { requestId: req.id, operation: message });
+  return res.status(500).json({ error: message });
 }
 
 export async function listLibraryCategories(req, res) {
   try {
-    const { level } = req.query;
-    const isStudent = req.user.role === 'student';
-    const allowedLevels = isStudent ? await getStudentAllowedLevels(req.user.id) : null;
-
-    if (isStudent && allowedLevels.length === 0) {
-      return res.json({ categories: [], allowedLevels: [] });
-    }
-
-    const params = [];
-    const conditions = [];
-    if (isStudent) {
-      params.push(allowedLevels);
-      conditions.push(`level = ANY($${params.length}::text[])`);
-    }
-    if (level && ['A1', 'A2', 'B1'].includes(level)) {
-      params.push(level);
-      conditions.push(`level = $${params.length}`);
-    }
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const { rows } = await pool.query(
-      `SELECT id, level, name, slug
-       FROM test_categories
-       ${where}
-       ORDER BY level ASC, name ASC`,
-      params
-    );
-    return res.json({
-      categories: rows,
-      ...(isStudent ? { allowedLevels } : {}),
-    });
-  } catch (err) {
-    console.error('List library categories error:', err);
-    return res.status(500).json({ error: 'Failed to load categories' });
+    return res.json(await library.listLibraryCategories(req.user, req.query));
+  } catch {
+    return readFailure(req, res, 'Failed to load categories');
   }
 }
 
 export async function listLibrary(req, res) {
   try {
-    const { status, level, categoryId, q } = req.query;
-    const isStudent = req.user.role === 'student';
-    const allowedLevels = isStudent ? await getStudentAllowedLevels(req.user.id) : null;
-
-    if (isStudent && allowedLevels.length === 0) {
-      return res.json({ papers: [], allowedLevels: [] });
-    }
-
-    const conditions = [];
-    const params = [];
-
-    if (isStudent) {
-      conditions.push(`tp.status = 'published'`);
-      params.push(allowedLevels);
-      conditions.push(`tp.level = ANY($${params.length}::text[])`);
-    } else if (status && ['draft', 'published', 'archived'].includes(status)) {
-      params.push(status);
-      conditions.push(`tp.status = $${params.length}`);
-    }
-
-    if (level && ['A1', 'A2', 'B1'].includes(level)) {
-      params.push(level);
-      conditions.push(`tp.level = $${params.length}`);
-    }
-
-    if (categoryId) {
-      params.push(Number(categoryId));
-      conditions.push(`tp.category_id = $${params.length}`);
-    }
-
-    if (q?.trim()) {
-      params.push(`%${q.trim().toLowerCase()}%`);
-      conditions.push(`(LOWER(tp.name) LIKE $${params.length} OR LOWER(tp.id) LIKE $${params.length})`);
-    }
-
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
-    const { rows } = await pool.query(
-      `SELECT tp.*, tc.name AS category_name, tc.slug AS category_slug
-       FROM test_papers tp
-       LEFT JOIN test_categories tc ON tc.id = tp.category_id
-       ${whereClause}
-       ORDER BY tp.updated_at DESC`,
-      params
-    );
-
-    const normalizeSlug = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, '-');
-    let dirEntries = [];
-    try {
-      dirEntries = await fs.readdir(TESTS_ROOT, { withFileTypes: true });
-    } catch {
-      dirEntries = [];
-    }
-    const dirMap = new Map(
-      dirEntries
-        .filter((e) => e.isDirectory() && e.name !== '.kilo')
-        .map((e) => [normalizeSlug(e.name), path.join(TESTS_ROOT, e.name)])
-    );
-
-    const fileExists = async (filePath) => {
-      try {
-        await fs.access(filePath);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    const papersWithModules = await Promise.all(
-      rows.map(async (paper) => {
-        if (Array.isArray(paper.validation?.modules) && paper.validation.modules.length > 0) {
-          return { ...paper, modules: paper.validation.modules };
-        }
-        try {
-          const dir = dirMap.get(normalizeSlug(paper.id)) || resolvePaperDir(paper.id);
-          const modules = [];
-          if (
-            (await fileExists(path.join(dir, 'listening', 'questions.json'))) &&
-            (await fileExists(path.join(dir, 'listening', 'answers.json')))
-          ) {
-            modules.push('listening');
-          }
-          if (
-            (await fileExists(path.join(dir, 'reading', 'questions.json'))) &&
-            (await fileExists(path.join(dir, 'reading', 'answers.json')))
-          ) {
-            modules.push('reading');
-          }
-          if (
-            (await fileExists(path.join(dir, 'grammar', 'questions.json'))) &&
-            (await fileExists(path.join(dir, 'grammar', 'answers.json')))
-          ) {
-            modules.push('grammar');
-          }
-          if (await fileExists(path.join(dir, 'writing', 'tasks.json'))) {
-            modules.push('writing');
-          }
-          return { ...paper, modules };
-        } catch {
-          return { ...paper, modules: [] };
-        }
-      })
-    );
-
-    const countsRes = await pool.query(
-      `SELECT
-         COUNT(*)::int AS all,
-         COUNT(*) FILTER (WHERE status = 'draft')::int AS draft,
-         COUNT(*) FILTER (WHERE status = 'published')::int AS published,
-         COUNT(*) FILTER (WHERE status = 'archived')::int AS archived
-       FROM test_papers`
-    );
-
-    return res.json({
-      papers: papersWithModules,
-      counts: countsRes.rows[0],
-      ...(isStudent ? { allowedLevels } : {}),
-    });
-  } catch (err) {
-    console.error('List library error:', err);
-    return res.status(500).json({ error: 'Failed to load test library' });
+    return res.json(await library.listLibrary(req.user, req.query));
+  } catch {
+    return readFailure(req, res, 'Failed to load test library');
   }
 }
 
 export async function getPaperDetails(req, res) {
   try {
-    const { id } = req.params;
-    const { rows } = await pool.query(
-      `SELECT tp.*, tc.name AS category_name
-       FROM test_papers tp
-       LEFT JOIN test_categories tc ON tc.id = tp.category_id
-       WHERE tp.id = $1`,
-      [id]
-    );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Test paper not found' });
-    }
-    const corrections = await pool.query(
-      'SELECT * FROM question_corrections WHERE test_id = $1 ORDER BY updated_at DESC',
-      [id]
-    );
-    const dirPath = await resolvePaperDir(id, rows[0].name || '');
-    const durations = await readModuleDurations(dirPath).catch(() => ({}));
-    return res.json({ paper: rows[0], corrections: corrections.rows, durations });
-  } catch (err) {
-    console.error('Get paper details error:', err);
-    return res.status(500).json({ error: 'Failed to load paper details' });
+    return res.json(await library.getPaperDetails(req.params.id));
+  } catch (error) {
+    if (error instanceof NotFoundError) throw error;
+    return readFailure(req, res, 'Failed to load paper details');
   }
 }
 
@@ -330,26 +152,7 @@ export async function unpublishPaper(req, res) {
 }
 
 export async function getModuleQuestions(req, res) {
-  try {
-    const { id, module } = req.params;
-    const modDir = path.join(TESTS_ROOT, id, module);
-    const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
-    const qPath = path.join(modDir, qFile);
-    const aPath = path.join(modDir, 'answers.json');
-
-    const questions = JSON.parse(await fs.readFile(qPath, 'utf8'));
-    let answers = {};
-    try {
-      answers = JSON.parse(await fs.readFile(aPath, 'utf8'));
-    } catch {
-      answers = {};
-    }
-
-    return res.json({ questions, answers });
-  } catch (err) {
-    console.error('Get module questions error:', err);
-    return res.status(404).json({ error: 'Module questions not found' });
-  }
+  return res.json(await library.getModuleQuestions(req.params.id, req.params.module));
 }
 
 export async function updateModuleQuestion(req, res) {
@@ -533,119 +336,11 @@ export async function deleteCorrection(req, res) {
 }
 
 export async function getPaperBundle(req, res) {
-  try {
-    const { id } = req.params;
-    const { rows: paperRows } = await pool.query(
-      'SELECT id, name, level, status FROM test_papers WHERE id = $1',
-      [id]
-    );
-    if (paperRows.length === 0) {
-      return res.status(404).json({ error: 'Test paper not found' });
-    }
-    const paper = paperRows[0];
-
-    if (req.user.role === 'student') {
-      const allowedLevels = await getStudentAllowedLevels(req.user.id);
-      const canPractice = paper.status === 'published' && allowedLevels.includes(paper.level);
-      if (!canPractice) {
-        const { rows: assigned } = await pool.query(
-          `SELECT 1
-           FROM exam_sessions es
-           INNER JOIN batch_members bm
-             ON bm.batch_id = es.batch_id AND bm.user_id = $1 AND bm.member_role = 'student'
-           WHERE es.paper_id = $2
-             AND es.status <> 'cancelled'
-             AND es.is_active = TRUE
-           LIMIT 1`,
-          [req.user.id, id]
-        );
-        if (assigned.length === 0) {
-          return res.status(403).json({ error: 'This test paper is not available for your assigned course' });
-        }
-      }
-    }
-
-    const baseDir = await resolvePaperDir(id, paper.name || '');
-    const config = await readJsonClean(path.join(baseDir, 'config.json'));
-    const declaredSections = Array.isArray(config.sections)
-      ? config.sections
-      : ['listening', 'reading', 'grammar', 'writing'];
-
-    const fileExists = async (p) => {
-      try {
-        await fs.access(p);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    const tryRead = async (rel) => {
-      try {
-        return await readJsonClean(path.join(baseDir, rel));
-      } catch {
-        return null;
-      }
-    };
-
-    const modules = [];
-    const payload = { paper, config, modules };
-
-    for (const mod of ['listening', 'reading', 'grammar', 'writing']) {
-      if (!declaredSections.includes(mod)) continue;
-      if (mod === 'writing') {
-        if (await fileExists(path.join(baseDir, 'writing', 'tasks.json'))) {
-          modules.push('writing');
-          payload.writing = {
-            data: await tryRead('writing/tasks.json'),
-            answers: (await tryRead('writing/answers.json')) || {},
-          };
-        }
-      } else {
-        const hasQ = await fileExists(path.join(baseDir, mod, 'questions.json'));
-        const hasA = await fileExists(path.join(baseDir, mod, 'answers.json'));
-        if (hasQ && hasA) {
-          modules.push(mod);
-          payload[mod] = {
-            data: await tryRead(`${mod}/questions.json`),
-            answers: (await tryRead(`${mod}/answers.json`)) || {},
-          };
-        }
-      }
-    }
-
-    const { rows: corrections } = await pool.query(
-      'SELECT module, question_id, correction_json FROM question_corrections WHERE test_id = $1',
-      [id]
-    );
-    payload.corrections = corrections;
-
-    return res.json(payload);
-  } catch (err) {
-    console.error('Get paper bundle error:', err);
-    return res.status(404).json({ error: 'Test paper bundle not found' });
-  }
+  return res.json(await library.getPaperBundle(req.user, req.params.id));
 }
 
 export async function getModuleBundle(req, res) {
-  try {
-    const { id, module } = req.params;
-    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
-    const baseDir = await resolvePaperDir(id, existing[0]?.name || '');
-    const config = await readJsonClean(path.join(baseDir, 'config.json'));
-    const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
-    const data = await readJsonClean(path.join(baseDir, module, qFile));
-    let answers = {};
-    try {
-      answers = await readJsonClean(path.join(baseDir, module, 'answers.json'));
-    } catch {
-      answers = {};
-    }
-    return res.json({ config, data, answers });
-  } catch (err) {
-    console.error('Get module bundle error:', err);
-    return res.status(404).json({ error: 'Module bundle not found' });
-  }
+  return res.json(await library.getModuleBundle(req.params.id, req.params.module));
 }
 
 export async function streamPaperAsset(req, res) {

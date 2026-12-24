@@ -8,7 +8,7 @@ export const TESTS_ROOT = process.env.TESTS_ROOT
   ? path.resolve(process.env.TESTS_ROOT)
   : path.resolve(__dirname, '../../../data/tests');
 
-async function exists(p) {
+export async function exists(p) {
   try {
     await fs.access(p);
     return true;
