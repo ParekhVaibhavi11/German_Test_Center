@@ -1,6 +1,6 @@
 import app from './app.js';
-import { env } from './config/env.js';
-import { checkDbConnection } from './config/db.js';
+import { env } from './core/config/env.js';
+import { checkDbConnection } from './core/config/db.js';
 
 async function start() {
   try {

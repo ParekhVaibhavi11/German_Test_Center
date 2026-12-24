@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronRight, History } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { fetchAttemptDetail, fetchAttemptsHistory } from '../../services/api/attempts.api.js';
+import { fetchAttemptDetail, fetchAttemptsHistory } from '../../shared/api/attempts.api.js';
 import AttemptResultPage, { formatElapsedDuration } from './AttemptResultPage.jsx';
 
 function formatDateTime(value) {

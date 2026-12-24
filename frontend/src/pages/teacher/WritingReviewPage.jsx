@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, PenLine } from 'lucide-react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { fetchWritingReviewQueue, gradeAttemptWriting } from '../../services/api/attempts.api.js';
+import { fetchWritingReviewQueue, gradeAttemptWriting } from '../../shared/api/attempts.api.js';
 import { testService } from '../../services/testService.js';
 import { acceptedAnswersFor, isCorrect } from '../../utils/report.js';
 

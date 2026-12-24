@@ -1,5 +1,5 @@
 import testsIndex from '../../tests/index.json';
-import { apiRequest, getAuthToken } from './api';
+import { apiRequest, getAuthToken } from '../shared/api/api';
 
 const SUPPORTED_SCHEMA_VERSION = 1;
 const jsonModules = import.meta.glob('../../tests/*/**/*.json');

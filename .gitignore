@@ -7,12 +7,9 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Test directories and assets
-tests/
-data/
-
-# Local documentation
-docs/
+# Test paper assets and local data
+frontend/tests/
+backend/data/
 
 # Local Antigravity skill creator and generated skills
 antigravity-skill-creator.md

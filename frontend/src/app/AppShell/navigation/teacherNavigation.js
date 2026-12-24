@@ -1,15 +1,11 @@
-import { LayoutGrid, Layers, Users, CalendarClock, BookOpen, Library, ClipboardCheck, FileText, BarChart3, History, User } from 'lucide-react';
+import { Layers, Users, CalendarClock, BookOpen, ClipboardCheck, FileText, BarChart3, History, User } from 'lucide-react';
 
 const NAV_GROUPS = [
   {
-    label: 'OVERVIEW',
-    items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutGrid }],
-  },
-  {
     label: 'PEOPLE',
     items: [
-      { id: 'batches', label: 'My batches', icon: Layers },
-      { id: 'students', label: 'My students', icon: Users },
+      { id: 'students', label: 'Students', icon: Users },
+      { id: 'batches', label: 'Batches', icon: Layers },
     ],
   },
   {
@@ -17,7 +13,6 @@ const NAV_GROUPS = [
     items: [
       { id: 'sessions', label: 'Exam sessions', icon: CalendarClock },
       { id: 'library', label: 'Test library', icon: BookOpen },
-      { id: 'questions', label: 'Question bank', icon: Library },
       { id: 'writing', label: 'Writing review', icon: ClipboardCheck },
     ],
   },
@@ -34,15 +29,15 @@ const NAV_GROUPS = [
   },
   {
     label: 'ACCOUNT',
-    items: [{ id: 'profile', label: 'My profile', icon: User }],
+    items: [{ id: 'profile', label: 'Profile', icon: User }],
   },
 ];
 
 export const teacherNavigation = {
   basePath: '/teacher',
   roleLabel: 'Teacher',
-  defaultSection: 'dashboard',
-  backFallback: 'dashboard',
+  defaultSection: 'students',
+  backFallback: 'students',
   groups: NAV_GROUPS,
   validSections: NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id)),
 };

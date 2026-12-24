@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './app/App.jsx';
 import { AppProviders } from './app/providers.jsx';
 import { triggerGlobalRefreshCooldown } from './components/common/RefreshButton.jsx';
-import './styles/index.css';
+import './shared/styles/index.css';
 
 triggerGlobalRefreshCooldown();
 

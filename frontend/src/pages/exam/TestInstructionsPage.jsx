@@ -11,7 +11,7 @@ import {
   ShieldAlert,
   ListChecks,
 } from 'lucide-react';
-import '../../styles/portal.css';
+import '../../shared/styles/portal.css';
 
 const MODULE_INFO = {
   listening: { label: 'Listening (Hören)', icon: Headphones, cls: 'listening' },

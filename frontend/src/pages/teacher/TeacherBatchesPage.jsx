@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { apiRequest } from '../../services/api.js';
+import { apiRequest } from '../../shared/api/api.js';
 
 export default function TeacherBatchesView({ onSelectBatch }) {
   const [batches, setBatches] = useState([]);

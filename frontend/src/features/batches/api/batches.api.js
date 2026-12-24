@@ -1,4 +1,4 @@
-import { apiRequest } from '../../../services/api.js';
+import { apiRequest } from '../../../shared/api/api.js';
 
 export const batchesApi = {
   getBranches: () => apiRequest('/admin/branches'),

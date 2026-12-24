@@ -13,9 +13,53 @@ import AttemptResultPage from '../../pages/reports/AttemptResultPage';
 export default function ExamWorkspace({ flow, portal, user, onLogout }) {
   const {
     screen, setScreen, studentProfile, pendingModule, currentTest, initialTestId, loadingTestId,
-    moduleStatuses, activeAttempt, completedAttempt, examFlow, nextModule, startSelectedTest,
-    saveProfile, proceed, startNext, exitToLibrary, returnFromResult, handleExamWarning, completeModule,
+    moduleStatuses, activeAttempt, completedAttempt, submissionError, isSubmitting, examFlow,
+    nextModule, startSelectedTest, saveProfile, proceed, startNext, exitToLibrary,
+    returnFromResult, handleExamWarning, completeModule, retrySubmission, clearSubmissionError,
   } = flow;
+
+  const submissionBanner = submissionError ? (
+    <div
+      role="alert"
+      style={{
+        position: 'fixed',
+        bottom: 20,
+        right: 20,
+        zIndex: 9999,
+        maxWidth: 420,
+        background: '#FEF2F2',
+        border: '1px solid #FCA5A5',
+        color: '#991B1B',
+        borderRadius: 12,
+        padding: '14px 16px',
+        boxShadow: '0 10px 25px rgba(0,0,0,0.18)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+      }}
+    >
+      <div style={{ fontWeight: 600, fontSize: 14 }}>Submission not saved</div>
+      <div style={{ fontSize: 13 }}>{submissionError.message}</div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <button
+          type="button"
+          onClick={clearSubmissionError}
+          disabled={isSubmitting}
+          style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid #FCA5A5', background: '#fff', color: '#991B1B', cursor: 'pointer' }}
+        >
+          Dismiss
+        </button>
+        <button
+          type="button"
+          onClick={retrySubmission}
+          disabled={isSubmitting}
+          style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: '#991B1B', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
+        >
+          {isSubmitting ? 'Retrying…' : 'Retry submission'}
+        </button>
+      </div>
+    </div>
+  ) : null;
 
   if (screen === 'select' || screen === 'home' || !currentTest) {
     if (portal) return portal;
@@ -49,7 +93,7 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
             }
             : null
         }
-        backLabel="Back to Assigned Exams"
+        backLabel="Back to Exam sessions"
         onBack={exitToLibrary}
         onProceed={proceed}
       />
@@ -90,16 +134,19 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
 
   if (screen === 'writing' && currentTest.writing) {
     return (
-      <WritingExam
-        test={currentTest.writing}
-        testBundle={currentTest}
-        profile={studentProfile}
-        isExamMode={examFlow?.mode === 'exam'}
-        warningCount={activeAttempt?.warning_count || 0}
-        onWarning={handleExamWarning}
-        onBack={exitToLibrary}
-        onComplete={(reason, answers) => completeModule('writing', reason, answers)}
-      />
+      <>
+        {submissionBanner}
+        <WritingExam
+          test={currentTest.writing}
+          testBundle={currentTest}
+          profile={studentProfile}
+          isExamMode={examFlow?.mode === 'exam'}
+          warningCount={activeAttempt?.warning_count || 0}
+          onWarning={handleExamWarning}
+          onBack={exitToLibrary}
+          onComplete={(reason, answers) => completeModule('writing', reason, answers)}
+        />
+      </>
     );
   }
 
@@ -118,15 +165,18 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
   }
 
   return (
-    <ObjectiveExam
-      test={currentTest[screen]}
-      testBundle={currentTest}
-      profile={studentProfile}
-      isExamMode={examFlow?.mode === 'exam'}
-      warningCount={activeAttempt?.warning_count || 0}
-      onWarning={handleExamWarning}
-      onBack={exitToLibrary}
-      onComplete={(reason, answers) => completeModule(screen, reason, answers)}
-    />
+    <>
+      {submissionBanner}
+      <ObjectiveExam
+        test={currentTest[screen]}
+        testBundle={currentTest}
+        profile={studentProfile}
+        isExamMode={examFlow?.mode === 'exam'}
+        warningCount={activeAttempt?.warning_count || 0}
+        onWarning={handleExamWarning}
+        onBack={exitToLibrary}
+        onComplete={(reason, answers) => completeModule(screen, reason, answers)}
+      />
+    </>
   );
 }

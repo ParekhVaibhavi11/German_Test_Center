@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, Moon, Plus, Send, Sun, Trash2 } from 'lucide-react';
-import { apiRequest } from '../../services/api.js';
-import { clearRequestBuffer } from '../../services/requestBuffer.js';
+import { apiRequest } from '../../shared/api/api.js';
+import { clearRequestBuffer } from '../../shared/api/requestBuffer.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import RefreshButton from './RefreshButton.jsx';
 

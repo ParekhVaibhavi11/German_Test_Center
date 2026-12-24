@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ClipboardList, Play } from 'lucide-react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { fetchStudentSessions } from '../../services/api/sessions.api.js';
+import { fetchStudentSessions } from '../../shared/api/sessions.api.js';
 
 function formatDateTime(value) {
   if (!value) return '-';
@@ -70,7 +70,7 @@ export default function StudentAssignedExamsView({ onStartExam }) {
     <div className="portal-panel">
       <div className="portal-page-header">
         <div>
-          <h1 className="portal-page-title">Assigned exams</h1>
+          <h1 className="portal-page-title">Exam sessions</h1>
           <p className="portal-page-sub">
             Scheduled exams for your batch &bull; times in Asia/Kolkata
           </p>

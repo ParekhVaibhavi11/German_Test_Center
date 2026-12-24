@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { attemptService } from '../../../services/attemptService.js';
-import { submitAttemptModule, fetchAttemptDetail } from '../../../services/api/attempts.api.js';
+import { submitAttemptModule, fetchAttemptDetail } from '../../../shared/api/attempts.api.js';
 import { objectiveRows } from '../../../utils/report.js';
 
 export function useExamSubmission({
@@ -9,17 +9,11 @@ export function useExamSubmission({
 }) {
   const [submittedResponses, setSubmittedResponses] = useState({});
   const [completedAttempt, setCompletedAttempt] = useState(null);
+  const [submissionError, setSubmissionError] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const completeModule = async (moduleId, reason, directAnswers = null) => {
-    if (!currentTest) return;
-    setModuleStatuses((previous) => {
-      const next = {
-        ...previous,
-        [moduleId]: { reason, completedAt: new Date().toISOString() },
-      };
-      attemptService.saveModuleStatuses(currentTest, next);
-      return next;
-    });
+    if (!currentTest || isSubmitting) return { ok: false, error: 'Submission already in progress.' };
 
     const seq = examFlow?.sequence || [];
     const currentIndex = seq.indexOf(moduleId);
@@ -40,19 +34,9 @@ export function useExamSubmission({
       maxScore = rows.reduce((sum, r) => sum + Number(r.maxMarks || 0), 0);
     }
 
-    const nextSubmittedMap = {
-      ...submittedResponses,
-      [moduleId]: {
-        answers,
-        score: score ?? null,
-        maxScore: maxScore ?? null,
-        submittedAt: new Date().toISOString(),
-      },
-    };
-    setSubmittedResponses(nextSubmittedMap);
-
     let latestAttempt = activeAttempt;
     if (activeAttempt?.id) {
+      setIsSubmitting(true);
       try {
         const subRes = await submitAttemptModule(activeAttempt.id, {
           module: moduleId,
@@ -65,17 +49,43 @@ export function useExamSubmission({
           latestAttempt = subRes.attempt;
           setActiveAttempt(subRes.attempt);
         }
+        setSubmissionError(null);
       } catch (err) {
-        console.warn('Could not persist module submission:', err?.message || err);
+        const message = err?.message || 'Could not save your module submission. Please check your connection and retry.';
+        console.warn('Could not persist module submission:', message);
+        setSubmissionError({ moduleId, reason, answers, message });
+        return { ok: false, error: message };
+      } finally {
+        setIsSubmitting(false);
       }
     }
+
+    setModuleStatuses((previous) => {
+      const next = {
+        ...previous,
+        [moduleId]: { reason, completedAt: new Date().toISOString() },
+      };
+      attemptService.saveModuleStatuses(currentTest, next);
+      return next;
+    });
+
+    const nextSubmittedMap = {
+      ...submittedResponses,
+      [moduleId]: {
+        answers,
+        score: score ?? null,
+        maxScore: maxScore ?? null,
+        submittedAt: new Date().toISOString(),
+      },
+    };
+    setSubmittedResponses(nextSubmittedMap);
 
     if (hasNext) {
       const upcoming = seq[currentIndex + 1];
       setExamFlow((prev) => (prev ? { ...prev, index: currentIndex + 1 } : prev));
       setNextModule(upcoming);
       setScreen('transition');
-      return;
+      return { ok: true };
     }
 
     if (latestAttempt?.id) {
@@ -124,12 +134,31 @@ export function useExamSubmission({
       });
     }
     setScreen('result');
+    return { ok: true };
   };
+
+  const retrySubmission = () => {
+    if (!submissionError) return Promise.resolve({ ok: false });
+    const { moduleId, reason, answers } = submissionError;
+    return completeModule(moduleId, reason, answers);
+  };
+
+  const clearSubmissionError = () => setSubmissionError(null);
 
   const resetSubmission = () => {
     setSubmittedResponses({});
     setCompletedAttempt(null);
+    setSubmissionError(null);
+    setIsSubmitting(false);
   };
 
-  return { completedAttempt, completeModule, resetSubmission };
+  return {
+    completedAttempt,
+    submissionError,
+    isSubmitting,
+    completeModule,
+    retrySubmission,
+    clearSubmissionError,
+    resetSubmission,
+  };
 }

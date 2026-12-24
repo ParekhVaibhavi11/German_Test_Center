@@ -1,19 +1,19 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env.js';
-import { checkDbConnection } from './config/db.js';
-import authRoutes from './modules/auth/auth.routes.js';
-import adminRoutes from './modules/admin/admin.routes.js';
-import libraryRoutes from './modules/library/library.routes.js';
-import { errorHandler } from './middleware/errorHandler.js';
-import { apiLimiter } from './middleware/rateLimiter.js';
-import { requestId } from './middleware/requestId.js';
-import teacherRoutes from './modules/teacher/teacher.routes.js';
-import studentRoutes from './modules/student/student.routes.js';
-import sessionsRoutes from './modules/sessions/sessions.routes.js';
-import attemptsRoutes from './modules/attempts/attempts.routes.js';
-import notificationsRoutes from './modules/notifications/notifications.routes.js';
+import { env } from './core/config/env.js';
+import { checkDbConnection } from './core/config/db.js';
+import authRoutes from './features/auth/index.js';
+import adminRoutes from './features/admin/index.js';
+import libraryRoutes from './features/library/index.js';
+import { errorHandler } from './core/middleware/errorHandler.js';
+import { apiLimiter } from './core/middleware/rateLimiter.js';
+import { requestId } from './core/middleware/requestId.js';
+import teacherRoutes from './features/teacher/index.js';
+import studentRoutes from './features/student/index.js';
+import sessionsRoutes from './features/sessions/index.js';
+import attemptsRoutes from './features/attempts/index.js';
+import notificationsRoutes from './features/notifications/index.js';
 
 const app = express();
 

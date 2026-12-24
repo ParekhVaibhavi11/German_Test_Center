@@ -1,0 +1,107 @@
+import { pool } from '../../../core/config/db.js';
+
+function toSlug(name) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export async function listCategories(_req, res) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT c.*, COUNT(t.id)::int AS test_count
+       FROM test_categories c
+       LEFT JOIN test_papers t ON t.category_id = c.id
+       GROUP BY c.id
+       ORDER BY c.level ASC, c.id ASC`
+    );
+    return res.json({ categories: rows });
+  } catch (err) {
+    console.error('List categories error:', err);
+    return res.status(500).json({ error: 'Failed to load categories' });
+  }
+}
+
+export async function createCategory(req, res) {
+  try {
+    const { level, name } = req.body;
+    if (!level?.trim() || !name?.trim()) {
+      return res.status(400).json({ error: 'Level and category name are required' });
+    }
+    const slug = toSlug(name);
+    const { rows } = await pool.query(
+      `INSERT INTO test_categories (level, name, slug)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [level.trim().toUpperCase(), name.trim(), slug]
+    );
+    return res.status(201).json({ category: rows[0] });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Category already exists for this level' });
+    }
+    console.error('Create category error:', err);
+    return res.status(500).json({ error: 'Failed to create category' });
+  }
+}
+
+export async function updateCategory(req, res) {
+  try {
+    const { id } = req.params;
+    const { name, level } = req.body;
+    const slug = name ? toSlug(name) : null;
+    const { rows } = await pool.query(
+      `UPDATE test_categories
+       SET name = COALESCE($1, name),
+           slug = COALESCE($2, slug),
+           level = COALESCE($3, level)
+       WHERE id = $4
+       RETURNING *`,
+      [name?.trim() ?? null, slug, level ?? null, id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+    return res.json({ category: rows[0] });
+  } catch (err) {
+    console.error('Update category error:', err);
+    return res.status(500).json({ error: 'Failed to update category' });
+  }
+}
+
+export async function deleteCategory(req, res) {
+  try {
+    const { id } = req.params;
+    await pool.query('DELETE FROM test_categories WHERE id = $1', [id]);
+    return res.json({ message: 'Category deleted' });
+  } catch (err) {
+    console.error('Delete category error:', err);
+    return res.status(500).json({ error: 'Failed to delete category' });
+  }
+}
+
+export async function assignCategoryTests(req, res) {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const { testIds = [] } = req.body;
+    await client.query('BEGIN');
+    await client.query('UPDATE test_papers SET category_id = NULL WHERE category_id = $1', [id]);
+    if (Array.isArray(testIds) && testIds.length > 0) {
+      await client.query(
+        'UPDATE test_papers SET category_id = $1, updated_at = NOW() WHERE id = ANY($2::varchar[])',
+        [id, testIds]
+      );
+    }
+    await client.query('COMMIT');
+    return res.json({ message: 'Tests assigned to category' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Assign category tests error:', err);
+    return res.status(500).json({ error: 'Failed to assign tests' });
+  } finally {
+    client.release();
+  }
+}

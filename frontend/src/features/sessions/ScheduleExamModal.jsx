@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarClock, Upload } from 'lucide-react';
 import Modal from '../../components/common/Modal.jsx';
-import { apiRequest } from '../../services/api.js';
-import { createExamSession, fetchLibraryPapers } from '../../services/api/sessions.api.js';
+import { apiRequest } from '../../shared/api/api.js';
+import { createExamSession, fetchLibraryPapers } from '../../shared/api/sessions.api.js';
 import ModuleDurationsEditor, {
   extractDurationsFromFiles,
   sumDurations,

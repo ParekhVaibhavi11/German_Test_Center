@@ -11,7 +11,7 @@ import {
   Save,
   ShieldCheck,
 } from 'lucide-react';
-import { apiClient } from '../../services/apiClient.js';
+import { apiClient } from '../../shared/api/apiClient.js';
 import Modal from '../../components/common/Modal.jsx';
 
 function getInitials(name = '') {

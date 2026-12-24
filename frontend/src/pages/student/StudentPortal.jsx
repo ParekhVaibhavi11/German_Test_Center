@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import StudentDashboardView from './StudentDashboardPage.jsx';
-import StudentCoursesView from './StudentCoursesPage.jsx';
 import StudentTestLibraryView from './StudentPracticeLibraryPage.jsx';
 import StudentAssignedExamsView from './StudentAssignedExamsPage.jsx';
 import StudentResultsView from './StudentResultsPage.jsx';
@@ -13,29 +11,6 @@ export default function StudentPortal({ user, onUserUpdated, section, navigateTo
 
   const renderContent = () => {
     switch (section) {
-      case 'dashboard':
-        return (
-          <StudentDashboardView
-            user={user}
-            tests={tests}
-            onSelectTest={onSelectTest}
-            onNavigate={navigateTo}
-            onOpenLevel={(lvl) => {
-              setPracticeLevel(lvl);
-              navigateTo('practice');
-            }}
-          />
-        );
-      case 'courses':
-        return (
-          <StudentCoursesView
-            onOpenLevel={(lvl) => {
-              setPracticeLevel(lvl);
-              navigateTo('practice');
-            }}
-            onNavigate={navigateTo}
-          />
-        );
       case 'assigned':
         return (
           <StudentAssignedExamsView

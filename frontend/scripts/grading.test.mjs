@@ -7,7 +7,7 @@ import { answerStorageKey } from '../src/utils/storage.js';
 import { answerKeyProblems, parseJsonText, readJsonFile, textProblems, validateTest } from './package-checks.mjs';
 
 const testsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'tests');
-const UNIT = 'Unit 1';
+const UNIT = 'A1-unit 1';
 const unitJson = (relative) => readJsonFile(path.join(testsDir, UNIT, relative));
 
 // Official answers transcribed by hand from the original sources, keyed by question text instead of
@@ -84,7 +84,8 @@ const WRONG_TYPED = {
 function loadUnit1() {
   const config = unitJson('config.json');
   const writingAnswers = unitJson('writing/answers.json');
-  const scoped = (exam, extra) => ({ ...exam, ...extra, id: `${UNIT}-${exam.id}` });
+  const storageId = config.id || UNIT;
+  const scoped = (exam, extra) => ({ ...exam, ...extra, id: `${storageId}-${exam.id}` });
   return {
     ...config,
     config,

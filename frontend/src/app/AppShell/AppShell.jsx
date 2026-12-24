@@ -7,7 +7,7 @@ import PortalHeader from './Header/PortalHeader.jsx';
 import PortalSidebar from './Sidebar/PortalSidebar.jsx';
 import { getNavigation } from './navigation/index.js';
 import { usePortalShell } from './hooks/usePortalShell.js';
-import '../../styles/portal.css';
+import '../../shared/styles/portal.css';
 
 const portals = { admin: AdminPortal, teacher: TeacherPortal, student: StudentPortal };
 

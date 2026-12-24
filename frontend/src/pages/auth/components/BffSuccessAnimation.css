@@ -1,0 +1,159 @@
+/* Smooth authentication loader & success modal (adapted from BFF-IELTS-CBT-1) */
+.bff-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 1.25rem;
+  animation: bffBackdropIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.bff-modal-card {
+  position: relative;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, rgba(226, 232, 240, 0.9));
+  border-radius: 24px;
+  padding: 2.5rem 2.25rem 2.25rem;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow:
+    0 20px 45px -10px rgba(15, 23, 42, 0.2),
+    0 0 0 1px rgba(0, 0, 0, 0.04);
+  animation: bffCardIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  overflow: hidden;
+}
+
+.bff-card-ambient {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 180px;
+  background: radial-gradient(circle, rgb(var(--brand-light-rgb, 99 102 241) / 0.16) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.bff-loader-icon-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 1.5rem;
+}
+
+.bff-loader-svg {
+  width: 64px;
+  height: 64px;
+  display: block;
+}
+
+.bff-circle-track {
+  stroke: var(--color-border, #f1f5f9);
+}
+
+.bff-circle-spin {
+  stroke: var(--brand-mid, #4f46e5);
+  stroke-dasharray: 145;
+  stroke-dashoffset: 100;
+  stroke-linecap: round;
+  transform-origin: center;
+  animation:
+    bffSpinnerRotate 0.75s linear infinite,
+    bffCircleToSuccess 0.45s ease-out 0.65s forwards;
+}
+
+.bff-check-path {
+  stroke: #10b981;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: bffDrawCheck 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.8s forwards;
+}
+
+.bff-brand-logo-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+  width: 100%;
+  max-width: 240px;
+}
+
+.bff-brand-logo-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  animation: bffLogoEntrance 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+
+.bff-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.5rem 1.15rem;
+  background-color: var(--color-success-soft, #f0fdf4);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  border-radius: 9999px;
+  color: var(--color-success, #166534);
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0;
+  transform: scale(0.94);
+  animation: bffBadgeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.9s forwards;
+}
+
+.bff-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+}
+
+@keyframes bffBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bffCardIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bffSpinnerRotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes bffCircleToSuccess {
+  to {
+    stroke: #10b981;
+    stroke-dasharray: 145;
+    stroke-dashoffset: 0;
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes bffDrawCheck {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes bffLogoEntrance {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bffBadgeIn {
+  to { opacity: 1; transform: scale(1); }
+}

@@ -15,7 +15,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../../services/api.js';
+import { apiRequest } from '../../shared/api/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';

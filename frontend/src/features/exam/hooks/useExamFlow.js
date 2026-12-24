@@ -14,10 +14,13 @@ export function useExamFlow(authUser) {
   const [moduleStatuses, setModuleStatuses] = useState({});
   const [examFlow, setExamFlow] = useState(null);
   const [nextModule, setNextModule] = useState(null);
-  const [portalSection, setPortalSection] = useState('dashboard');
+  const [portalSection, setPortalSection] = useState('practice');
   const [portalReturnKey, setPortalReturnKey] = useState(0);
   const { activeAttempt, setActiveAttempt, startAttempt, handleExamWarning } = useExamAttempt();
-  const { completedAttempt, completeModule, resetSubmission } = useExamSubmission({
+  const {
+    completedAttempt, submissionError, isSubmitting, completeModule,
+    retrySubmission, clearSubmissionError, resetSubmission,
+  } = useExamSubmission({
     currentTest, examFlow, studentProfile, authUser, activeAttempt, setActiveAttempt,
     setModuleStatuses, setExamFlow, setNextModule, setScreen,
   });
@@ -35,7 +38,7 @@ export function useExamFlow(authUser) {
   const exitToLibrary = () => returnToPortal(examFlow?.mode === 'exam' ? 'assigned' : 'practice');
   const returnFromResult = () => {
     resetSubmission();
-    returnToPortal('dashboard');
+    returnToPortal('practice');
   };
 
   const startSelectedTest = async (testId, targetModule = null, options = {}) => {
@@ -149,8 +152,9 @@ export function useExamFlow(authUser) {
 
   return {
     screen, setScreen, studentProfile, pendingModule, initialTestId, currentTest, loadingTestId,
-    moduleStatuses, activeAttempt, completedAttempt, examFlow, nextModule, portalSection,
-    portalReturnKey, startSelectedTest, saveProfile, updateProfile, proceed, startNext,
-    exitToLibrary, returnFromResult, handleExamWarning, completeModule,
+    moduleStatuses, activeAttempt, completedAttempt, submissionError, isSubmitting, examFlow,
+    nextModule, portalSection, portalReturnKey, startSelectedTest, saveProfile, updateProfile,
+    proceed, startNext, exitToLibrary, returnFromResult, handleExamWarning, completeModule,
+    retrySubmission, clearSubmissionError,
   };
 }

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { isAnyModalOpen } from '../components/common/RefreshButton';
 import { testService } from '../services/testService';
-import { apiRequest, getAuthToken, setAuthToken } from '../services/api';
+import { apiRequest, getAuthToken, setAuthToken } from '../shared/api/api';
 import AuthPage from '../pages/auth/AuthPage';
 import AppShell from './AppShell/AppShell.jsx';
 import ExamWorkspace from '../features/exam/ExamWorkspace.jsx';

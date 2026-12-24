@@ -1,0 +1,152 @@
+import { pool } from '../../../core/config/db.js';
+
+export async function getCourseLevel(userId) {
+  const { rows } = await pool.query(
+    'SELECT course_level FROM users WHERE id = $1',
+    [userId]
+  );
+  return rows[0]?.course_level;
+}
+
+export async function listBatchLevels(userId) {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT b.level
+     FROM batches b
+     INNER JOIN batch_members bm ON bm.batch_id = b.id
+     WHERE bm.user_id = $1
+       AND bm.member_role = 'student'
+       AND b.is_active = TRUE`,
+    [userId]
+  );
+  return rows.map((row) => row.level);
+}
+
+export async function listCategories(allowedLevels, level) {
+  const params = [];
+  const conditions = [];
+  if (allowedLevels) {
+    params.push(allowedLevels);
+    conditions.push(`level = ANY($${params.length}::text[])`);
+  }
+  if (level) {
+    params.push(level);
+    conditions.push(`level = $${params.length}`);
+  }
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const { rows } = await pool.query(
+    `SELECT id, level, name, slug
+     FROM test_categories
+     ${where}
+     ORDER BY level ASC, name ASC`,
+    params
+  );
+  return rows;
+}
+
+export async function listPapers(allowedLevels, { status, level, categoryId, q }) {
+  const conditions = [];
+  const params = [];
+
+  if (allowedLevels) {
+    conditions.push(`tp.status = 'published'`);
+    params.push(allowedLevels);
+    conditions.push(`tp.level = ANY($${params.length}::text[])`);
+  } else if (status && ['draft', 'published', 'archived'].includes(status)) {
+    params.push(status);
+    conditions.push(`tp.status = $${params.length}`);
+  }
+
+  if (level) {
+    params.push(level);
+    conditions.push(`tp.level = $${params.length}`);
+  }
+
+  if (categoryId) {
+    params.push(Number(categoryId));
+    conditions.push(`tp.category_id = $${params.length}`);
+  }
+
+  if (q?.trim()) {
+    params.push(`%${q.trim().toLowerCase()}%`);
+    conditions.push(`(LOWER(tp.name) LIKE $${params.length} OR LOWER(tp.id) LIKE $${params.length})`);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const { rows } = await pool.query(
+    `SELECT tp.*, tc.name AS category_name, tc.slug AS category_slug
+     FROM test_papers tp
+     LEFT JOIN test_categories tc ON tc.id = tp.category_id
+     ${whereClause}
+     ORDER BY tp.updated_at DESC`,
+    params
+  );
+  return rows;
+}
+
+export async function getCounts() {
+  const { rows } = await pool.query(
+    `SELECT
+       COUNT(*)::int AS all,
+       COUNT(*) FILTER (WHERE status = 'draft')::int AS draft,
+       COUNT(*) FILTER (WHERE status = 'published')::int AS published,
+       COUNT(*) FILTER (WHERE status = 'archived')::int AS archived
+     FROM test_papers`
+  );
+  return rows[0];
+}
+
+export async function getDetails(id) {
+  const { rows } = await pool.query(
+    `SELECT tp.*, tc.name AS category_name
+     FROM test_papers tp
+     LEFT JOIN test_categories tc ON tc.id = tp.category_id
+     WHERE tp.id = $1`,
+    [id]
+  );
+  return rows[0];
+}
+
+export async function getCorrections(id) {
+  const { rows } = await pool.query(
+    'SELECT * FROM question_corrections WHERE test_id = $1 ORDER BY updated_at DESC',
+    [id]
+  );
+  return rows;
+}
+
+export async function getPaper(id) {
+  const { rows } = await pool.query(
+    'SELECT id, name, level, status FROM test_papers WHERE id = $1',
+    [id]
+  );
+  return rows[0];
+}
+
+export async function hasAssignment(userId, id) {
+  const { rows } = await pool.query(
+    `SELECT 1
+     FROM exam_sessions es
+     INNER JOIN batch_members bm
+       ON bm.batch_id = es.batch_id AND bm.user_id = $1 AND bm.member_role = 'student'
+     WHERE es.paper_id = $2
+       AND es.status <> 'cancelled'
+       AND es.is_active = TRUE
+     LIMIT 1`,
+    [userId, id]
+  );
+  return rows.length > 0;
+}
+
+export async function getBundleCorrections(id) {
+  const { rows } = await pool.query(
+    'SELECT module, question_id, correction_json FROM question_corrections WHERE test_id = $1',
+    [id]
+  );
+  return rows;
+}
+
+export async function getPaperName(id) {
+  const { rows } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+  return rows[0]?.name || '';
+}

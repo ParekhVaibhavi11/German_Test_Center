@@ -1,0 +1,92 @@
+# Database Schema — BFF German CBT
+
+Raw PostgreSQL managed via sequential SQL migrations in `backend/src/db/migrations/`.
+
+## Migrations
+
+| File | Purpose |
+| --- | --- |
+| `001_init.sql` | Core tables (`users`, `otp_tokens`, `batches`, `batch_members`, `test_categories`, `tests`, `exam_sessions`, `attempts`) + default A1/A2 categories |
+| `002_user_profile_fields.sql` | Additional user profile fields |
+| `003_user_manage_fields.sql` | Additional admin user management fields |
+| `004_batch_timing.sql` | Batch timing/schedule columns |
+| `005_test_papers_hybrid.sql` | `test_papers`, `question_corrections`, plus `paper_id` FKs on `exam_sessions` and `attempts` |
+| `006_flexible_levels.sql` | Flexible level constraints |
+| `010_user_course_level.sql` | Optional `users.course_level` (`A1` \| `A2`) for individual student course priority |
+| `011_notifications.sql` | `notifications` and `notification_reads` tables for admin-to-student/teacher announcements |
+| `012_add_b1_level.sql` | Expands `users.course_level` check to `('A1', 'A2', 'B1')` and seeds default `B1` categories |
+| `013_role_change_reason.sql` | Admin-only `role_change_reason`, `role_changed_at`, and `role_changed_by` columns on `users` |
+| `014_user_targeted_notifications.sql` | Nullable `notifications.target_user_id` column + partial index for user-targeted notifications |
+| `015_batch_management_redesign.sql` | `branches`, `teacher_branches`, `batch_courses`, `batch_member_courses`, `batch_schedules`, `batch_audit_logs`, plus `users.branch_id` and `batches.branch_id/capacity/status/archived_at` |
+| `016_attempt_revisions.sql` | `attempt_revisions` table storing non-destructive student revision answers, revealed question locks, and revised scores |
+
+## Core Tables (Verified from `001_init.sql` & `005_test_papers_hybrid.sql`)
+
+### `users`
+- `id` (SERIAL PK), `name`, `email` (UNIQUE), `password_hash`
+- `role` (`student` | `teacher` | `admin`, default `student`), `course_level` (`A1` | `A2` | `B1` | NULL)
+- `status` (`pending` | `approved` | `rejected`, default `pending`)
+- `is_verified` (BOOLEAN), `created_at`, `updated_at`
+- `role_change_reason`, `role_changed_at`, `role_changed_by` (admin-only audit fields for `student ↔ teacher` role changes)
+- *(Additional profile/manage columns added in migrations `002`–`003`)*
+
+### `otp_tokens`
+- `id` (SERIAL PK), `user_id` (FK → `users.id` CASCADE)
+- `purpose` (`email_verification` | `password_reset`)
+- `otp_hash`, `expires_at`, `used_at`, `created_at`
+
+### `batches`
+- `id` (SERIAL PK), `name`, `level`, `description`, `is_active`, `created_at`
+- *(Timing columns added in `004_batch_timing.sql`)*
+
+### `batch_members`
+- Composite PK: `(batch_id, user_id)`
+- `batch_id` (FK → `batches.id` CASCADE), `user_id` (FK → `users.id` CASCADE)
+- `member_role` (`student` | `teacher`), `assigned_at`
+
+### `test_categories`
+- `id` (SERIAL PK), `level`, `name`, `slug`, `created_at`
+- UNIQUE `(level, slug)`
+
+### `test_papers` (Hybrid storage)
+- `id` (VARCHAR(120) PK), `name`, `level`, `category_id` (FK → `test_categories.id`)
+- `status` (`draft` | `published` | `archived`)
+- `package_hash`, `audio_seconds`, `validation` (JSONB), `replaces_test_id` (self-FK)
+- `created_by` (FK → `users.id`), `created_at`, `updated_at`
+
+### `question_corrections`
+- `id` (SERIAL PK), `test_id` (FK → `test_papers.id` CASCADE), `module`, `question_id`
+- `correction_json` (JSONB), `updated_by` (FK → `users.id`), `updated_at`
+- UNIQUE `(test_id, module, question_id)`
+
+### `tests` (Legacy/DB-stored tests)
+- `id`, `title`, `level`, `category_id`, `status`, `config_json`, `modules_json`, `answers_json`, `media_dir`, `created_by`, timestamps
+
+### `exam_sessions`
+- `id` (SERIAL PK), `test_id` (FK → `tests.id`), `paper_id` (FK → `test_papers.id`), `batch_id` (FK → `batches.id`)
+- `title`, `start_time`, `end_time`, `duration_minutes`, `is_active`, `created_at`
+
+### `attempts`
+- `id` (SERIAL PK), `user_id` (FK → `users.id`), `test_id` (FK → `tests.id`), `paper_id` (FK → `test_papers.id`), `session_id` (FK → `exam_sessions.id`)
+- `mode` (`exam` | `practice`), `status` (`in_progress` | `submitted` | `pending_review` | `graded`)
+- `responses_json`, `objective_score`, `objective_max`, `writing_score`, `writing_max`, `writing_feedback`
+- `graded_by` (FK → `users.id`), `graded_at`, `started_at`, `submitted_at`
+
+## Relationships Overview
+
+```
+users 1──* otp_tokens
+users *──* batches (via batch_members)
+batches 1──* exam_sessions
+test_categories 1──* test_papers
+test_papers 1──* question_corrections
+test_papers 1──* exam_sessions (paper_id)
+test_papers 1──* attempts (paper_id)
+users 1──* attempts
+exam_sessions 1──* attempts
+```
+
+## Migration Strategy
+
+- Add new numbered `.sql` files in `backend/src/db/migrations/` (never edit already-applied migrations).
+- Run `npm run migrate` inside `backend/`.

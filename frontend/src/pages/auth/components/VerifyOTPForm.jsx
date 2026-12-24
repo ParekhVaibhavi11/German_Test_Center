@@ -1,0 +1,55 @@
+import React from 'react';
+import { ShieldCheck } from 'lucide-react';
+import OtpInput from './OtpInput.jsx';
+
+export default function VerifyOTPForm({
+  maskedEmail,
+  otp,
+  setOtp,
+  loading,
+  resendTimer,
+  onSubmit,
+  onResend,
+  onBack,
+}) {
+  return (
+    <form onSubmit={onSubmit}>
+      <div className="auth-otp-shield">
+        <ShieldCheck size={24} />
+      </div>
+      <h1 className="auth-title">Email Verification</h1>
+      <p className="auth-subtitle">We&apos;ve sent a 6-digit OTP to {maskedEmail}</p>
+
+      <div className="auth-field">
+        <label style={{ textAlign: 'center' }}>6-Digit OTP</label>
+        <OtpInput
+          value={otp}
+          onChange={setOtp}
+          onComplete={(code) => {
+            if (!loading) onSubmit(null, code);
+          }}
+          disabled={loading}
+          idPrefix="verify-otp"
+        />
+      </div>
+
+      <button type="submit" className="auth-submit-btn" disabled={loading || otp.length < 6}>
+        {loading ? 'Verifying...' : 'Verify & Continue'}
+      </button>
+
+      <div className="auth-otp-footer">
+        <button
+          type="button"
+          className="auth-link-btn"
+          disabled={resendTimer > 0}
+          onClick={onResend}
+        >
+          {resendTimer > 0 ? `Resend Code (${resendTimer}s)` : 'Resend Code'}
+        </button>
+        <button type="button" className="auth-link-btn" onClick={onBack}>
+          Back to Login
+        </button>
+      </div>
+    </form>
+  );
+}

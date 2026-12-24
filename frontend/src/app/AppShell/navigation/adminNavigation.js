@@ -26,12 +26,12 @@ const NAV_GROUPS = [
     ],
   },
   {
-    label: 'HISTORY',
-    items: [{ id: 'history', label: 'Exam history', icon: History }],
+    label: 'PRACTICE',
+    items: [{ id: 'history', label: 'Practice history', icon: History }],
   },
   {
     label: 'ACCOUNT',
-    items: [{ id: 'profile', label: 'My profile', icon: User }],
+    items: [{ id: 'profile', label: 'Profile', icon: User }],
   },
 ];
 

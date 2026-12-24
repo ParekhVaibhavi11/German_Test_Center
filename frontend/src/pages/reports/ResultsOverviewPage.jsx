@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, FileCheck2 } from 'lucide-react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { fetchAllResults, fetchAttemptDetail } from '../../services/api/attempts.api.js';
+import { fetchAllResults, fetchAttemptDetail } from '../../shared/api/attempts.api.js';
 import AttemptResultPage from './AttemptResultPage.jsx';
 
 function formatDateTime(value) {

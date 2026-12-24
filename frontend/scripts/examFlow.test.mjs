@@ -135,18 +135,30 @@ test('one submission per completion, direct answers, saved writing, transition a
   assert.equal(render().completedAttempt.responses_json.writing.answers.part2, 'Text');
   assert.equal(render().screen, 'result');
   render().returnFromResult();
-  assert.equal(render().portalSection, 'dashboard');
+  assert.equal(render().portalSection, 'practice');
   assert.equal(render().activeAttempt, null);
 });
 
-test('existing failed save policy permits transition and result without retry', async t => {
+test('failed save blocks transition and result until retry succeeds', async t => {
   const warnings = t.mock.method(console, 'warn', () => {});
   fixture.submit = () => { throw new Error('offline'); };
   await render().startSelectedTest('sample');
-  await render().completeModule('reading', 'done');
+  const firstAttempt = await render().completeModule('reading', 'done', { 1: 'ja' });
+  assert.equal(firstAttempt.ok, false);
+  assert.equal(render().screen, 'reading');
+  assert.equal(render().submissionError.moduleId, 'reading');
+  assert.equal(render().submissionError.message, 'offline');
+  assert.equal(attemptService.getModuleStatuses(fixture.paper).reading, undefined);
+
+  // Retry succeeds and advances to transition
+  fixture.submit = (id, data) => {
+    submissions.push({ id, ...data });
+    return { attempt: { id } };
+  };
+  const retryRes = await render().retrySubmission();
+  assert.equal(retryRes.ok, true);
   assert.equal(render().screen, 'transition');
-  await render().startSelectedTest('sample', 'writing');
-  await render().completeModule('writing', 'done', { part2: 'Text' });
-  assert.equal(render().screen, 'result');
-  assert.equal(warnings.mock.callCount(), 2);
+  assert.equal(render().submissionError, null);
+  assert.equal(attemptService.getModuleStatuses(fixture.paper).reading.reason, 'done');
+  assert.equal(warnings.mock.callCount(), 1);
 });

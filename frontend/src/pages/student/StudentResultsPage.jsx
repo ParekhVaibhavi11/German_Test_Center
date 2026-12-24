@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, ChevronRight, FileCheck2 } from 'lucide-react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { fetchAttemptDetail, fetchMyAttempts } from '../../services/api/attempts.api.js';
+import { fetchAttemptDetail, fetchMyAttempts } from '../../shared/api/attempts.api.js';
 import AttemptResultPage from '../reports/AttemptResultPage.jsx';
 import StudentPaperReviewPage from './StudentPaperReviewPage.jsx';
 
@@ -101,7 +101,7 @@ export default function StudentResultsView() {
             <FileCheck2 size={20} />
           </div>
           <div>
-            <h1 className="portal-page-title">My results</h1>
+            <h1 className="portal-page-title">Results</h1>
             <p className="portal-page-sub">Your completed exams and full practice test attempts</p>
           </div>
         </div>

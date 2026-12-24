@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import TeacherDashboardView from './TeacherDashboardPage.jsx';
 import TeacherBatchesView from './TeacherBatchesPage.jsx';
 import TeacherStudentsView from './TeacherStudentsPage.jsx';
 import TestLibraryView from '../admin/TestLibraryPage.jsx';
@@ -15,8 +14,6 @@ export default function TeacherPortal({ user, onUserUpdated, section, navigateTo
 
   const renderContent = () => {
     switch (section) {
-      case 'dashboard':
-        return <TeacherDashboardView user={user} onNavigate={navigateTo} />;
       case 'batches':
         return (
           <TeacherBatchesView

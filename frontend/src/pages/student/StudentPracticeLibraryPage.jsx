@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Headphones, PenLine, SpellCheck } from 'lucide-react';
-import { apiRequest } from '../../services/api.js';
+import { apiRequest } from '../../shared/api/api.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 
 const MODULE_META = {
@@ -102,7 +102,7 @@ export default function StudentTestLibraryView({
     <div className="portal-panel">
       <div className="portal-page-header">
         <div>
-          <h1 className="portal-page-title">Practice Area</h1>
+          <h1 className="portal-page-title">Practice</h1>
           <p className="portal-page-sub">
             Practice a section or complete all modules. Categories stay synced with Admin.
           </p>

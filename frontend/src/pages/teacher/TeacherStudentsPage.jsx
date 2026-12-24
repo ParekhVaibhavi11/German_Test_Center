@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { apiRequest } from '../../services/api.js';
+import { apiRequest } from '../../shared/api/api.js';
 
 export default function TeacherStudentsView({ initialBatchId = '' }) {
   const [batches, setBatches] = useState([]);

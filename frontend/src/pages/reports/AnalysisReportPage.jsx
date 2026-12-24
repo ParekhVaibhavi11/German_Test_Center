@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Award, BarChart3, CalendarClock, Layers, Printer, Users } from 'lucide-react';
-import { fetchAttemptsAnalysis } from '../../services/api/attempts.api.js';
+import { fetchAttemptsAnalysis } from '../../shared/api/attempts.api.js';
 
 function getCurrentMonth() {
   const now = new Date();
