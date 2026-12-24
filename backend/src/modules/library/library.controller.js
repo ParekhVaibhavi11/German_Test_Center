@@ -420,6 +420,85 @@ export async function archivePaper(req, res) {
   }
 }
 
+export async function bulkLibraryAction(req, res) {
+  try {
+    const { ids, action, durations } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: 'Select at least one test paper' });
+    }
+    if (!['publish', 'unpublish', 'archive', 'update_durations'].includes(action)) {
+      return res.status(400).json({ error: 'Invalid bulk action' });
+    }
+    if (action === 'update_durations' && (!durations || typeof durations !== 'object')) {
+      return res.status(400).json({ error: 'durations object is required' });
+    }
+
+    const uniqueIds = [...new Set(ids.map((v) => String(v || '').trim()).filter(Boolean))];
+    const succeeded = [];
+    const failed = [];
+
+    for (const id of uniqueIds) {
+      try {
+        const { rows: existing } = await pool.query('SELECT id, name FROM test_papers WHERE id = $1', [id]);
+        if (existing.length === 0) {
+          failed.push({ id, error: 'Test paper not found' });
+          continue;
+        }
+        const paper = existing[0];
+
+        if (action === 'publish') {
+          const dirPath = await resolvePaperDir(id, paper.name || '');
+          const validation = await validatePackage(dirPath);
+          if (!validation.passed) {
+            failed.push({ id, name: paper.name, error: 'Package validation failed' });
+            continue;
+          }
+          const packageHash = await computePackageHash(dirPath);
+          const { rows } = await pool.query(
+            `UPDATE test_papers
+             SET status = 'published', package_hash = $1, validation = $2, updated_at = NOW()
+             WHERE id = $3
+             RETURNING *`,
+            [packageHash, JSON.stringify(validation), id]
+          );
+          succeeded.push(rows[0]);
+        } else if (action === 'unpublish') {
+          const { rows } = await pool.query(
+            `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
+            [id]
+          );
+          succeeded.push(rows[0]);
+        } else if (action === 'archive') {
+          const { rows } = await pool.query(
+            `UPDATE test_papers SET status = 'archived', updated_at = NOW() WHERE id = $1 RETURNING *`,
+            [id]
+          );
+          succeeded.push(rows[0]);
+        } else if (action === 'update_durations') {
+          const dirPath = await resolvePaperDir(id, paper.name || '');
+          await updatePackageDurations(dirPath, durations);
+          const { rows } = await pool.query(
+            `UPDATE test_papers SET updated_at = NOW() WHERE id = $1 RETURNING *`,
+            [id]
+          );
+          succeeded.push(rows[0]);
+        }
+      } catch (itemErr) {
+        failed.push({ id, error: itemErr.message || 'Action failed' });
+      }
+    }
+
+    return res.json({
+      succeeded,
+      failed,
+      summary: { succeeded: succeeded.length, failed: failed.length },
+    });
+  } catch (err) {
+    console.error('Bulk library action error:', err);
+    return res.status(500).json({ error: 'Failed to execute bulk library action' });
+  }
+}
+
 export async function upsertCorrection(req, res) {
   try {
     const { id, module, questionId } = req.params;

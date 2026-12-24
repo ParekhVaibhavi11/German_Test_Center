@@ -4,6 +4,7 @@ import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import BulkUploadUsersModal from '../../features/users/components/BulkUploadUsersModal.jsx';
+import BulkSelectHeader from '../../components/common/BulkSelectHeader.jsx';
 
 function getInitials(name = '') {
   return name
@@ -36,6 +37,16 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
   const [batchSearch, setBatchSearch] = useState('');
   const [approveTarget, setApproveTarget] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkModal, setBulkModal] = useState(null);
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState('');
+
+  useEffect(() => {
+    if (!bulkNotice) return undefined;
+    const t = setTimeout(() => setBulkNotice(''), 4000);
+    return () => clearTimeout(t);
+  }, [bulkNotice]);
   const [createForm, setCreateForm] = useState({
     username: '',
     name: '',
@@ -93,6 +104,116 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
         (u.username || '').toLowerCase().includes(q)
     );
   }, [users, debouncedSearch]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleIds = useMemo(() => filteredUsers.map((u) => u.id), [filteredUsers]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const userQuickSelectOptions = [
+    { id: 'all', label: 'All', onSelect: () => setSelectedIds(visibleIds) },
+    { id: 'none', label: 'None', onSelect: () => setSelectedIds([]) },
+    {
+      id: 'pending',
+      label: 'Pending',
+      onSelect: () =>
+        setSelectedIds(filteredUsers.filter((u) => u.status === 'pending').map((u) => u.id)),
+    },
+    {
+      id: 'approved',
+      label: 'Approved',
+      onSelect: () =>
+        setSelectedIds(filteredUsers.filter((u) => u.status === 'approved').map((u) => u.id)),
+    },
+    {
+      id: 'student',
+      label: 'Students',
+      onSelect: () =>
+        setSelectedIds(filteredUsers.filter((u) => u.role === 'student').map((u) => u.id)),
+    },
+    {
+      id: 'teacher',
+      label: 'Teachers',
+      onSelect: () =>
+        setSelectedIds(filteredUsers.filter((u) => u.role === 'teacher').map((u) => u.id)),
+    },
+  ];
+
+  const handleBulkSubmit = async (e) => {
+    e.preventDefault();
+    if (!bulkModal || selectedIds.length === 0) return;
+
+    if (!bulkModal.confirmStep) {
+      if (bulkModal.action === 'assign_batches' && (!bulkModal.batchIds || bulkModal.batchIds.length === 0)) {
+        setError('Select at least one batch.');
+        return;
+      }
+      setError('');
+      setBulkModal({ ...bulkModal, confirmStep: true });
+      return;
+    }
+
+    setBulkSaving(true);
+    setError('');
+    setBulkNotice('');
+    try {
+      const res = await apiRequest('/admin/users/bulk-action', {
+        method: 'POST',
+        body: JSON.stringify({
+          userIds: selectedIds,
+          action: bulkModal.action,
+          role: bulkModal.role,
+          courseLevel: bulkModal.courseLevel,
+          batchIds: bulkModal.batchIds,
+          mode: bulkModal.mode,
+          reason: bulkModal.reason,
+        }),
+      });
+      const okCount = res.summary?.succeeded ?? 0;
+      const failCount = res.summary?.failed ?? 0;
+      const failDetails =
+        failCount > 0
+          ? ` (${failCount} skipped: ${res.failed.map((f) => f.error).slice(0, 2).join('; ')})`
+          : '';
+      let summaryText = `Updated ${okCount} user(s)`;
+      if (bulkModal.action === 'approve') {
+        summaryText = `Approved ${okCount} user(s) as ${bulkModal.role}${bulkModal.role === 'student' ? ` (${bulkModal.courseLevel})` : ''}`;
+      } else if (bulkModal.action === 'assign_batches') {
+        const batchNames = (bulkModal.batchIds || [])
+          .map((id) => batches.find((b) => b.id === id)?.name || `#${id}`)
+          .join(', ');
+        summaryText = `${bulkModal.mode === 'replace' ? 'Replaced' : 'Added'} batches (${batchNames}) for ${okCount} user(s) — Reason: ${bulkModal.reason.trim()}`;
+      } else if (bulkModal.action === 'set_course') {
+        summaryText = `Updated course level to ${bulkModal.courseLevel} for ${okCount} student(s)`;
+      } else if (bulkModal.action === 'reject') {
+        summaryText = `Rejected / deactivated ${okCount} user(s)`;
+      }
+      setBulkNotice(`${summaryText}${failDetails}`);
+      setBulkModal(null);
+      setSelectedIds([]);
+      await loadUsers();
+    } catch (err) {
+      setError(err.message || 'Bulk action failed');
+    } finally {
+      setBulkSaving(false);
+    }
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -488,11 +609,98 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       </div>
 
       {error && <div className="auth-alert error">{error}</div>}
+      {bulkNotice && <div className="portal-alert portal-alert-success" style={{ marginBottom: 12 }}>{bulkNotice}</div>}
+
+      {selectedIds.length > 0 && (
+        <div className="portal-bulk-bar">
+          <div className="portal-bulk-bar-left">
+            <span>{selectedIds.length} selected</span>
+            {!allVisibleSelected && visibleIds.length > 0 && (
+              <button
+                type="button"
+                className="portal-btn-outline"
+                style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                onClick={() => setSelectedIds(Array.from(new Set([...selectedIds, ...visibleIds])))}
+              >
+                Select all ({visibleIds.length})
+              </button>
+            )}
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+              onClick={() => setSelectedIds([])}
+            >
+              Clear
+            </button>
+          </div>
+          <div className="portal-bulk-bar-actions">
+            <button
+              type="button"
+              className="portal-btn-primary"
+              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              onClick={() =>
+                setBulkModal({
+                  action: 'approve',
+                  role: 'student',
+                  courseLevel: 'A1',
+                })
+              }
+            >
+              <Check size={14} /> Approve
+            </button>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              onClick={() =>
+                setBulkModal({
+                  action: 'assign_batches',
+                  batchIds: [],
+                  mode: 'add',
+                  reason: '',
+                })
+              }
+            >
+              Assign Batches
+            </button>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              onClick={() =>
+                setBulkModal({
+                  action: 'set_course',
+                  courseLevel: 'A1',
+                })
+              }
+            >
+              Set Course
+            </button>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '6px 12px', fontSize: '0.8rem', color: '#b91c1c', borderColor: '#fecaca' }}
+              onClick={() => setBulkModal({ action: 'reject' })}
+            >
+              Reject / Deactivate
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="portal-card">
         <table className="portal-table">
           <thead>
             <tr>
+              <th style={{ width: 54 }}>
+                <BulkSelectHeader
+                  allSelected={allVisibleSelected}
+                  someSelected={someVisibleSelected}
+                  onToggleAll={toggleSelectAll}
+                  options={userQuickSelectOptions}
+                />
+              </th>
               <th>User</th>
               <th>Role</th>
               <th>Batches</th>
@@ -503,12 +711,26 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6}>Loading users...</td></tr>
+              <tr><td colSpan={7}>Loading users...</td></tr>
             ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={6}>No users found.</td></tr>
+              <tr><td colSpan={7}>No users found.</td></tr>
             ) : (
               filteredUsers.map((u) => (
-                <tr key={u.id} className={removingIds.includes(u.id) ? 'row-removing' : ''}>
+                <tr
+                  key={u.id}
+                  className={`${removingIds.includes(u.id) ? 'row-removing' : ''} ${
+                    selectedSet.has(u.id) ? 'row-selected' : ''
+                  }`}
+                >
+                  <td>
+                    <input
+                      type="checkbox"
+                      className="portal-bulk-checkbox"
+                      checked={selectedSet.has(u.id)}
+                      onChange={() => toggleSelectOne(u.id)}
+                      aria-label={`Select ${u.name}`}
+                    />
+                  </td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span className="portal-avatar">{getInitials(u.name)}</span>
@@ -1301,6 +1523,209 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                     </button>
                     <button type="submit" className="portal-btn-primary">
                       Yes, Approve
+                    </button>
+                  </div>
+                </>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
+
+      {bulkModal && (
+        <div className="portal-modal-backdrop" onClick={() => !bulkSaving && setBulkModal(null)}>
+          <div className="portal-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <h3>
+              {bulkModal.action === 'approve' && `Approve ${selectedIds.length} User(s)`}
+              {bulkModal.action === 'assign_batches' && `Assign Batches (${selectedIds.length} User(s))`}
+              {bulkModal.action === 'set_course' && `Set Course Level (${selectedIds.length} User(s))`}
+              {bulkModal.action === 'reject' && `Reject / Deactivate ${selectedIds.length} User(s)`}
+            </h3>
+            <form onSubmit={handleBulkSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {!bulkModal.confirmStep ? (
+                <>
+                  {bulkModal.action === 'approve' && (
+                    <>
+                      <div className="auth-field" style={{ marginBottom: 0 }}>
+                        <label>Role</label>
+                        <select
+                          className="auth-input"
+                          value={bulkModal.role}
+                          onChange={(e) => setBulkModal({ ...bulkModal, role: e.target.value })}
+                        >
+                          <option value="student">Student</option>
+                          <option value="teacher">Teacher</option>
+                        </select>
+                      </div>
+                      {bulkModal.role === 'student' && (
+                        <div className="auth-field" style={{ marginBottom: 0 }}>
+                          <label>Course Level</label>
+                          <select
+                            className="auth-input"
+                            value={bulkModal.courseLevel}
+                            onChange={(e) => setBulkModal({ ...bulkModal, courseLevel: e.target.value })}
+                          >
+                            <option value="A1">A1</option>
+                            <option value="A2">A2</option>
+                            <option value="B1">B1</option>
+                          </select>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {bulkModal.action === 'set_course' && (
+                    <div className="auth-field" style={{ marginBottom: 0 }}>
+                      <label>Course Level (applied to selected students)</label>
+                      <select
+                        className="auth-input"
+                        value={bulkModal.courseLevel}
+                        onChange={(e) => setBulkModal({ ...bulkModal, courseLevel: e.target.value })}
+                      >
+                        <option value="A1">A1</option>
+                        <option value="A2">A2</option>
+                        <option value="B1">B1</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {bulkModal.action === 'assign_batches' && (
+                    <>
+                      <div className="auth-field" style={{ marginBottom: 0 }}>
+                        <label>Assignment Mode</label>
+                        <select
+                          className="auth-input"
+                          value={bulkModal.mode}
+                          onChange={(e) => setBulkModal({ ...bulkModal, mode: e.target.value })}
+                        >
+                          <option value="add">Add to existing batches</option>
+                          <option value="replace">Replace existing batches</option>
+                        </select>
+                      </div>
+                      <div className="auth-field" style={{ marginBottom: 0 }}>
+                        <label>Select Batches</label>
+                        <div className="manage-modal-batches" style={{ maxHeight: 180, overflowY: 'auto' }}>
+                          {batches.map((b) => {
+                            const checked = (bulkModal.batchIds || []).includes(b.id);
+                            return (
+                              <label
+                                key={b.id}
+                                className={`manage-modal-batch-item ${checked ? 'checked' : ''}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setBulkModal((prev) => ({
+                                      ...prev,
+                                      batchIds: checked
+                                        ? prev.batchIds.filter((id) => id !== b.id)
+                                        : [...(prev.batchIds || []), b.id],
+                                    }))
+                                  }
+                                />
+                                <span>{b.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div className="auth-field" style={{ marginBottom: 0 }}>
+                        <label>Reason (sent in notification, min 5 chars) *</label>
+                        <input
+                          className="auth-input"
+                          placeholder="e.g. Moving to evening batch"
+                          value={bulkModal.reason}
+                          onChange={(e) => setBulkModal({ ...bulkModal, reason: e.target.value })}
+                          required
+                          minLength={5}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {bulkModal.action === 'reject' && (
+                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', margin: 0 }}>
+                      Selected users will be marked as rejected / deactivated. Your own admin account will not be deactivated.
+                    </p>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="portal-btn-outline"
+                      disabled={bulkSaving}
+                      onClick={() => setBulkModal(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="portal-btn-primary"
+                      disabled={bulkSaving}
+                      style={bulkModal.action === 'reject' ? { background: '#b91c1c' } : undefined}
+                    >
+                      Continue
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                      <CheckCircle2 size={18} color="var(--accent-blue)" />
+                      Are you sure you want to save these changes?
+                    </div>
+                    <p style={{ margin: '0 0 12px 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                      Review the bulk update below for <strong>{selectedIds.length} selected user(s)</strong>:
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div className="manage-modal-diff-row">
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Action</span>
+                        <strong style={{ color: bulkModal.action === 'reject' ? '#b91c1c' : 'var(--accent-blue)' }}>
+                          {bulkModal.action === 'approve' && `Approve as ${bulkModal.role}${bulkModal.role === 'student' ? ` (${bulkModal.courseLevel})` : ''}`}
+                          {bulkModal.action === 'assign_batches' && `${bulkModal.mode === 'replace' ? 'Replace' : 'Add'} Batches (${(bulkModal.batchIds || []).map((id) => batches.find((b) => b.id === id)?.name || `#${id}`).join(', ')})`}
+                          {bulkModal.action === 'set_course' && `Set Course Level → ${bulkModal.courseLevel}`}
+                          {bulkModal.action === 'reject' && 'Reject / Deactivate Accounts'}
+                        </strong>
+                      </div>
+                      <div className="manage-modal-diff-row">
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Selected Users</span>
+                        <span>{selectedIds.length} user(s)</span>
+                      </div>
+                    </div>
+                    {bulkModal.action === 'assign_batches' && bulkModal.reason?.trim() && (
+                      <div
+                        style={{
+                          marginTop: 12,
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          border: '1px solid var(--accent-blue)',
+                          background: 'rgba(37, 99, 235, 0.06)',
+                          fontSize: '0.83rem',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <strong>Batch Change Reason (Notified to Users):</strong> {bulkModal.reason.trim()}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className="portal-btn-outline"
+                      disabled={bulkSaving}
+                      onClick={() => setBulkModal({ ...bulkModal, confirmStep: false })}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      className="portal-btn-primary"
+                      disabled={bulkSaving}
+                      style={bulkModal.action === 'reject' ? { background: '#b91c1c' } : undefined}
+                    >
+                      {bulkSaving ? 'Applying...' : 'Yes, Apply Changes'}
                     </button>
                   </div>
                 </>

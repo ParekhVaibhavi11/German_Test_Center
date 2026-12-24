@@ -113,6 +113,12 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
   const [error, setError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
 
+  useEffect(() => {
+    if (!saveNotice) return undefined;
+    const t = setTimeout(() => setSaveNotice(''), 4000);
+    return () => clearTimeout(t);
+  }, [saveNotice]);
+
   // Lock background page scroll while full-size review shell is open
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;

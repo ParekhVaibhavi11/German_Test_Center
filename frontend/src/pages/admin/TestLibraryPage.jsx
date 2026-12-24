@@ -20,6 +20,7 @@ import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
+import BulkSelectHeader from '../../components/common/BulkSelectHeader.jsx';
 import ModuleDurationsEditor, {
   extractDurationsFromFiles,
 } from '../../features/library/components/ModuleDurationsEditor.jsx';
@@ -66,7 +67,23 @@ export default function TestLibraryView() {
   const [timingsPaper, setTimingsPaper] = useState(null);
   const [editDurations, setEditDurations] = useState({});
   const [editDurationModules, setEditDurationModules] = useState([]);
+  const [timingsConfirmStep, setTimingsConfirmStep] = useState(false);
   const [savingTimings, setSavingTimings] = useState(false);
+
+  // Bulk selection & actions
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkTimingsOpen, setBulkTimingsOpen] = useState(false);
+  const [bulkTimingsConfirmStep, setBulkTimingsConfirmStep] = useState(false);
+  const [bulkDurations, setBulkDurations] = useState({});
+  const [bulkConfirmAction, setBulkConfirmAction] = useState(null); // 'publish' | 'unpublish' | 'archive'
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState('');
+
+  useEffect(() => {
+    if (!bulkNotice) return undefined;
+    const t = setTimeout(() => setBulkNotice(''), 4000);
+    return () => clearTimeout(t);
+  }, [bulkNotice]);
 
   // Details modal (no hash)
   const [detailsPaper, setDetailsPaper] = useState(null);
@@ -121,6 +138,92 @@ export default function TestLibraryView() {
     });
   }, [papers, tab, levelFilter, categoryFilter, debouncedSearch]);
 
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleIds = useMemo(() => filteredPapers.map((p) => p.id), [filteredPapers]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedSet.has(id));
+  const someVisibleSelected =
+    visibleIds.some((id) => selectedSet.has(id)) && !allVisibleSelected;
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const paperQuickSelectOptions = [
+    { id: 'all', label: 'All', onSelect: () => setSelectedIds(visibleIds) },
+    { id: 'none', label: 'None', onSelect: () => setSelectedIds([]) },
+    {
+      id: 'published',
+      label: 'Published',
+      onSelect: () =>
+        setSelectedIds(filteredPapers.filter((p) => p.status === 'published').map((p) => p.id)),
+    },
+    {
+      id: 'draft',
+      label: 'Drafts',
+      onSelect: () =>
+        setSelectedIds(filteredPapers.filter((p) => p.status === 'draft').map((p) => p.id)),
+    },
+    {
+      id: 'archived',
+      label: 'Archived',
+      onSelect: () =>
+        setSelectedIds(filteredPapers.filter((p) => p.status === 'archived').map((p) => p.id)),
+    },
+  ];
+
+  const runBulkAction = async (action, extra = {}) => {
+    if (selectedIds.length === 0) return;
+    setBulkSaving(true);
+    setError('');
+    setBulkNotice('');
+    try {
+      const res = await apiRequest('/library/bulk-action', {
+        method: 'POST',
+        body: JSON.stringify({ ids: selectedIds, action, ...extra }),
+      });
+      const okCount = res.summary?.succeeded ?? 0;
+      const failCount = res.summary?.failed ?? 0;
+      const failDetails =
+        failCount > 0
+          ? ` (${failCount} skipped: ${res.failed.map((f) => `${f.name || f.id}: ${f.error}`).slice(0, 2).join('; ')})`
+          : '';
+      let summaryText = `Updated ${okCount} paper(s)`;
+      if (action === 'publish') {
+        summaryText = `Published ${okCount} paper(s)`;
+      } else if (action === 'unpublish') {
+        summaryText = `Unpublished ${okCount} paper(s) (moved to draft)`;
+      } else if (action === 'archive') {
+        summaryText = `Archived ${okCount} paper(s)`;
+      } else if (action === 'update_durations') {
+        const parts = Object.entries(extra.durations || {})
+          .map(([m, mins]) => `${m.charAt(0).toUpperCase() + m.slice(1)}: ${mins}m`)
+          .join(', ');
+        summaryText = `Updated timings (${parts}) for ${okCount} paper(s)`;
+      }
+      setBulkNotice(`${summaryText}${failDetails}`);
+      setSelectedIds([]);
+      setBulkTimingsOpen(false);
+      setBulkTimingsConfirmStep(false);
+      setBulkConfirmAction(null);
+      await loadLibrary();
+    } catch (err) {
+      setError(err.message || 'Bulk action failed');
+    } finally {
+      setBulkSaving(false);
+    }
+  };
+
   const handlePublish = async (id) => {
     setOpenMenuId(null);
     setError('');
@@ -168,6 +271,7 @@ export default function TestLibraryView() {
     setOpenMenuId(null);
     setError('');
     setTimingsPaper(paper);
+    setTimingsConfirmStep(false);
     const mods = Object.keys(paper.validation?.modules || {});
     setEditDurationModules(mods);
     setEditDurations({});
@@ -184,6 +288,10 @@ export default function TestLibraryView() {
   const handleSaveTimings = async (e) => {
     e.preventDefault();
     if (!timingsPaper) return;
+    if (!timingsConfirmStep) {
+      setTimingsConfirmStep(true);
+      return;
+    }
     setSavingTimings(true);
     setError('');
     try {
@@ -192,6 +300,11 @@ export default function TestLibraryView() {
         body: JSON.stringify({ durations: editDurations }),
       });
       setTimingsPaper(null);
+      setTimingsConfirmStep(false);
+      const parts = Object.entries(editDurations || {})
+        .map(([m, mins]) => `${m.charAt(0).toUpperCase() + m.slice(1)}: ${mins}m`)
+        .join(', ');
+      setBulkNotice(`Updated timings (${parts}) for ${timingsPaper.name}.`);
       loadLibrary();
     } catch (err) {
       setError(err.message);
@@ -432,11 +545,88 @@ export default function TestLibraryView() {
       </SearchToolbar>
 
       {error && <div className="auth-alert error">{error}</div>}
+      {bulkNotice && <div className="portal-alert portal-alert-success" style={{ marginBottom: 12 }}>{bulkNotice}</div>}
+
+      {selectedIds.length > 0 && (
+        <div className="portal-bulk-bar">
+          <div className="portal-bulk-bar-left">
+            <span>{selectedIds.length} selected</span>
+            {!allVisibleSelected && visibleIds.length > 0 && (
+              <button
+                type="button"
+                className="portal-btn-outline"
+                style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                onClick={() => setSelectedIds(Array.from(new Set([...selectedIds, ...visibleIds])))}
+              >
+                Select all ({visibleIds.length})
+              </button>
+            )}
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+              onClick={() => setSelectedIds([])}
+            >
+              Clear
+            </button>
+          </div>
+          <div className="portal-bulk-bar-actions">
+            <button
+              type="button"
+              className="portal-btn-primary"
+              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              disabled={bulkSaving}
+              onClick={() => setBulkConfirmAction('publish')}
+            >
+              <CheckCircle2 size={14} /> Publish
+            </button>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              disabled={bulkSaving}
+              onClick={() => setBulkConfirmAction('unpublish')}
+            >
+              <RotateCcw size={14} /> Unpublish
+            </button>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              disabled={bulkSaving}
+              onClick={() => {
+                setBulkDurations({});
+                setBulkTimingsConfirmStep(false);
+                setBulkTimingsOpen(true);
+              }}
+            >
+              <Clock size={14} /> Edit timings
+            </button>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              style={{ padding: '6px 12px', fontSize: '0.8rem', color: '#b91c1c', borderColor: '#fecaca' }}
+              disabled={bulkSaving}
+              onClick={() => setBulkConfirmAction('archive')}
+            >
+              <Archive size={14} /> Archive
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="portal-card">
         <table className="portal-table">
           <thead>
             <tr>
+              <th style={{ width: 54 }}>
+                <BulkSelectHeader
+                  allSelected={allVisibleSelected}
+                  someSelected={someVisibleSelected}
+                  onToggleAll={toggleSelectAll}
+                  options={paperQuickSelectOptions}
+                />
+              </th>
               <th>Paper</th>
               <th>Category</th>
               <th>Status</th>
@@ -447,9 +637,9 @@ export default function TestLibraryView() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6}>Loading test library...</td></tr>
+              <tr><td colSpan={7}>Loading test library...</td></tr>
             ) : filteredPapers.length === 0 ? (
-              <tr><td colSpan={6}>No test papers found.</td></tr>
+              <tr><td colSpan={7}>No test papers found.</td></tr>
             ) : (
               filteredPapers.map((p) => {
                 const passed = p.validation?.passed !== false;
@@ -462,7 +652,16 @@ export default function TestLibraryView() {
                   })
                   : '-';
                 return (
-                  <tr key={p.id}>
+                  <tr key={p.id} className={selectedSet.has(p.id) ? 'row-selected' : ''}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        className="portal-bulk-checkbox"
+                        checked={selectedSet.has(p.id)}
+                        onChange={() => toggleSelectOne(p.id)}
+                        aria-label={`Select ${p.name}`}
+                      />
+                    </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <span className="portal-paper-icon">
@@ -652,33 +851,217 @@ export default function TestLibraryView() {
       {/* Edit Module Timings Modal */}
       <Modal
         open={Boolean(timingsPaper)}
-        onClose={() => setTimingsPaper(null)}
+        onClose={() => {
+          if (!savingTimings) {
+            setTimingsPaper(null);
+            setTimingsConfirmStep(false);
+          }
+        }}
         title={`Edit timings — ${timingsPaper?.name || ''}`}
         maxWidth={520}
       >
         <form onSubmit={handleSaveTimings} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            Update the time limit (in minutes) for each test part. Changes are saved directly to <code>config.json</code> and each module&apos;s JSON file.
-          </p>
-          <ModuleDurationsEditor
-            durations={editDurations}
-            modules={editDurationModules}
-            onChange={setEditDurations}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-            <button
-              type="button"
-              className="portal-btn-outline"
-              onClick={() => setTimingsPaper(null)}
-              disabled={savingTimings}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="portal-btn-primary" disabled={savingTimings}>
-              {savingTimings ? 'Saving...' : 'Save timings'}
-            </button>
-          </div>
+          {!timingsConfirmStep ? (
+            <>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Update the time limit (in minutes) for each test part. Changes are saved directly to <code>config.json</code> and each module&apos;s JSON file.
+              </p>
+              <ModuleDurationsEditor
+                durations={editDurations}
+                modules={editDurationModules}
+                onChange={setEditDurations}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  className="portal-btn-outline"
+                  onClick={() => setTimingsPaper(null)}
+                  disabled={savingTimings}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="portal-btn-primary" disabled={savingTimings}>
+                  Continue
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                  <CheckCircle2 size={18} color="var(--accent-blue)" />
+                  Are you sure you want to save these changes?
+                </div>
+                <p style={{ margin: '0 0 12px 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  Review the updated timings below for <strong>{timingsPaper?.name}</strong>:
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {Object.entries(editDurations).map(([mod, mins]) => (
+                    <div key={mod} className="manage-modal-diff-row">
+                      <span style={{ fontWeight: 600, textTransform: 'capitalize', color: 'var(--text-primary)' }}>{mod}</span>
+                      <strong style={{ color: 'var(--accent-blue)' }}>{mins} minutes</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  className="portal-btn-outline"
+                  onClick={() => setTimingsConfirmStep(false)}
+                  disabled={savingTimings}
+                >
+                  Back
+                </button>
+                <button type="submit" className="portal-btn-primary" disabled={savingTimings}>
+                  {savingTimings ? 'Saving...' : 'Yes, Save Timings'}
+                </button>
+              </div>
+            </>
+          )}
         </form>
+      </Modal>
+
+      {/* Bulk Edit Timings Modal */}
+      <Modal
+        open={bulkTimingsOpen}
+        onClose={() => {
+          if (!bulkSaving) {
+            setBulkTimingsOpen(false);
+            setBulkTimingsConfirmStep(false);
+          }
+        }}
+        title={`Edit timings — ${selectedIds.length} paper(s)`}
+        maxWidth={520}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!bulkTimingsConfirmStep) {
+              setBulkTimingsConfirmStep(true);
+              return;
+            }
+            runBulkAction('update_durations', { durations: bulkDurations });
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
+          {!bulkTimingsConfirmStep ? (
+            <>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Enter minutes for any part you want to update across all {selectedIds.length} selected papers. Blank fields are left unchanged.
+              </p>
+              <ModuleDurationsEditor
+                durations={bulkDurations}
+                onChange={setBulkDurations}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  className="portal-btn-outline"
+                  disabled={bulkSaving}
+                  onClick={() => setBulkTimingsOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="portal-btn-primary"
+                  disabled={bulkSaving || Object.keys(bulkDurations).length === 0}
+                >
+                  Continue
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                  <CheckCircle2 size={18} color="var(--accent-blue)" />
+                  Are you sure you want to save these changes?
+                </div>
+                <p style={{ margin: '0 0 12px 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  Apply these part timings to <strong>{selectedIds.length} selected paper(s)</strong>:
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {Object.entries(bulkDurations).map(([mod, mins]) => (
+                    <div key={mod} className="manage-modal-diff-row">
+                      <span style={{ fontWeight: 600, textTransform: 'capitalize', color: 'var(--text-primary)' }}>{mod}</span>
+                      <strong style={{ color: 'var(--accent-blue)' }}>{mins} minutes</strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  className="portal-btn-outline"
+                  disabled={bulkSaving}
+                  onClick={() => setBulkTimingsConfirmStep(false)}
+                >
+                  Back
+                </button>
+                <button type="submit" className="portal-btn-primary" disabled={bulkSaving}>
+                  {bulkSaving ? 'Updating...' : 'Yes, Apply Changes'}
+                </button>
+              </div>
+            </>
+          )}
+        </form>
+      </Modal>
+
+      {/* Bulk Publish / Unpublish / Archive Confirmation Modal */}
+      <Modal
+        open={Boolean(bulkConfirmAction)}
+        onClose={() => !bulkSaving && setBulkConfirmAction(null)}
+        title="Confirm Test Library Update"
+        maxWidth={480}
+      >
+        {bulkConfirmAction && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 6 }}>
+                <CheckCircle2 size={18} color={bulkConfirmAction === 'archive' ? '#b91c1c' : 'var(--accent-blue)'} />
+                Are you sure you want to apply these changes?
+              </div>
+              <p style={{ margin: '0 0 12px 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Review the bulk update for <strong>{selectedIds.length} selected test paper(s)</strong>:
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="manage-modal-diff-row">
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Action</span>
+                  <strong style={{ color: bulkConfirmAction === 'archive' ? '#b91c1c' : 'var(--accent-blue)' }}>
+                    {bulkConfirmAction === 'publish' && 'Publish Selected Papers'}
+                    {bulkConfirmAction === 'unpublish' && 'Unpublish (Move to Draft)'}
+                    {bulkConfirmAction === 'archive' && 'Archive Selected Papers'}
+                  </strong>
+                </div>
+                <div className="manage-modal-diff-row">
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Selected Papers</span>
+                  <span>{selectedIds.length} paper(s)</span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                disabled={bulkSaving}
+                onClick={() => setBulkConfirmAction(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="portal-btn-primary"
+                style={bulkConfirmAction === 'archive' ? { background: '#b91c1c' } : undefined}
+                disabled={bulkSaving}
+                onClick={() => runBulkAction(bulkConfirmAction)}
+              >
+                {bulkSaving ? 'Applying...' : 'Yes, Apply Changes'}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Details Modal (no hash shown) */}

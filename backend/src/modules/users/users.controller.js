@@ -602,3 +602,184 @@ export async function updateUser(req, res) {
     client.release();
   }
 }
+
+export async function bulkUserAction(req, res) {
+  const { userIds, action, role, courseLevel, batchIds, mode = 'add', reason } = req.body || {};
+
+  if (!Array.isArray(userIds) || userIds.length === 0) {
+    return res.status(400).json({ error: 'Select at least one user' });
+  }
+  const uniqueUserIds = [...new Set(userIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (uniqueUserIds.length === 0) {
+    return res.status(400).json({ error: 'No valid user IDs provided' });
+  }
+  if (!['approve', 'reject', 'assign_batches', 'set_course'].includes(action)) {
+    return res.status(400).json({ error: 'Invalid bulk action' });
+  }
+
+  if (action === 'approve') {
+    if (!['student', 'teacher'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be student or teacher when approving' });
+    }
+    if (role === 'student' && !['A1', 'A2', 'B1'].includes(courseLevel || 'A1')) {
+      return res.status(400).json({ error: 'Course level must be A1, A2, or B1' });
+    }
+  }
+  if (action === 'set_course' && !['A1', 'A2', 'B1'].includes(courseLevel)) {
+    return res.status(400).json({ error: 'Course level must be A1, A2, or B1' });
+  }
+  if (action === 'assign_batches') {
+    if (!Array.isArray(batchIds) || batchIds.length === 0) {
+      return res.status(400).json({ error: 'Select at least one batch' });
+    }
+    if (typeof reason !== 'string' || reason.trim().length < 5) {
+      return res.status(400).json({ error: 'Please provide a reason (at least 5 characters) for batch changes' });
+    }
+  }
+
+  const client = await pool.connect();
+  const succeeded = [];
+  const failed = [];
+
+  try {
+    const cleanBatchIds = Array.isArray(batchIds)
+      ? [...new Set(batchIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+      : [];
+    const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+
+    for (const targetId of uniqueUserIds) {
+      try {
+        await client.query('BEGIN');
+        const userRes = await client.query(
+          'SELECT id, name, role, status, course_level FROM users WHERE id = $1',
+          [targetId]
+        );
+        if (userRes.rows.length === 0) {
+          await client.query('ROLLBACK');
+          failed.push({ id: targetId, error: 'User not found' });
+          continue;
+        }
+        const target = userRes.rows[0];
+
+        if (action === 'reject') {
+          if (targetId === req.user.id) {
+            await client.query('ROLLBACK');
+            failed.push({ id: targetId, name: target.name, error: 'Cannot deactivate your own account' });
+            continue;
+          }
+          const { rows } = await client.query(
+            `UPDATE users SET status = 'rejected', updated_at = NOW() WHERE id = $1 RETURNING id, name, role, status`,
+            [targetId]
+          );
+          await client.query('COMMIT');
+          succeeded.push(rows[0]);
+          continue;
+        }
+
+        if (action === 'approve') {
+          const nextCourse = role === 'student' ? (courseLevel || 'A1') : null;
+          const { rows } = await client.query(
+            `UPDATE users
+             SET status = 'approved', role = $1, course_level = $2, updated_at = NOW()
+             WHERE id = $3
+             RETURNING id, name, role, course_level, status`,
+            [role, nextCourse, targetId]
+          );
+          await client.query('COMMIT');
+          succeeded.push(rows[0]);
+          continue;
+        }
+
+        if (action === 'set_course') {
+          if (target.role !== 'student') {
+            await client.query('ROLLBACK');
+            failed.push({ id: targetId, name: target.name, error: 'Course level applies only to students' });
+            continue;
+          }
+          const { rows } = await client.query(
+            `UPDATE users SET course_level = $1, updated_at = NOW() WHERE id = $2 RETURNING id, name, role, course_level, status`,
+            [courseLevel, targetId]
+          );
+          await client.query('COMMIT');
+          succeeded.push(rows[0]);
+          continue;
+        }
+
+        if (action === 'assign_batches') {
+          if (!['student', 'teacher'].includes(target.role)) {
+            await client.query('ROLLBACK');
+            failed.push({ id: targetId, name: target.name, error: 'Only students and teachers can be assigned to batches' });
+            continue;
+          }
+          const memberRole = target.role === 'teacher' ? 'teacher' : 'student';
+          const prevRes = await client.query('SELECT batch_id FROM batch_members WHERE user_id = $1', [targetId]);
+          const prevBatchIds = prevRes.rows.map((r) => Number(r.batch_id));
+          const nextBatchIds =
+            mode === 'replace'
+              ? cleanBatchIds
+              : [...new Set([...prevBatchIds, ...cleanBatchIds])];
+
+          const addedBatchIds = nextBatchIds.filter((bId) => !prevBatchIds.includes(bId));
+          const removedBatchIds = prevBatchIds.filter((bId) => !nextBatchIds.includes(bId));
+
+          if (mode === 'replace') {
+            await client.query('DELETE FROM batch_members WHERE user_id = $1', [targetId]);
+          }
+          for (const bId of nextBatchIds) {
+            await client.query(
+              `INSERT INTO batch_members (batch_id, user_id, member_role)
+               VALUES ($1, $2, $3)
+               ON CONFLICT (batch_id, user_id) DO UPDATE SET member_role = EXCLUDED.member_role`,
+              [bId, targetId, memberRole]
+            );
+          }
+
+          if (addedBatchIds.length > 0 || removedBatchIds.length > 0) {
+            const involvedIds = [...new Set([...addedBatchIds, ...removedBatchIds, ...nextBatchIds])];
+            const bNamesRes = involvedIds.length
+              ? await client.query('SELECT id, name FROM batches WHERE id = ANY($1::int[])', [involvedIds])
+              : { rows: [] };
+            const nameById = new Map(bNamesRes.rows.map((b) => [Number(b.id), b.name]));
+            const parts = [];
+            if (addedBatchIds.length > 0) {
+              parts.push(`Added: ${addedBatchIds.map((bId) => nameById.get(bId) || `#${bId}`).join(', ')}`);
+            }
+            if (removedBatchIds.length > 0) {
+              parts.push(`Removed: ${removedBatchIds.map((bId) => nameById.get(bId) || `#${bId}`).join(', ')}`);
+            }
+            const changeSummary = parts.join(' | ');
+
+            await client.query(
+              `INSERT INTO notifications (title, message, target_role, target_user_id, created_by)
+               VALUES ($1, $2, $3, $4, $5)`,
+              [
+                'Batch Assignment Updated',
+                `Your batch assignment was updated (${changeSummary}). Reason: ${trimmedReason}`,
+                target.role,
+                targetId,
+                req.user?.id || null,
+              ]
+            );
+          }
+
+          await client.query('COMMIT');
+          succeeded.push({ id: targetId, name: target.name });
+        }
+      } catch (rowErr) {
+        await client.query('ROLLBACK').catch(() => {});
+        failed.push({ id: targetId, error: rowErr.message || 'Action failed' });
+      }
+    }
+
+    return res.json({
+      succeeded,
+      failed,
+      summary: { succeeded: succeeded.length, failed: failed.length },
+    });
+  } catch (err) {
+    console.error('Bulk user action error:', err);
+    return res.status(500).json({ error: 'Failed to execute bulk user action' });
+  } finally {
+    client.release();
+  }
+}

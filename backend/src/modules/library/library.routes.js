@@ -3,6 +3,7 @@ import { requireAuth, requireRole } from '../../middleware/authMiddleware.js';
 import {
   listLibrary,
   listLibraryCategories,
+  bulkLibraryAction,
   getPaperDetails,
   updateDraftPaper,
   updatePaperDurations,
@@ -26,6 +27,7 @@ router.use(requireAuth);
 
 router.get('/categories', listLibraryCategories);
 router.get('/', listLibrary);
+router.post('/bulk-action', requireRole('admin', 'teacher'), bulkLibraryAction);
 router.get('/:id/details', requireRole('admin', 'teacher'), getPaperDetails);
 router.patch('/:id', requireRole('admin', 'teacher'), updateDraftPaper);
 router.patch('/:id/durations', requireRole('admin', 'teacher'), updatePaperDurations);

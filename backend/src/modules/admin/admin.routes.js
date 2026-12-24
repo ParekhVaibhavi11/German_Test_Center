@@ -9,6 +9,7 @@ import {
   updateUser,
   updateUserStatus,
   updateUserRole,
+  bulkUserAction,
 } from '../users/users.controller.js';
 import { validate } from '../../middleware/validate.js';
 import {
@@ -57,6 +58,7 @@ router.get('/users', listUsers);
 router.post('/users', createUser);
 router.post('/users/parse-file', sheetUpload.single('file'), parseUsersFile);
 router.post('/users/bulk', bulkCreateUsers);
+router.post('/users/bulk-action', bulkUserAction);
 router.patch('/users/:id', updateUser);
 router.patch('/users/:id/status', updateUserStatus);
 router.patch('/users/:id/role', updateUserRole);
