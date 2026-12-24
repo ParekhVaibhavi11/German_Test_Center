@@ -219,7 +219,7 @@ export default function AttemptResultPage({
           <button
             type="button"
             className="portal-back-btn"
-            style={{ color: '#4f46e5', paddingLeft: 0 }}
+            style={{ color: 'var(--accent-blue)', paddingLeft: 0 }}
             onClick={onBack}
           >
             <ChevronLeft size={15} />
@@ -300,7 +300,7 @@ export default function AttemptResultPage({
           <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 2 }}>
             Submitted: {formatDateTime(attempt.submitted_at)}
           </div>
-          <div style={{ fontSize: '0.82rem', color: '#4f46e5', fontWeight: 600, marginTop: 2 }}>
+          <div style={{ fontSize: '0.82rem', color: 'var(--accent-blue)', fontWeight: 600, marginTop: 2 }}>
             Time taken: {timeTaken}
           </div>
           <div
@@ -354,7 +354,7 @@ export default function AttemptResultPage({
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table className="portal-table" style={{ fontSize: '0.84rem' }}>
+              <div className="portal-separated-wrap"><table className="portal-separated-table" style={{ fontSize: '0.84rem' }}>
                 <thead>
                   <tr>
                     <th style={{ width: 64 }}>Q#</th>
@@ -393,7 +393,7 @@ export default function AttemptResultPage({
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
         </div>
@@ -435,7 +435,7 @@ export default function AttemptResultPage({
               <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 }}>
                 Form Answers (Teil 1)
               </div>
-              <table className="portal-table" style={{ fontSize: '0.84rem' }}>
+              <div className="portal-separated-wrap"><table className="portal-separated-table" style={{ fontSize: '0.84rem' }}>
                 <thead>
                   <tr>
                     <th style={{ width: 64 }}>Q#</th>
@@ -470,7 +470,7 @@ export default function AttemptResultPage({
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
 

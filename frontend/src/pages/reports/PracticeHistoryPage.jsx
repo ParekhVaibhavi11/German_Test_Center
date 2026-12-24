@@ -105,17 +105,22 @@ export default function PracticeHistoryView({ role = 'admin' }) {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">
-            {isStudent ? 'Attempt history' : isAdmin ? 'Exam history' : 'Practice & exam history'}
-          </h1>
-          <p className="portal-page-sub">
-            {isStudent
-              ? 'All your practice tests and scheduled exam attempts with date, time, and scores'
-              : role === 'teacher'
-                ? 'Attempt data for students in your assigned batches'
-                : 'Scheduled exam attempts across all batches and students'}
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <History size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">
+              {isStudent ? 'Attempt history' : isAdmin ? 'Exam history' : 'Practice & exam history'}
+            </h1>
+            <p className="portal-page-sub">
+              {isStudent
+                ? 'All your practice tests and scheduled exam attempts with date, time, and scores'
+                : role === 'teacher'
+                  ? 'Attempt data for students in your assigned batches'
+                  : 'Scheduled exam attempts across all batches and students'}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -175,8 +180,8 @@ export default function PracticeHistoryView({ role = 'admin' }) {
 
       {error && <div className="auth-alert error">{error}</div>}
 
-      <div className="portal-card" style={{ overflowX: 'auto' }}>
-        <table className="portal-table">
+      <div className="portal-separated-wrap">
+        <table className="portal-separated-table">
           <thead>
             <tr>
               {!isStudent && <th>Student</th>}
@@ -186,7 +191,7 @@ export default function PracticeHistoryView({ role = 'admin' }) {
               <th>{isStudent ? 'Time Taken' : 'Time & Warnings'}</th>
               <th>Status</th>
               <th>Date &amp; Time</th>
-              <th style={{ width: 88 }}></th>
+              <th style={{ width: 88, textAlign: 'right' }}>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -220,20 +225,20 @@ export default function PracticeHistoryView({ role = 'admin' }) {
                   <tr key={a.id}>
                     {!isStudent && (
                       <td>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.student_name}</div>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{a.student_email}</div>
+                        <div className="portal-cell-truncate" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.student_name}</div>
+                        <div className="portal-cell-truncate" style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{a.student_email}</div>
                       </td>
                     )}
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.paper_name || a.paper_id}</div>
+                      <div className="portal-cell-truncate" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{a.paper_name || a.paper_id}</div>
                       {paperSub && (
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{paperSub}</div>
+                        <div className="portal-cell-truncate" style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{paperSub}</div>
                       )}
                     </td>
-                    <td style={{ textTransform: 'capitalize', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                      {a.mode}
+                    <td style={{ textTransform: 'capitalize', color: 'var(--text-secondary)' }}>
+                      <span className="portal-badge indigo">{a.mode}</span>
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td>
                       <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                         {formatScore(a.total_score)} / {formatScore(a.total_max)}
                       </div>
@@ -241,26 +246,26 @@ export default function PracticeHistoryView({ role = 'admin' }) {
                         Obj {formatScore(a.objective_score)}/{formatScore(a.objective_max)} · Wri {writingText}
                       </div>
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ color: '#4f46e5', fontWeight: 600, fontSize: '0.82rem' }}>
+                    <td>
+                      <div style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: '0.82rem' }}>
                         {formatElapsedDuration(a.started_at, a.submitted_at)}
                       </div>
                       {!isStudent && (
-                        <div style={{ fontSize: '0.75rem', color: warnings > 0 ? '#991b1b' : '#6b7280', fontWeight: warnings > 0 ? 600 : 400 }}>
+                        <div style={{ fontSize: '0.75rem', color: warnings > 0 ? '#b91c1c' : 'var(--text-muted)', fontWeight: warnings > 0 ? 600 : 400 }}>
                           {warnings} {warnings === 1 ? 'warning' : 'warnings'}
                         </div>
                       )}
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
+                    <td>
                       <span className={`portal-badge ${badge.tone}`}>
                         <span className="portal-status-dot" />
                         {badge.label}
                       </span>
                     </td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                       {formatDateTime(a.submitted_at || a.started_at)}
                     </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td style={{ textAlign: 'right' }}>
                       <button type="button" className="portal-btn-logout" onClick={() => openDetail(a.id)}>
                         View
                         <ChevronRight size={14} />

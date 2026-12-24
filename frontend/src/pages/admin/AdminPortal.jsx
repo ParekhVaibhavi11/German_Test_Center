@@ -119,7 +119,11 @@ export default function AdminPortal({ user, onUserUpdated, onLogout }) {
           <span className="portal-bff-badge">BFF</span>
           <div>
             <div className="portal-user-title">{user.name}</div>
-            <div className="portal-user-sub">Admin portal</div>
+            <div className="portal-user-sub">Admin Portal</div>
+          </div>
+          <div className="portal-topbar-context">
+            <GraduationCap size={17} />
+            <span>German A1 CBT Practice</span>
           </div>
         </div>
 

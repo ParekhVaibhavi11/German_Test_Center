@@ -8,7 +8,10 @@ import ModuleDurationsEditor, {
   sumDurations,
 } from '../library/components/ModuleDurationsEditor.jsx';
 
-export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
+export default function ScheduleExamModal({ batch, batches = [], onClose, onScheduled }) {
+  const [selectedBatchId, setSelectedBatchId] = useState(batch?.id ? String(batch.id) : String(batches[0]?.id || ''));
+  const activeBatch = batch || batches.find((b) => String(b.id) === String(selectedBatchId)) || null;
+
   const [source, setSource] = useState('existing'); // 'existing' | 'upload'
   const [papers, setPapers] = useState([]);
   const [paperId, setPaperId] = useState('');
@@ -19,7 +22,7 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
   // Upload fields for new ZIP / folder
   const [uploadId, setUploadId] = useState('');
   const [uploadName, setUploadName] = useState('');
-  const [uploadLevel, setUploadLevel] = useState(batch?.level || 'A1');
+  const [uploadLevel, setUploadLevel] = useState(activeBatch?.level || 'A1');
   const [uploadFiles, setUploadFiles] = useState([]);
 
   const [moduleDurations, setModuleDurations] = useState({});
@@ -132,8 +135,12 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
         throw new Error('Please select a test paper.');
       }
 
+      if (!activeBatch?.id) {
+        throw new Error('Please select a batch.');
+      }
+
       await createExamSession({
-        batchId: batch.id,
+        batchId: activeBatch.id,
         paperId: targetPaperId,
         title: title.trim() || undefined,
         startTime: new Date(startTime).toISOString(),
@@ -141,7 +148,7 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
         ...(Object.keys(moduleDurations).length > 0 ? { moduleDurations } : {}),
       });
 
-      onScheduled?.();
+      onScheduled?.(activeBatch);
       onClose();
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Failed to schedule exam.');
@@ -151,9 +158,33 @@ export default function ScheduleExamModal({ batch, onClose, onScheduled }) {
   };
 
   return (
-    <Modal open onClose={onClose} title={`Schedule exam — ${batch.name}`}>
+    <Modal open onClose={onClose} title={activeBatch ? `Schedule exam — ${activeBatch.name}` : 'Schedule exam'}>
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {error && <div className="auth-alert error">{error}</div>}
+
+        {!batch && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600 }}>
+            Select Batch
+            <select
+              className="portal-select"
+              value={selectedBatchId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedBatchId(nextId);
+                const found = batches.find((b) => String(b.id) === String(nextId));
+                if (found?.level) setUploadLevel(found.level);
+              }}
+              required
+            >
+              <option value="">Choose a batch...</option>
+              {batches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} {b.level ? `(${b.level})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <div className="portal-tabs" style={{ marginBottom: 4 }}>
           <button

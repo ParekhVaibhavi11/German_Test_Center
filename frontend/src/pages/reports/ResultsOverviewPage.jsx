@@ -87,11 +87,16 @@ export default function ResultsOverviewView({ role = 'teacher' }) {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Results</h1>
-          <p className="portal-page-sub">
-            {isAdmin ? 'Student scheduled exam results' : 'Student exam and practice test results'}
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <FileCheck2 size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">Results</h1>
+            <p className="portal-page-sub">
+              {isAdmin ? 'Student scheduled exam results' : 'Student exam and practice test results'}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -135,8 +140,8 @@ export default function ResultsOverviewView({ role = 'teacher' }) {
 
       {error && <div className="auth-alert error">{error}</div>}
 
-      <div className="portal-card">
-        <table className="portal-table">
+      <div className="portal-separated-wrap">
+        <table className="portal-separated-table">
           <thead>
             <tr>
               <th>Student</th>
@@ -146,7 +151,7 @@ export default function ResultsOverviewView({ role = 'teacher' }) {
               <th>Writing</th>
               <th>Status</th>
               <th>Submitted</th>
-              <th style={{ width: 100 }}></th>
+              <th style={{ width: 96, textAlign: 'right' }}>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -165,11 +170,11 @@ export default function ResultsOverviewView({ role = 'teacher' }) {
                 return (
                   <tr key={a.id}>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{a.student_name}</div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.student_email}</div>
+                      <div className="portal-cell-truncate" style={{ fontWeight: 600 }}>{a.student_name}</div>
+                      <div className="portal-cell-truncate" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.student_email}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{a.paper_name || a.paper_id}</div>
+                      <div className="portal-cell-truncate" style={{ fontWeight: 600 }}>{a.paper_name || a.paper_id}</div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.paper_level || ''}</div>
                     </td>
                     <td style={{ color: 'var(--text-secondary)' }}>{a.batch_name || 'Practice'}</td>
@@ -187,7 +192,7 @@ export default function ResultsOverviewView({ role = 'teacher' }) {
                         {badge.label}
                       </span>
                     </td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                       {formatDateTime(a.submitted_at || a.started_at)}
                     </td>
                     <td style={{ textAlign: 'right' }}>

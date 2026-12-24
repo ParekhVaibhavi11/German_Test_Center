@@ -36,6 +36,7 @@ export default function RefreshButton({
   label = 'Refresh',
   busyLabel = 'Refreshing...',
   isLoading = false,
+  compact = false,
 }) {
   const [remaining, setRemaining] = useState(readRemainingSeconds);
   const [blockedNotice, setBlockedNotice] = useState('');
@@ -75,7 +76,7 @@ export default function RefreshButton({
     <>
       <button
         type="button"
-        className="portal-btn-outline"
+        className={compact ? 'portal-icon-btn' : 'portal-btn-outline'}
         disabled={isDisabled}
         onClick={handleClick}
         style={
@@ -89,10 +90,11 @@ export default function RefreshButton({
               }
             : undefined
         }
-        title={isCoolingDown ? `Please wait ${remaining}s before refreshing again` : 'Refresh'}
+        title={isCoolingDown ? `Please wait ${remaining}s before refreshing again` : label}
+        aria-label={isCoolingDown ? `${label} in ${remaining}s` : label}
       >
-        <RefreshCw size={14} className={isLoading ? 'spin' : undefined} />
-        {isLoading ? busyLabel : isCoolingDown ? `${label} in ${remaining}s` : label}
+        <RefreshCw size={compact ? 16 : 14} className={isLoading ? 'spin' : undefined} />
+        {!compact && (isLoading ? busyLabel : isCoolingDown ? `${label} in ${remaining}s` : label)}
       </button>
 
       {blockedNotice && (

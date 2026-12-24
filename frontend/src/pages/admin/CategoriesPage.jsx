@@ -124,11 +124,16 @@ export default function CategoriesView() {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Test Categories</h1>
-          <p className="portal-page-sub">
-            Manage A1, A2, B1, B2+ categories (Unit Test, Full Test, Practice Test, or custom) and assign tests
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <FolderTree size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">Test Categories</h1>
+            <p className="portal-page-sub">
+              Manage A1, A2, B1, B2+ categories (Unit Test, Full Test, Practice Test, or custom) and assign tests
+            </p>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <select
@@ -209,7 +214,7 @@ export default function CategoriesView() {
               <div
                 key={lvl}
                 className="portal-card"
-                style={{ padding: 20, borderTop: '3px solid #4f46e5' }}
+                style={{ padding: 20, borderTop: '3px solid var(--accent-blue)' }}
               >
                 <div
                   style={{
@@ -234,7 +239,7 @@ export default function CategoriesView() {
                         justifyContent: 'center',
                       }}
                     >
-                      <FolderTree size={16} color="#4f46e5" />
+                      <FolderTree size={16} color="var(--accent-blue)" />
                     </span>
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {lvl} Categories
@@ -297,7 +302,7 @@ export default function CategoriesView() {
                           <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.name}</span>
                           <span
                             className="portal-pill"
-                            style={{ background: 'var(--accent-blue-soft)', color: '#4f46e5', fontSize: '0.74rem' }}
+                            style={{ background: 'var(--accent-blue-soft)', color: 'var(--accent-blue)', fontSize: '0.74rem' }}
                           >
                             {c.test_count} {Number(c.test_count) === 1 ? 'test' : 'tests'}
                           </span>
@@ -368,7 +373,7 @@ export default function CategoriesView() {
                       padding: '9px 12px',
                       borderBottom: '1px solid var(--border-color)',
                       cursor: 'pointer',
-                      background: checked ? '#eef2ff' : '#ffffff',
+                      background: checked ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
                       fontSize: '0.86rem',
                     }}
                   >

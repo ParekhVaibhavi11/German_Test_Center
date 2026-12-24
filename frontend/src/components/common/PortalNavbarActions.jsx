@@ -125,6 +125,7 @@ export default function PortalNavbarActions({ user, onRefresh }) {
     <>
       {onRefresh && (
         <RefreshButton
+          compact
           onRefresh={() => {
             clearRequestBuffer();
             onRefresh();

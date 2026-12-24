@@ -492,11 +492,16 @@ export default function TestLibraryView() {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Test library</h1>
-          <p className="portal-page-sub">
-            {counts.all} papers &bull; {counts.published} published &bull; {counts.draft} drafts &bull; {counts.archived} archived
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <BookOpen size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">Test Library</h1>
+            <p className="portal-page-sub">
+              {counts.all} papers &bull; {counts.published} published &bull; {counts.draft} drafts &bull; {counts.archived} archived
+            </p>
+          </div>
         </div>
         <button type="button" className="portal-btn-primary" onClick={() => setShowUpload(true)}>
           <Upload size={15} />
@@ -1142,7 +1147,7 @@ export default function TestLibraryView() {
                           opacity: previewLoading && !isLoadingThis ? 0.65 : 1,
                         }}
                       >
-                        <Icon size={16} color="#4f46e5" style={{ marginBottom: 6 }} />
+                        <Icon size={16} color="var(--accent-blue)" style={{ marginBottom: 6 }} />
                         <div style={{ fontWeight: 600 }}>{label}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                           {isLoadingThis

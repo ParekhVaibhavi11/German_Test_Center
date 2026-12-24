@@ -67,17 +67,22 @@ export default function AnalysisReportView({ role = 'admin' }) {
   return (
     <div className="portal-panel printable-result">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">
-            {isStudent ? 'My performance analysis' : 'Monthly test & performance analysis'}
-          </h1>
-          <p className="portal-page-sub">
-            {isStudent
-              ? 'Your monthly test report, scores, and progress'
-              : role === 'teacher'
-                ? 'Batch-wise and student-wise report for your assigned batches'
-                : 'Batch-wise and student-wise report across all batches'}
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <BarChart3 size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">
+              {isStudent ? 'My performance analysis' : 'Monthly test & performance analysis'}
+            </h1>
+            <p className="portal-page-sub">
+              {isStudent
+                ? 'Your monthly test report, scores, and progress'
+                : role === 'teacher'
+                  ? 'Batch-wise and student-wise report for your assigned batches'
+                  : 'Batch-wise and student-wise report across all batches'}
+            </p>
+          </div>
         </div>
 
         <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -174,7 +179,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
           <div className="portal-section-card">
             <h2 className="portal-section-title">Monthly Attempt Report ({month})</h2>
             <div style={{ overflowX: 'auto' }}>
-              <table className="portal-table">
+              <div className="portal-separated-wrap"><table className="portal-separated-table">
                 <thead>
                   <tr>
                     <th>Date &amp; Time</th>
@@ -211,7 +216,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                     ))
                   )}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           </div>
         </>
@@ -234,7 +239,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
             </div>
             <div className="portal-kpi-card">
               <div className="portal-kpi-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Award size={14} style={{ color: '#4f46e5' }} />
+                <Award size={14} style={{ color: 'var(--accent-blue)' }} />
                 Highest Marked Student
               </div>
               <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: 6 }}>
@@ -282,7 +287,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                 Monthly Test Report — {month}
               </h2>
               <div style={{ overflowX: 'auto' }}>
-                <table className="portal-table">
+                <div className="portal-separated-wrap"><table className="portal-separated-table">
                   <thead>
                     <tr>
                       <th>Date &amp; Time</th>
@@ -338,7 +343,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                       ))
                     )}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             </div>
           )}
@@ -347,7 +352,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
             <div className="portal-section-card">
               <h2 className="portal-section-title">Batch-wise Analysis — {month}</h2>
               <div style={{ overflowX: 'auto' }}>
-                <table className="portal-table">
+                <div className="portal-separated-wrap"><table className="portal-separated-table">
                   <thead>
                     <tr>
                       <th>Batch</th>
@@ -399,7 +404,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                       ))
                     )}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             </div>
           )}
@@ -408,7 +413,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
             <div className="portal-section-card">
               <h2 className="portal-section-title">Student-wise Analysis — {month}</h2>
               <div style={{ overflowX: 'auto' }}>
-                <table className="portal-table">
+                <div className="portal-separated-wrap"><table className="portal-separated-table">
                   <thead>
                     <tr>
                       <th>Student</th>
@@ -457,7 +462,7 @@ export default function AnalysisReportView({ role = 'admin' }) {
                       ))
                     )}
                   </tbody>
-                </table>
+                </table></div>
               </div>
             </div>
           )}

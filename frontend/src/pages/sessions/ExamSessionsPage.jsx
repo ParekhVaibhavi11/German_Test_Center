@@ -1,13 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   Building2,
+  Calendar,
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Eye,
+  FileText,
   Layers,
+  LayoutGrid,
+  List,
   MoreVertical,
+  Pencil,
   Search,
   Users,
   X,
@@ -91,8 +99,16 @@ export default function ExamSessionsView() {
   const [loadingResult, setLoadingResult] = useState(false);
 
   const [showSchedule, setShowSchedule] = useState(false);
+  const [showTopSchedule, setShowTopSchedule] = useState(false);
+  const [scheduleBatchTarget, setScheduleBatchTarget] = useState(null);
+  const [viewMode, setViewMode] = useState('list');
+  const [batchSort, setBatchSort] = useState({ key: 'name', dir: 'asc' });
   const [openMenuId, setOpenMenuId] = useState(null);
-  useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
+  const [openBatchMenuId, setOpenBatchMenuId] = useState(null);
+  useOutsideMenuClose(Boolean(openMenuId || openBatchMenuId), () => {
+    setOpenMenuId(null);
+    setOpenBatchMenuId(null);
+  });
   const [error, setError] = useState('');
 
   const loadBatches = async (search = debouncedBatchSearch) => {
@@ -200,8 +216,16 @@ export default function ExamSessionsView() {
     return [...lvls].sort();
   }, [batches]);
 
+  const toggleBatchSort = (key) => {
+    setBatchSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' }
+    );
+  };
+
   const filteredBatches = useMemo(() => {
-    return batches.filter((b) => {
+    const filtered = batches.filter((b) => {
       const bBranch = b.branch_name || 'Nadiad';
       const bLevels = Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0 ? b.enabled_levels : [b.level];
       const bStatus = b.status || (b.is_active === false ? 'archived' : 'active');
@@ -210,7 +234,34 @@ export default function ExamSessionsView() {
       if (batchStatusFilter !== 'all' && bStatus !== batchStatusFilter) return false;
       return true;
     });
-  }, [batches, branchFilter, levelFilter, batchStatusFilter]);
+
+    const dir = batchSort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      if (batchSort.key === 'branch') {
+        return (a.branch_name || 'Nadiad').localeCompare(b.branch_name || 'Nadiad') * dir;
+      }
+      if (batchSort.key === 'level') {
+        return (a.level || '').localeCompare(b.level || '') * dir;
+      }
+      if (batchSort.key === 'students') {
+        return ((a.student_count ?? 0) - (b.student_count ?? 0)) * dir;
+      }
+      if (batchSort.key === 'exams') {
+        return ((a.exam_count ?? 0) - (b.exam_count ?? 0)) * dir;
+      }
+      if (batchSort.key === 'next_exam') {
+        const ta = a.next_exam_at ? new Date(a.next_exam_at).getTime() : 0;
+        const tb = b.next_exam_at ? new Date(b.next_exam_at).getTime() : 0;
+        return (ta - tb) * dir;
+      }
+      if (batchSort.key === 'status') {
+        const sa = a.status || (a.is_active === false ? 'archived' : 'active');
+        const sb = b.status || (b.is_active === false ? 'archived' : 'active');
+        return sa.localeCompare(sb) * dir;
+      }
+      return (a.name || '').localeCompare(b.name || '') * dir;
+    });
+  }, [batches, branchFilter, levelFilter, batchStatusFilter, batchSort]);
 
   // Page 4: Particular student's exam result
   if (selectedResult || loadingResult) {
@@ -439,7 +490,7 @@ export default function ExamSessionsView() {
                       <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {p.submitted_at ? formatDateTime(p.submitted_at) : '-'}
                       </td>
-                      <td style={{ color: '#4f46e5', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                      <td style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
                         {timeTakenText}
                       </td>
                       <td>
@@ -734,57 +785,81 @@ export default function ExamSessionsView() {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Exam Sessions</h1>
-          <p className="portal-page-sub">
-            Select a batch to schedule, monitor, or review exams · all times Asia/Kolkata
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <CalendarClock size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">Exam Sessions</h1>
+            <p className="portal-page-sub">
+              Select a batch to schedule, monitor, or review exams · all times Asia/Kolkata
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          className="portal-btn-primary"
+          onClick={() => {
+            setScheduleBatchTarget(null);
+            setShowTopSchedule(true);
+          }}
+        >
+          <CalendarPlus size={15} />
+          Schedule Exam
+        </button>
       </div>
 
       {/* 4 Summary KPI Cards */}
       <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon blue">
-            <Layers size={18} />
-          </div>
-          <div>
-            <div className="portal-kpi-label">Total Batches</div>
-            <div className="portal-kpi-value">{batchSummary.totalBatches}</div>
-          </div>
-        </div>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon indigo">
-            <ClipboardList size={18} />
-          </div>
-          <div>
-            <div className="portal-kpi-label">Total Exams</div>
-            <div className="portal-kpi-value">{batchSummary.totalExams}</div>
+        <div className="portal-kpi-card tint-info">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <Layers size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Total Batches</div>
+              <div className="portal-kpi-value">{batchSummary.totalBatches}</div>
+            </div>
           </div>
         </div>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon green">
-            <CalendarClock size={18} />
-          </div>
-          <div>
-            <div className="portal-kpi-label">Open / Upcoming</div>
-            <div className="portal-kpi-value">{batchSummary.activeExams}</div>
+        <div className="portal-kpi-card tint-purple">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <FileText size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Total Exams</div>
+              <div className="portal-kpi-value">{batchSummary.totalExams}</div>
+            </div>
           </div>
         </div>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon amber">
-            <Users size={18} />
+        <div className="portal-kpi-card tint-pending">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <CalendarClock size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Open / Upcoming</div>
+              <div className="portal-kpi-value">{batchSummary.activeExams}</div>
+            </div>
           </div>
-          <div>
-            <div className="portal-kpi-label">Unique Students</div>
-            <div className="portal-kpi-value">{batchSummary.uniqueStudents}</div>
+        </div>
+        <div className="portal-kpi-card tint-approved">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <Users size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Unique Students</div>
+              <div className="portal-kpi-value">{batchSummary.uniqueStudents}</div>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Search & Filters Toolbar */}
       <div className="portal-toolbar" style={{ marginBottom: 16 }}>
-        <div className="portal-header-search" style={{ flex: '1 1 260px', maxWidth: 360 }}>
+        <div className="portal-header-search" style={{ flex: '1 1 240px', maxWidth: 320 }}>
           <Search size={14} className="portal-header-search-icon" />
           <input
             type="text"
@@ -856,51 +931,260 @@ export default function ExamSessionsView() {
             Clear
           </button>
         )}
+
+        <div className="portal-view-toggle" role="group" aria-label="View mode">
+          <button
+            type="button"
+            className={`portal-view-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
+            onClick={() => setViewMode('list')}
+          >
+            <List size={14} />
+            List
+          </button>
+          <button
+            type="button"
+            className={`portal-view-toggle-btn ${viewMode === 'cards' ? 'active' : ''}`}
+            onClick={() => setViewMode('cards')}
+          >
+            <LayoutGrid size={14} />
+            Cards
+          </button>
+        </div>
       </div>
 
       {error && <div className="portal-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
 
-      <div className="portal-table-wrap">
-        <table className="portal-table">
-          <thead>
-            <tr>
-              <th>Batch Name</th>
-              <th>Branch</th>
-              <th>Course Levels</th>
-              <th>Students</th>
-              <th>Exams</th>
-              <th>Next Exam</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loadingBatches ? (
+      {viewMode === 'list' ? (
+        <div className="portal-table-wrap">
+          <table className="portal-table">
+            <thead>
               <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
-                  Loading batches...
-                </td>
+                <th style={{ width: 42 }}>#</th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('name')}>
+                    Batch Name <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('branch')}>
+                    Branch <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('level')}>
+                    Course Level <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('students')}>
+                    Students <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('exams')}>
+                    Exams <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('next_exam')}>
+                    Next Exam <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th>
+                  <button type="button" className="portal-sort-btn" onClick={() => toggleBatchSort('status')}>
+                    Status <ArrowUpDown size={12} />
+                  </button>
+                </th>
+                <th style={{ width: 115 }}>Actions</th>
               </tr>
-            ) : filteredBatches.length === 0 ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
-                  No batches found matching your filters.
-                </td>
-              </tr>
-            ) : (
-              filteredBatches.map((b) => {
-                const levels =
-                  Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
-                    ? b.enabled_levels
-                    : b.level
-                      ? [b.level]
-                      : [];
-                const activeCount = (b.open_exam_count || 0) + (b.upcoming_exam_count || 0);
-                const isArchived = b.status === 'archived' || b.is_active === false;
+            </thead>
+            <tbody>
+              {loadingBatches ? (
+                <tr>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+                    Loading batches...
+                  </td>
+                </tr>
+              ) : filteredBatches.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                    No batches found matching your filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredBatches.map((b, idx) => {
+                  const levels =
+                    Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
+                      ? b.enabled_levels
+                      : b.level
+                        ? [b.level]
+                        : [];
+                  const activeCount = (b.open_exam_count || 0) + (b.upcoming_exam_count || 0);
+                  const isArchived = b.status === 'archived' || b.is_active === false;
 
-                return (
-                  <tr key={b.id}>
-                    <td>
+                  return (
+                    <tr key={b.id}>
+                      <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBatch(b)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            color: 'var(--accent-blue)',
+                            fontWeight: 700,
+                            fontSize: '0.92rem',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          {b.name}
+                        </button>
+                        {b.timing && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 3 }}>
+                            <Calendar size={12} />
+                            <span>{b.timing}</span>
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem' }}>
+                          <Building2 size={14} color="var(--text-muted)" />
+                          {b.branch_name || 'Nadiad'}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                          {levels.map((lvl) => (
+                            <span key={lvl} className="portal-badge indigo">
+                              {lvl}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                          <Users size={14} color="var(--text-muted)" />
+                          {b.student_count ?? 0}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                            <FileText size={14} color="var(--text-muted)" />
+                            {b.exam_count ?? 0}
+                          </span>
+                          {activeCount > 0 && (
+                            <span className="portal-badge green" style={{ fontSize: '0.72rem' }}>
+                              {activeCount} active
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ color: 'var(--text-muted)', fontSize: '0.83rem' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <Calendar size={13} />
+                          {b.next_exam_at ? formatDateTime(b.next_exam_at) : 'Nothing scheduled'}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`portal-badge ${isArchived ? 'gray' : 'green'}`}>
+                          <span className="portal-status-dot" />
+                          {isArchived ? 'Archived' : 'Active'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="portal-row-actions">
+                          <button
+                            type="button"
+                            className="portal-action-icon-btn"
+                            title="View Batch Sessions"
+                            aria-label={`View sessions for ${b.name}`}
+                            onClick={() => setSelectedBatch(b)}
+                          >
+                            <Eye size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className="portal-action-icon-btn"
+                            title="Schedule Exam"
+                            aria-label={`Schedule exam for ${b.name}`}
+                            onClick={() => {
+                              setScheduleBatchTarget(b);
+                              setShowTopSchedule(true);
+                            }}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <div className="portal-menu-wrap">
+                            <button
+                              type="button"
+                              className="portal-action-icon-btn"
+                              title="More actions"
+                              aria-label={`More actions for ${b.name}`}
+                              onClick={() => setOpenBatchMenuId(openBatchMenuId === b.id ? null : b.id)}
+                            >
+                              <MoreVertical size={15} />
+                            </button>
+                            {openBatchMenuId === b.id && (
+                              <div className="portal-menu-dropdown">
+                                <button
+                                  type="button"
+                                  className="portal-menu-item"
+                                  onClick={() => {
+                                    setOpenBatchMenuId(null);
+                                    setSelectedBatch(b);
+                                  }}
+                                >
+                                  <Eye size={14} />
+                                  Open Sessions
+                                </button>
+                                <button
+                                  type="button"
+                                  className="portal-menu-item"
+                                  onClick={() => {
+                                    setOpenBatchMenuId(null);
+                                    setScheduleBatchTarget(b);
+                                    setShowTopSchedule(true);
+                                  }}
+                                >
+                                  <CalendarPlus size={14} />
+                                  Schedule Exam
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="portal-cards-grid-3">
+          {loadingBatches ? (
+            <div style={{ padding: 24, color: 'var(--text-muted)' }}>Loading batches...</div>
+          ) : filteredBatches.length === 0 ? (
+            <div style={{ padding: 24, color: 'var(--text-muted)' }}>No batches found matching your filters.</div>
+          ) : (
+            filteredBatches.map((b) => {
+              const levels =
+                Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
+                  ? b.enabled_levels
+                  : b.level
+                    ? [b.level]
+                    : [];
+              const isArchived = b.status === 'archived' || b.is_active === false;
+
+              return (
+                <div key={b.id} className="portal-batch-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <div>
                       <button
                         type="button"
                         onClick={() => setSelectedBatch(b)}
@@ -910,7 +1194,7 @@ export default function ExamSessionsView() {
                           padding: 0,
                           color: 'var(--accent-blue)',
                           fontWeight: 700,
-                          fontSize: '0.92rem',
+                          fontSize: '0.98rem',
                           cursor: 'pointer',
                           textAlign: 'left',
                         }}
@@ -918,63 +1202,75 @@ export default function ExamSessionsView() {
                         {b.name}
                       </button>
                       {b.timing && (
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                          {b.timing}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                          <Calendar size={12} />
+                          <span>{b.timing}</span>
                         </div>
                       )}
-                    </td>
-                    <td>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem' }}>
-                        <Building2 size={14} color="var(--text-muted)" />
-                        {b.branch_name || 'Nadiad'}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                        {levels.map((lvl) => (
-                          <span key={lvl} className="portal-badge indigo">
-                            {lvl}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td style={{ fontWeight: 600 }}>{b.student_count ?? 0}</td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontWeight: 600 }}>{b.exam_count ?? 0}</span>
-                        {activeCount > 0 && (
-                          <span className="portal-badge green" style={{ fontSize: '0.72rem' }}>
-                            {activeCount} active
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                      {formatDateTime(b.next_exam_at)}
-                    </td>
-                    <td>
-                      <span className={`portal-badge ${isArchived ? 'red' : 'green'}`}>
-                        {isArchived ? 'Archived' : 'Active'}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
+                    </div>
+                    <span className={`portal-badge ${isArchived ? 'gray' : 'green'}`}>
+                      <span className="portal-status-dot" />
+                      {isArchived ? 'Archived' : 'Active'}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {levels.map((lvl) => (
+                      <span key={lvl} className="portal-badge indigo">{lvl}</span>
+                    ))}
+                  </div>
+
+                  <div className="portal-batch-card-meta">
+                    <span><Building2 size={13} /> {b.branch_name || 'Nadiad'}</span>
+                    <span><Users size={13} /> {b.student_count ?? 0} students</span>
+                    <span><FileText size={13} /> {b.exam_count ?? 0} exams</span>
+                  </div>
+
+                  <div className="portal-batch-card-footer">
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Calendar size={12} />
+                      {b.next_exam_at ? formatDateTime(b.next_exam_at) : 'Nothing scheduled'}
+                    </span>
+                    <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         type="button"
                         className="portal-btn-outline"
-                        style={{ padding: '5px 12px', fontSize: '0.8rem' }}
+                        style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                        onClick={() => {
+                          setScheduleBatchTarget(b);
+                          setShowTopSchedule(true);
+                        }}
+                      >
+                        Schedule
+                      </button>
+                      <button
+                        type="button"
+                        className="portal-btn-primary"
+                        style={{ padding: '5px 11px', fontSize: '0.78rem' }}
                         onClick={() => setSelectedBatch(b)}
                       >
                         Open
-                        <ChevronRight size={14} />
                       </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {showTopSchedule && (
+        <ScheduleExamModal
+          batch={scheduleBatchTarget}
+          batches={batches}
+          onClose={() => {
+            setShowTopSchedule(false);
+            setScheduleBatchTarget(null);
+          }}
+          onScheduled={() => loadBatches()}
+        />
+      )}
     </div>
   );
 }

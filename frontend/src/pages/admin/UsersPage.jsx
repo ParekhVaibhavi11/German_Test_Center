@@ -1,5 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, ChevronDown, Download, MoreVertical, Search, ShieldAlert, Upload, UserPlus, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpDown,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Crown,
+  Download,
+  Eye,
+  Filter,
+  GraduationCap,
+  Hourglass,
+  MoreVertical,
+  Pencil,
+  Search,
+  ShieldAlert,
+  Upload,
+  UserPlus,
+  UserRound,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { apiRequest } from '../../services/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
@@ -22,6 +44,9 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const [tab, setTab] = useState(initialTab); // 'all' | 'pending' | 'student' | 'teacher' | 'admin'
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
+  const [sortConfig, setSortConfig] = useState({ key: 'created_at', dir: 'desc' });
+  const [showFilters, setShowFilters] = useState(false);
+  const [courseFilter, setCourseFilter] = useState('all');
   const [removingIds, setRemovingIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
@@ -64,12 +89,8 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     setLoading(true);
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (tab === 'pending') params.set('status', 'pending');
-      if (['student', 'teacher', 'admin'].includes(tab)) params.set('role', tab);
-      if (search.trim()) params.set('q', search.trim());
       const [data, bData, brData] = await Promise.all([
-        apiRequest(`/admin/users?${params.toString()}`),
+        apiRequest('/admin/users'),
         apiRequest('/admin/batches'),
         apiRequest('/admin/branches'),
       ]);
@@ -92,18 +113,76 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       window.removeEventListener('focus', onFocus);
       clearInterval(timer);
     };
-  }, [tab, refreshKey]);
+  }, [refreshKey]);
+
+  const counts = useMemo(() => {
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    let students = 0;
+    let teachers = 0;
+    let admins = 0;
+    for (const u of users) {
+      if (u.status === 'pending') pending += 1;
+      else if (u.status === 'approved') approved += 1;
+      else if (u.status === 'rejected') rejected += 1;
+      if (u.role === 'student') students += 1;
+      else if (u.role === 'teacher') teachers += 1;
+      else if (u.role === 'admin') admins += 1;
+    }
+    return {
+      total: users.length,
+      pending,
+      approved,
+      rejected,
+      students,
+      teachers,
+      admins,
+    };
+  }, [users]);
+
+  const toggleSort = (key) => {
+    setSortConfig((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' }
+    );
+  };
 
   const filteredUsers = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
+    const list = users.filter((u) => {
+      if (tab === 'pending' && u.status !== 'pending') return false;
+      if (['student', 'teacher', 'admin'].includes(tab) && u.role !== tab) return false;
+      if (courseFilter !== 'all' && u.course_level !== courseFilter) return false;
+      if (!q) return true;
+      return (
         (u.name || '').toLowerCase().includes(q) ||
         (u.email || '').toLowerCase().includes(q) ||
         (u.username || '').toLowerCase().includes(q)
-    );
-  }, [users, debouncedSearch]);
+      );
+    });
+
+    const dir = sortConfig.dir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortConfig.key === 'role') {
+        const ra = a.status === 'pending' ? 'pending role' : a.role || '';
+        const rb = b.status === 'pending' ? 'pending role' : b.role || '';
+        return ra.localeCompare(rb) * dir;
+      }
+      if (sortConfig.key === 'batches') {
+        const ba = (a.batches || []).map((x) => x.name).join(', ');
+        const bb = (b.batches || []).map((x) => x.name).join(', ');
+        return ba.localeCompare(bb) * dir;
+      }
+      if (sortConfig.key === 'status') {
+        return (a.status || '').localeCompare(b.status || '') * dir;
+      }
+      const da = new Date(a.created_at || 0).getTime();
+      const db = new Date(b.created_at || 0).getTime();
+      return (da - db) * dir;
+    });
+  }, [users, tab, courseFilter, debouncedSearch, sortConfig]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleIds = useMemo(() => filteredUsers.map((u) => u.id), [filteredUsers]);
@@ -527,9 +606,14 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Users &amp; Approvals</h1>
-          <p className="portal-page-sub">{users.length} users</p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <Users size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">Users &amp; Approvals</h1>
+            <p className="portal-page-sub">Manage all platform users, roles, and approval request.</p>
+          </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="portal-btn-outline" onClick={exportCsv}>
@@ -550,8 +634,55 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
             }}
           >
             <UserPlus size={15} />
-            Create user
+            Create User
           </button>
+        </div>
+      </div>
+
+      <div className="portal-kpi-grid portal-kpi-grid-4">
+        <div className="portal-kpi-card tint-info">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <Users size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-value">{counts.total}</div>
+              <div className="portal-kpi-label">Total Users</div>
+            </div>
+          </div>
+        </div>
+        <div className="portal-kpi-card tint-pending">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <Hourglass size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-value">{counts.pending}</div>
+              <div className="portal-kpi-label">Pending Approval</div>
+            </div>
+          </div>
+        </div>
+        <div className="portal-kpi-card tint-approved">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <CheckCircle2 size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-value">{counts.approved}</div>
+              <div className="portal-kpi-label">Approved</div>
+            </div>
+          </div>
+        </div>
+        <div className="portal-kpi-card tint-rejected">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <XCircle size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-value">{counts.rejected}</div>
+              <div className="portal-kpi-label">Rejected</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -569,11 +700,11 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       >
         <div className="portal-tabs" style={{ marginBottom: 0, borderBottom: 'none' }}>
           {[
-            { id: 'all', label: 'All Users' },
-            { id: 'pending', label: 'Pending Approval' },
-            { id: 'student', label: 'Students' },
-            { id: 'teacher', label: 'Teachers' },
-            { id: 'admin', label: 'Admins' },
+            { id: 'all', label: `All Users (${counts.total})` },
+            { id: 'pending', label: `Pending Approval (${counts.pending})` },
+            { id: 'student', label: `Students (${counts.students})` },
+            { id: 'teacher', label: `Teachers (${counts.teachers})` },
+            { id: 'admin', label: `Admins (${counts.admins})` },
           ].map((t) => (
             <button
               key={t.id}
@@ -585,28 +716,61 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
             </button>
           ))}
         </div>
-        <div className="portal-header-search">
-          <Search size={14} className="portal-header-search-icon" />
-          <input
-            type="text"
-            className="portal-header-search-input"
-            style={{ width: 320, paddingRight: 28 }}
-            placeholder="Search name, username, or email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="portal-search-clear"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-            >
-              <X size={13} />
-            </button>
-          )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="portal-header-search">
+            <Search size={14} className="portal-header-search-icon" />
+            <input
+              type="text"
+              className="portal-header-search-input"
+              style={{ width: 280, paddingRight: 28 }}
+              placeholder="Search name, username, or email..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                className="portal-search-clear"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className="portal-btn-outline"
+            style={{
+              padding: '7px 10px',
+              borderColor: courseFilter !== 'all' ? 'var(--accent-blue)' : undefined,
+              color: courseFilter !== 'all' ? 'var(--accent-blue)' : undefined,
+            }}
+            onClick={() => setShowFilters((v) => !v)}
+            title="Filter by course level"
+            aria-label="Filter users"
+          >
+            <Filter size={15} />
+          </button>
         </div>
       </div>
+
+      {showFilters && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>Course Level:</span>
+          {['all', 'A1', 'A2', 'B1'].map((lvl) => (
+            <button
+              key={lvl}
+              type="button"
+              className={courseFilter === lvl ? 'portal-btn-primary' : 'portal-btn-outline'}
+              style={{ padding: '4px 11px', fontSize: '0.78rem' }}
+              onClick={() => setCourseFilter(lvl)}
+            >
+              {lvl === 'all' ? 'All Levels' : lvl}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <div className="auth-alert error">{error}</div>}
       {bulkNotice && <div className="portal-alert portal-alert-success" style={{ marginBottom: 12 }}>{bulkNotice}</div>}
@@ -702,11 +866,27 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                 />
               </th>
               <th>User</th>
-              <th>Role</th>
-              <th>Batches</th>
-              <th>Status</th>
-              <th>Joined</th>
-              <th style={{ width: 60 }}></th>
+              <th>
+                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('role')}>
+                  Role <ArrowUpDown size={12} />
+                </button>
+              </th>
+              <th>
+                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('batches')}>
+                  Batches <ArrowUpDown size={12} />
+                </button>
+              </th>
+              <th>
+                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('status')}>
+                  Status <ArrowUpDown size={12} />
+                </button>
+              </th>
+              <th>
+                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('created_at')}>
+                  Joined <ArrowUpDown size={12} />
+                </button>
+              </th>
+              <th style={{ width: 110 }}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -742,10 +922,22 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                   </td>
                   <td>
                     {u.status === 'pending' ? (
-                      <span className="portal-badge amber">Pending Role</span>
+                      <span className="portal-badge amber">
+                        <Hourglass size={12} /> Pending Role
+                      </span>
                     ) : (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span className="portal-badge indigo">{u.role}</span>
+                        <span
+                          className={`portal-badge ${
+                            u.role === 'admin' ? 'purple' : 'indigo'
+                          }`}
+                          style={{ textTransform: 'capitalize' }}
+                        >
+                          {u.role === 'teacher' && <GraduationCap size={12} />}
+                          {u.role === 'student' && <UserRound size={12} />}
+                          {u.role === 'admin' && <Crown size={12} />}
+                          {u.role}
+                        </span>
                         {u.role === 'student' && u.course_level && (
                           <span className="portal-badge green">{u.course_level}</span>
                         )}
@@ -761,7 +953,11 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                     <span
                       className={`portal-badge ${u.status === 'approved' ? 'green' : u.status === 'pending' ? 'amber' : 'red'
                         }`}
+                      style={{ textTransform: 'capitalize' }}
                     >
+                      {u.status === 'approved' && <Check size={12} />}
+                      {u.status === 'pending' && <Hourglass size={12} />}
+                      {u.status === 'rejected' && <XCircle size={12} />}
                       {u.status}
                     </span>
                   </td>
@@ -769,15 +965,35 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                     {new Date(u.created_at).toLocaleDateString()}
                   </td>
                   <td>
-                    <div className="portal-menu-wrap">
+                    <div className="portal-row-actions">
                       <button
                         type="button"
-                        className="portal-btn-outline"
-                        style={{ padding: '5px 8px' }}
-                        onClick={() => setOpenMenuId(openMenuId === u.id ? null : u.id)}
+                        className="portal-action-icon-btn"
+                        title="View / Manage User"
+                        aria-label={`View ${u.name}`}
+                        onClick={() => openManageModal(u)}
                       >
-                        <MoreVertical size={15} />
+                        <Eye size={15} />
                       </button>
+                      <button
+                        type="button"
+                        className="portal-action-icon-btn"
+                        title="Edit User"
+                        aria-label={`Edit ${u.name}`}
+                        onClick={() => openManageModal(u)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <div className="portal-menu-wrap">
+                        <button
+                          type="button"
+                          className="portal-action-icon-btn"
+                          title="More actions"
+                          aria-label={`More actions for ${u.name}`}
+                          onClick={() => setOpenMenuId(openMenuId === u.id ? null : u.id)}
+                        >
+                          <MoreVertical size={15} />
+                        </button>
                       {openMenuId === u.id && (
                         <div className="portal-menu-dropdown">
                           <button type="button" className="portal-menu-item" onClick={() => openManageModal(u)}>
@@ -807,6 +1023,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
                           )}
                         </div>
                       )}
+                      </div>
                     </div>
                   </td>
                 </tr>

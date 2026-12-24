@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   Building2,
+  Calendar,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -123,11 +124,16 @@ export default function BatchesView({ onOpenBatch }) {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Batch Management</h1>
-          <p className="portal-page-sub">
-            Organize multi-level cohorts, branch assignments, schedules, and capacity
-          </p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <Layers size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">Batch Management</h1>
+            <p className="portal-page-sub">
+              Organize multi-level cohorts, branch assignments, schedules, and capacity
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -144,40 +150,48 @@ export default function BatchesView({ onOpenBatch }) {
 
       {/* Summary KPI Cards */}
       <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon blue">
-            <Layers size={18} />
-          </div>
-          <div>
-            <div className="portal-kpi-label">Total Batches</div>
-            <div className="portal-kpi-value">{summary.totalBatches}</div>
-          </div>
-        </div>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon green">
-            <CheckCircle2 size={18} />
-          </div>
-          <div>
-            <div className="portal-kpi-label">Active Batches</div>
-            <div className="portal-kpi-value">{summary.activeBatches}</div>
+        <div className="portal-kpi-card tint-info">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <Layers size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Total Batches</div>
+              <div className="portal-kpi-value">{summary.totalBatches}</div>
+            </div>
           </div>
         </div>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon indigo">
-            <Users size={18} />
-          </div>
-          <div>
-            <div className="portal-kpi-label">Unique Students</div>
-            <div className="portal-kpi-value">{summary.uniqueStudents}</div>
+        <div className="portal-kpi-card tint-approved">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <CheckCircle2 size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Active Batches</div>
+              <div className="portal-kpi-value">{summary.activeBatches}</div>
+            </div>
           </div>
         </div>
-        <div className="portal-kpi-card">
-          <div className="portal-kpi-icon amber">
-            <GraduationCap size={18} />
+        <div className="portal-kpi-card tint-purple">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <Users size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Unique Students</div>
+              <div className="portal-kpi-value">{summary.uniqueStudents}</div>
+            </div>
           </div>
-          <div>
-            <div className="portal-kpi-label">Unique Teachers</div>
-            <div className="portal-kpi-value">{summary.uniqueTeachers}</div>
+        </div>
+        <div className="portal-kpi-card tint-pending">
+          <div className="portal-kpi-row">
+            <div className="portal-kpi-icon">
+              <GraduationCap size={20} />
+            </div>
+            <div>
+              <div className="portal-kpi-label">Unique Teachers</div>
+              <div className="portal-kpi-value">{summary.uniqueTeachers}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -271,30 +285,31 @@ export default function BatchesView({ onOpenBatch }) {
         <table className="portal-table">
           <thead>
             <tr>
+              <th style={{ width: 42 }}>#</th>
               <th>Batch Name</th>
               <th>Branch</th>
               <th>Course Levels</th>
               <th>Students</th>
               <th>Teachers</th>
               <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
+              <th style={{ width: 115 }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
                   Loading batches...
                 </td>
               </tr>
             ) : batches.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
                   No batches found matching your filters.
                 </td>
               </tr>
             ) : (
-              batches.map((b) => {
+              batches.map((b, idx) => {
                 const levels =
                   Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
                     ? b.enabled_levels
@@ -303,6 +318,7 @@ export default function BatchesView({ onOpenBatch }) {
                       : [];
                 return (
                   <tr key={b.id}>
+                    <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
                     <td>
                       <button
                         type="button"
@@ -321,8 +337,9 @@ export default function BatchesView({ onOpenBatch }) {
                         {b.name}
                       </button>
                       {b.timing && (
-                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                          {b.timing}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 3 }}>
+                          <Calendar size={12} />
+                          <span>{b.timing}</span>
                         </div>
                       )}
                     </td>
@@ -351,39 +368,40 @@ export default function BatchesView({ onOpenBatch }) {
                       <span style={{ fontWeight: 600 }}>{b.teacher_count ?? 0}</span>
                     </td>
                     <td>
-                      <span className={`portal-badge ${b.status === 'archived' ? 'red' : 'green'}`}>
+                      <span className={`portal-badge ${b.status === 'archived' ? 'gray' : 'green'}`}>
+                        <span className="portal-status-dot" />
                         {b.status === 'archived' ? 'Archived' : 'Active'}
                       </span>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+                      <div className="portal-row-actions">
                         <button
                           type="button"
-                          className="portal-btn-outline"
-                          style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                          className="portal-action-icon-btn"
+                          title="View Batch"
+                          aria-label={`View ${b.name}`}
                           onClick={() => onOpenBatch?.(b.id)}
                         >
-                          <Eye size={13} />
-                          View
+                          <Eye size={15} />
                         </button>
                         <button
                           type="button"
-                          className="portal-btn-outline"
-                          style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                          className="portal-action-icon-btn"
+                          title="Edit Batch"
+                          aria-label={`Edit ${b.name}`}
                           onClick={() => {
                             setEditingBatch(b);
                             setModalMode('edit');
                           }}
                         >
-                          <Pencil size={13} />
-                          Edit
+                          <Pencil size={14} />
                         </button>
                         <button
                           type="button"
-                          className="portal-btn-outline"
-                          style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                          className="portal-action-icon-btn"
+                          title={b.status === 'archived' ? 'Restore Batch' : 'Archive Batch'}
+                          aria-label={b.status === 'archived' ? `Restore ${b.name}` : `Archive ${b.name}`}
                           onClick={() => setArchiveTarget(b)}
-                          title={b.status === 'archived' ? 'Restore batch' : 'Archive batch'}
                         >
                           {b.status === 'archived' ? <ArchiveRestore size={13} /> : <Archive size={13} />}
                         </button>

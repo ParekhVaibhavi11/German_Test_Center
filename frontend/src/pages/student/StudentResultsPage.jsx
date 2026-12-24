@@ -96,9 +96,14 @@ export default function StudentResultsView() {
   return (
     <div className="portal-panel">
       <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">My results</h1>
-          <p className="portal-page-sub">Your completed exams and full practice test attempts</p>
+        <div className="portal-page-title-wrap">
+          <div className="portal-page-icon">
+            <FileCheck2 size={20} />
+          </div>
+          <div>
+            <h1 className="portal-page-title">My results</h1>
+            <p className="portal-page-sub">Your completed exams and full practice test attempts</p>
+          </div>
         </div>
       </div>
 
@@ -130,8 +135,8 @@ export default function StudentResultsView() {
 
       {error && <div className="auth-alert error">{error}</div>}
 
-      <div className="portal-card">
-        <table className="portal-table">
+      <div className="portal-separated-wrap">
+        <table className="portal-separated-table">
           <thead>
             <tr>
               <th>Test</th>
@@ -140,7 +145,7 @@ export default function StudentResultsView() {
               <th>Writing</th>
               <th>Status</th>
               <th>Submitted</th>
-              <th style={{ width: 120 }}></th>
+              <th style={{ width: 140, textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -159,10 +164,12 @@ export default function StudentResultsView() {
                 return (
                   <tr key={a.id}>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{a.paper_name || a.paper_id}</div>
+                      <div className="portal-cell-truncate" style={{ fontWeight: 600 }}>{a.paper_name || a.paper_id}</div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{a.paper_level || ''}</div>
                     </td>
-                    <td style={{ textTransform: 'capitalize', color: 'var(--text-secondary)' }}>{a.mode}</td>
+                    <td style={{ textTransform: 'capitalize' }}>
+                      <span className="portal-badge indigo">{a.mode}</span>
+                    </td>
                     <td style={{ fontWeight: 600 }}>
                       {a.objective_score ?? 0} / {a.objective_max ?? 0}
                     </td>
@@ -177,11 +184,11 @@ export default function StudentResultsView() {
                         {badge.label}
                       </span>
                     </td>
-                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
                       {formatDateTime(a.submitted_at || a.started_at)}
                     </td>
                     <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         {a.status !== 'in_progress' && (
                           <button
                             type="button"
