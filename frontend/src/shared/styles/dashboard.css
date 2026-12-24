@@ -98,7 +98,7 @@
   width: 72px;
   height: 72px;
   border-radius: 18px;
-  background: #2563eb;
+  background: var(--color-accent, #4338ca);
   color: #ffffff;
   font-size: 36px;
   font-weight: 900;
@@ -143,9 +143,9 @@
 .section-count-tag {
   font-size: 12px;
   font-weight: 800;
-  color: #2563eb;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: var(--color-accent, #4338ca);
+  background: var(--color-accent-soft, rgba(67, 56, 202, 0.1));
+  border: 1px solid var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22));
   padding: 4px 12px;
   border-radius: 999px;
 }
@@ -201,8 +201,8 @@
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--color-accent-soft, rgba(67, 56, 202, 0.1));
+  color: var(--color-accent, #4338ca);
   display: grid;
   place-items: center;
 }
@@ -248,7 +248,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #2563eb;
+  color: var(--color-accent, #4338ca);
   margin-top: 3px;
 }
 
@@ -276,14 +276,14 @@
 }
 
 .module-start-btn.active {
-  background: #2563eb;
+  background: var(--color-accent, #4338ca);
   color: #ffffff;
-  border-color: #1d4ed8;
+  border-color: var(--color-accent-hover, #3730a3);
   box-shadow: none;
 }
 
 .module-start-btn.active:hover {
-  background: #1d4ed8;
+  background: var(--color-accent-hover, #3730a3);
   border-color: #1e40af;
   box-shadow: none;
 }
@@ -326,9 +326,9 @@
 }
 
 .section-tabs button.active {
-  border-color: #2563eb !important;
-  background: #eff6ff !important;
-  color: #1d4ed8 !important;
+  border-color: var(--color-accent, #4338ca) !important;
+  background: var(--color-accent-soft, rgba(67, 56, 202, 0.1)) !important;
+  color: var(--color-accent-hover, #3730a3) !important;
   box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12) !important;
 }
 

@@ -157,7 +157,7 @@ export default function BatchScheduleTab({ batch, onBatchUpdated }) {
                   <td>{(s.days_of_week || []).join(', ')}</td>
                   <td>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                      <CalendarClock size={14} color="#234C91" />
+                      <CalendarClock size={14} color="var(--color-accent, #4338ca)" />
                       {s.start_time} – {s.end_time}
                     </span>
                   </td>

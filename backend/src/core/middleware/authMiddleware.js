@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { pool } from '../config/db.js';
+import { presence } from '../../features/notifications/services/presence.js';
 
 export async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -20,6 +21,7 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ error: 'User account not found' });
     }
     req.user = rows[0];
+    presence.touch(req.user.id);
     return next();
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });

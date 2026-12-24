@@ -221,7 +221,8 @@ export default function BatchFormModal({
               <div className="auth-field manage-modal-full">
                 <label>Batch Name *</label>
                 <input
-                  className="auth-input"
+                  className="portal-input"
+                  style={{ width: '100%' }}
                   required
                   placeholder="e.g. Morning Intensive 2026"
                   value={form.name}
@@ -232,7 +233,8 @@ export default function BatchFormModal({
               <div className="auth-field">
                 <label>Branch *</label>
                 <select
-                  className="auth-input"
+                  className="portal-select"
+                  style={{ width: '100%' }}
                   required
                   value={form.branchId}
                   onChange={(e) => setForm({ ...form, branchId: e.target.value })}
@@ -249,7 +251,8 @@ export default function BatchFormModal({
               <div className="auth-field">
                 <label>Student Capacity (Optional)</label>
                 <input
-                  className="auth-input"
+                  className="portal-input"
+                  style={{ width: '100%' }}
                   type="number"
                   min={1}
                   placeholder="e.g. 30 (leave blank for unlimited)"
@@ -284,7 +287,7 @@ export default function BatchFormModal({
             <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                 <span className="manage-modal-section-title" style={{ marginBottom: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <CalendarClock size={14} color="#234C91" />
+                  <CalendarClock size={14} color="var(--color-accent, #4338ca)" />
                   Batch Days &amp; Timing
                 </span>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -324,7 +327,8 @@ export default function BatchFormModal({
                   <label>Start Time</label>
                   <input
                     type="time"
-                    className="auth-input"
+                    className="portal-input"
+                    style={{ width: '100%' }}
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
                   />
@@ -333,7 +337,8 @@ export default function BatchFormModal({
                   <label>End Time</label>
                   <input
                     type="time"
-                    className="auth-input"
+                    className="portal-input"
+                    style={{ width: '100%' }}
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
                   />
@@ -350,7 +355,8 @@ export default function BatchFormModal({
             <div className="auth-field" style={{ marginBottom: 0 }}>
               <label>Description</label>
               <textarea
-                className="auth-input"
+                className="portal-input"
+                style={{ width: '100%', minHeight: 68 }}
                 rows={2}
                 placeholder="Optional notes about this batch"
                 value={form.description}

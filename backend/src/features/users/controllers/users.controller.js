@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import * as XLSX from 'xlsx';
 import { pool } from '../../../core/config/db.js';
+import { presence } from '../../notifications/services/presence.js';
 
 export async function listUsers(req, res) {
   try {
@@ -60,7 +61,9 @@ export async function listUsers(req, res) {
       params
     );
 
-    return res.json({ users: rows });
+    const now = Date.now();
+    const users = rows.map((u) => ({ ...u, is_online: presence.isOnline(u.id, now) }));
+    return res.json({ users });
   } catch (err) {
     console.error('List users error:', err);
     return res.status(500).json({ error: 'Failed to load users' });

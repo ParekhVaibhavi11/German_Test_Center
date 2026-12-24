@@ -195,7 +195,7 @@ export default function BulkUploadUsersModal({ open, branches = [], onClose, onI
               <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
-                    <Info size={15} color="#234C91" />
+                    <Info size={15} color="var(--color-accent, #4338ca)" />
                     File Format &amp; Column Instructions
                   </span>
                   <button
@@ -250,7 +250,7 @@ export default function BulkUploadUsersModal({ open, branches = [], onClose, onI
                   }}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', color: 'var(--text-primary)' }}>
-                    <Upload size={16} color="#234C91" />
+                    <Upload size={16} color="var(--color-accent, #4338ca)" />
                     {parsing ? 'Reading file...' : fileName || 'Click to select .csv, .xlsx, or .xls file...'}
                   </span>
                   <span className="portal-btn-outline" style={{ padding: '4px 10px', fontSize: '0.78rem' }}>

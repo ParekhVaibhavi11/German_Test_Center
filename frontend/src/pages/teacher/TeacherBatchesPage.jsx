@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import { BarChart3, Layers, MoreVertical, Search, Users2 } from 'lucide-react';
 import { apiRequest } from '../../shared/api/api.js';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
+import '../../shared/styles/directory.css';
 
-export default function TeacherBatchesView({ onSelectBatch }) {
+const countText = (n, one, many = `${one}s`) =>
+  `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
+
+export default function TeacherBatchesView({ onSelectBatch, onNavigate }) {
   const [batches, setBatches] = useState([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [openMenuId, setOpenMenuId] = useState(null);
+
+  useOutsideMenuClose(openMenuId !== null, () => setOpenMenuId(null));
 
   const loadBatches = useCallback(async () => {
     try {
@@ -26,94 +35,194 @@ export default function TeacherBatchesView({ onSelectBatch }) {
     return () => window.removeEventListener('focus', loadBatches);
   }, [loadBatches]);
 
+  const totalCount = batches.length;
+  const activeCount = batches.filter((b) => Boolean(b.is_active)).length;
+  const inactiveCount = Math.max(0, totalCount - activeCount);
+
+  const tabs = [
+    { key: 'all', label: 'All', count: totalCount },
+    { key: 'active', label: 'Active', count: activeCount },
+    { key: 'inactive', label: 'Inactive', count: inactiveCount },
+  ];
+
+  const q = search.trim().toLowerCase();
   const filtered = batches.filter((b) => {
-    const q = search.trim().toLowerCase();
+    if (statusFilter === 'active' && !b.is_active) return false;
+    if (statusFilter === 'inactive' && b.is_active) return false;
     if (!q) return true;
     return (
       (b.name || '').toLowerCase().includes(q) ||
-      (b.level || '').toLowerCase().includes(q) ||
-      (b.timing || '').toLowerCase().includes(q)
+      (b.level || '').toLowerCase().includes(q)
     );
   });
 
   return (
-    <div className="portal-panel">
-      <div className="portal-page-header">
+    <section className="ud">
+      <header className="ud-head">
         <div>
-          <h1 className="portal-page-title">My batches</h1>
-          <p className="portal-page-sub">Batches assigned to you by the administrator</p>
+          <h2 className="ud-title">Assigned batches</h2>
+          <p className="ud-sub">
+            {countText(totalCount, 'batch', 'batches')} · {activeCount.toLocaleString()} active ·{' '}
+            {inactiveCount.toLocaleString()} inactive
+            {q && <> matching &ldquo;{search.trim()}&rdquo;</>}
+          </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div className="portal-header-search">
-            <Search size={14} className="portal-header-search-icon" />
-            <input
-              type="text"
-              className="portal-header-search-input"
-              placeholder="Search batches..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      </header>
+
+      <div className="ud-tabs" role="tablist" aria-label="Filter batches by status">
+        {tabs.map((tab) => {
+          const isCurrent = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isCurrent}
+              className={`ud-tab ${isCurrent ? 'is-current' : ''}`}
+              onClick={() => {
+                setStatusFilter(tab.key);
+                setOpenMenuId(null);
+              }}
+            >
+              <span>{tab.label}</span>
+              <span className="ud-tab-count">{tab.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="ud-filters">
+        <div className="ud-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="text"
+            value={search}
+            placeholder="Search batches"
+            aria-label="Search batches"
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
+        {search && (
+          <button type="button" className="ud-clear" onClick={() => setSearch('')}>
+            Clear search
+          </button>
+        )}
       </div>
 
       {error && (
-        <div className="portal-section-card" style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}>
+        <p className="ud-error" role="alert">
           {error}
-        </div>
+        </p>
       )}
 
-      <div className="portal-card">
-        <table className="portal-table">
+      <div className="ud-table-wrap">
+        <table className="ud-table">
           <thead>
             <tr>
-              <th>Batch</th>
-              <th>Level</th>
-              <th>Timing</th>
-              <th>Students</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Action</th>
+              <th scope="col">Batch</th>
+              <th scope="col">Students</th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span className="ud-sr">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Loading batches...</td>
-              </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                  {batches.length === 0 ? 'No batches assigned yet.' : 'No batches match your search.'}
-                </td>
-              </tr>
-            ) : (
-              filtered.map((b) => (
-                <tr key={b.id}>
+            {filtered.map((b) => {
+              const isActive = Boolean(b.is_active);
+              const isMenuOpen = openMenuId === b.id;
+              return (
+                <tr key={b.id} className="ud-row">
                   <td>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{b.name}</div>
-                    {b.description && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{b.description}</div>
-                    )}
+                    <div className="ud-cell-user">
+                      <span className="ud-avatar" aria-hidden="true">
+                        <Layers size={16} />
+                      </span>
+                      <div className="ud-identity">
+                        <button
+                          type="button"
+                          className="ud-name"
+                          onClick={() => onSelectBatch?.(String(b.id))}
+                        >
+                          {b.name}
+                        </button>
+                        {b.level && <span className="ud-email">{b.level}</span>}
+                      </div>
+                    </div>
                   </td>
-                  <td><span className="portal-pill">{b.level}</span></td>
-                  <td style={{ color: 'var(--text-secondary)' }}>{b.timing || '-'}</td>
-                  <td>{b.student_count ?? 0}</td>
-                  <td>{b.is_active ? 'Active' : 'Inactive'}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="portal-btn-outline"
-                      onClick={() => onSelectBatch?.(String(b.id))}
-                    >
-                      View students
-                    </button>
+                  <td className="ud-cell-batch">{countText(b.student_count ?? 0, 'student')}</td>
+                  <td>
+                    <span className={`ud-status ${isActive ? 'is-active' : 'is-inactive'}`}>
+                      {isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="ud-cell-actions">
+                    <div className="ud-menu-wrap portal-menu-wrap">
+                      <button
+                        type="button"
+                        className="ud-menu-btn"
+                        aria-label={`Actions for ${b.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        onClick={() => setOpenMenuId(isMenuOpen ? null : b.id)}
+                      >
+                        <MoreVertical size={16} />
+                      </button>
+                      {isMenuOpen && (
+                        <div className="ud-menu" role="menu">
+                          <button
+                            type="button"
+                            className="ud-menu-item"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onSelectBatch?.(String(b.id));
+                            }}
+                          >
+                            <Users2 size={15} />
+                            <span>View students</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="ud-menu-item"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onNavigate?.('analysis');
+                            }}
+                          >
+                            <BarChart3 size={15} />
+                            <span>Analytics</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </td>
                 </tr>
-              ))
-            )}
+              );
+            })}
           </tbody>
         </table>
+
+        {!filtered.length && (
+          <div className="ud-empty">
+            <strong>
+              {loading
+                ? 'Loading batches…'
+                : q
+                  ? 'No batch matches that search'
+                  : 'No batches yet'}
+            </strong>
+            <p>
+              {loading
+                ? 'One moment.'
+                : q
+                  ? 'Try a different batch name.'
+                  : 'Batches you are assigned to appear here.'}
+            </p>
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

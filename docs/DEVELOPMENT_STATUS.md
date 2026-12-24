@@ -1,6 +1,29 @@
 # Development Status — BFF German CBT
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
+
+## UI Alignment Step 5 — Admin Exam Sessions (IELTS Screenshot Match) (2026-12-25)
+
+- Extracted `pages/sessions/components/SessionBatches.jsx` matching IELTS `SessionBatches.jsx` and the uploaded screenshot (`Exam sessions` header + Asia/Kolkata subtitle, `Search batches`, 5-column table: `Batch`, `Students`, `Exams`, `Next exam`, indigo `Open >` button).
+- Replaced ~490 lines of Screen 1 KPI/filter/card clutter in `ExamSessionsPage.jsx` with `<SessionBatches />`, preserving Screen 2 (batch sessions + `ScheduleExamModal`) and Screen 3 (participants, warnings, elapsed time, printable result).
+- **2026-12-25 (Batch Sessions Screen 2):** Extracted `pages/sessions/components/BatchSessions.jsx` matching the uploaded IELTS screenshot (`< All batches`, `<Batch Name>` + subtitle, `Schedule exam`, `All / Upcoming / Open now / Ended / Cancelled` underline tabs, `Search exam papers`, 6-column table with `⋮` menu: `Attendance & results`, `Cancel exam`). Preserved `ScheduleExamModal` and Screen 3.
+- Frontend production build **passed** (`36.29s`, main bundle `1,042.53 kB`).
+
+## UI Alignment Step 4 — Admin Users (IELTS Screenshot Match) (2026-12-25)
+
+- Extracted `pages/users/constants.js` and `pages/users/components/UsersTable.jsx` matching `BFF-IELTS-CBT-1/frontend/src/pages/users/`.
+- Renamed heading from `Users & Approvals` → **`Users`**, aligned to `directory.css` (`.ud` card, live count subtitle, `Export CSV` / `Bulk Upload` / `Create user`, underline tabs `All / Pending / Students / Teachers / Admins` with pill counts, single filter row `Search name or email` · `Batch` · `Status`).
+- Preserved multi-select bulk actions (floating bar appears only when rows are checked), `BulkUploadUsersModal`, `Approve`, `Create User`, `Manage User`, and `View students` batch filter sync from Batches.
+- **2026-12-25 (Theme Unification & Copy Cleanup):** Replaced **49** hardcoded old blue values (`#234c91`, `#1d4180`, `#14243b`, `#2563eb`, `#1d4ed8`, `#3b82f6`, `#60a5fa`, `#eff6ff`, `#eaf2ff`, `#bfdbfe`) with IELTS theme tokens (`var(--color-accent)`, `var(--color-accent-hover)`, `var(--color-accent-soft)`) across `portal.css`, `dashboard.css`, `reports.css`, `BulkUploadUsersModal.jsx`, `BatchOverviewTab.jsx`, `BatchScheduleTab.jsx`, and `ProfilePage.jsx`. Shortened `UsersPage.jsx` green bulk-assign/approve/course/deactivate notices to crisp one-liners (e.g. `Assigned batches to 3 users`).
+- **2026-12-25 (Live Presence `Online now`):** Reverted previous row underline/cell-border CSS. Added lightweight in-memory `backend/src/features/notifications/services/presence.js` (60s window matching 20s polling), touched in `authMiddleware.js`, returned as `is_online` from `GET /api/admin/users`. Added IELTS green avatar corner dot (`.ud-avatar.is-online::after`), `Online now` label under email (`UsersTable.jsx`), and `· N online now` subtitle count (`UsersPage.jsx`). Backend **38/38 passed**; frontend build **passed** (`40.89s`).
+
+## UI Alignment Step 3 — Admin Batches (IELTS Screenshot Match) (2026-12-25)
+
+- Added `frontend/src/shared/styles/directory.css` matching IELTS `directory-base.css` (`.ud` card, header, underline tabs with counts, clean search bar, 5-column table, status dot pill, floating `⋮` menu, light & dark mode).
+- Rebuilt `pages/admin/BatchesPage.jsx` to match IELTS Batches cleanly (no KPI/filter clutter): `Batches` header + `Create batch` button, `All / Active / Inactive` tabs, `Search batches`, 5-column table (`Batch`, `Students`, `Teachers`, `Status`, `⋮` menu with `View students`, `Analytics`, `Edit batch`, `Teacher assignments` using `useOutsideMenuClose`).
+- Wired `onNavigate={navigateTo}` in `AdminPortal.jsx`; all existing German mappings (`BatchFormModal`, `/admin/batches/:batchId` with 6 tabs, `batchesApi`) preserved unchanged.
+- **2026-12-25 (Batch Flows):** Added `TeacherAssignmentsModal.jsx` (assign/remove teachers popup using `batchesApi.getBatch`, `listApprovedUsers('teacher')`, `assignMember({ memberRole: 'teacher' })`, `removeMember`). Wired Admin `View students` to `UsersPage` (`Students` tab) with `initialBatchId` filter & removable batch chip. Aligned `TeacherBatchesPage.jsx` to the exact IELTS `directory.css` UI and `⋮` menu (`View students`, `Analytics`).
+- Frontend production build **passed** (`44.09s`).
 
 ## UI Alignment Step 2 — Directory Theme (Users, Teachers, Students, Admin) (2026-12-24)
 

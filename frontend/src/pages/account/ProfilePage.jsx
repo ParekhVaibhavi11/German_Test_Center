@@ -289,7 +289,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                 fontSize: '1.15rem',
                 background: '#dbeafe',
                 color: '#1e3a8a',
-                borderColor: '#bfdbfe',
+                borderColor: 'var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22))',
               }}
             >
               {getInitials(user?.name)}
@@ -448,7 +448,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                     marginTop: 8,
                     padding: '7px 10px',
                     borderRadius: 8,
-                    background: '#eff6ff',
+                    background: 'var(--color-accent-soft, rgba(67, 56, 202, 0.1))',
                     border: '1px solid #dbeafe',
                     display: 'flex',
                     alignItems: 'center',
@@ -457,7 +457,7 @@ export default function ProfilePage({ user, onUserUpdated }) {
                     color: 'var(--text-muted)',
                   }}
                 >
-                  <Info size={14} style={{ color: '#2563eb', flexShrink: 0 }} />
+                  <Info size={14} style={{ color: 'var(--color-accent, #4338ca)', flexShrink: 0 }} />
                   <span>Institutional details are read-only. Contact BFF administration for changes.</span>
                 </div>
               )}

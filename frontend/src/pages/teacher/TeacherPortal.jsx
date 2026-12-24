@@ -21,6 +21,7 @@ export default function TeacherPortal({ user, onUserUpdated, section, navigateTo
               setSelectedBatchId(batchId);
               navigateTo('students');
             }}
+            onNavigate={navigateTo}
           />
         );
       case 'students':

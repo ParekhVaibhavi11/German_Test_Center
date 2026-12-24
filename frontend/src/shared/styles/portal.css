@@ -131,7 +131,7 @@
 
 .portal-profile-trigger:hover {
   background: var(--row-hover);
-  border-color: #bfdbfe;
+  border-color: var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22));
   box-shadow: 0 2px 8px rgba(35, 76, 145, 0.12);
 }
 
@@ -1281,7 +1281,7 @@
 }
 
 .portal-notif-item.unread {
-  background: #eff6ff;
+  background: var(--color-accent-soft, rgba(67, 56, 202, 0.1));
 }
 
 .portal-notif-item-top {
@@ -1302,7 +1302,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--color-accent, #4338ca);
   flex-shrink: 0;
 }
 
@@ -1468,18 +1468,18 @@
 [data-theme="dark"] .portal-btn-outline:hover,
 [data-theme="dark"] .portal-back-btn:hover {
   background: #2a3449;
-  border-color: #60a5fa;
+  border-color: var(--color-accent, #a5b4fc);
   color: #ffffff;
 }
 
 [data-theme="dark"] .portal-btn-primary {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--color-accent, #4338ca);
+  border-color: var(--color-accent, #4338ca);
   color: #ffffff;
 }
 
 [data-theme="dark"] .portal-btn-primary:hover {
-  background: #1d4ed8;
+  background: var(--color-accent-hover, #3730a3);
 }
 
 [data-theme="dark"] .portal-notif-badge {
@@ -1498,7 +1498,7 @@
 
 [data-theme="dark"] .portal-nav-item.active {
   background: rgba(37, 99, 235, 0.2);
-  color: #60a5fa;
+  color: var(--color-accent, #a5b4fc);
 }
 
 [data-theme="dark"] .portal-input,
@@ -1706,8 +1706,8 @@
 }
 
 [data-theme="dark"] .portal-chip.active {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--color-accent, #4338ca);
+  border-color: var(--color-accent, #4338ca);
   color: #ffffff;
 }
 
@@ -1751,7 +1751,7 @@
   height: 44px;
   border-radius: 50%;
   background: var(--accent-blue-soft, #dbeafe);
-  color: var(--accent-blue, #2563eb);
+  color: var(--accent-blue, var(--color-accent, #4338ca));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1855,8 +1855,8 @@
 }
 
 .manage-modal-batch-item.checked {
-  border-color: var(--accent-blue, #2563eb);
-  background: var(--accent-blue-soft, #eff6ff);
+  border-color: var(--accent-blue, var(--color-accent, #4338ca));
+  background: var(--accent-blue-soft, var(--color-accent-soft, rgba(67, 56, 202, 0.1)));
   font-weight: 600;
 }
 
@@ -1905,8 +1905,8 @@
   gap: 6px;
   padding: 7px 28px 7px 12px;
   border-radius: 10px;
-  border: 1px solid var(--accent-blue, #2563eb);
-  background: var(--accent-blue-soft, #eff6ff);
+  border: 1px solid var(--accent-blue, var(--color-accent, #4338ca));
+  background: var(--accent-blue-soft, var(--color-accent-soft, rgba(67, 56, 202, 0.1)));
   color: var(--text-primary, #0f172a);
   font-size: 0.82rem;
   font-weight: 600;
@@ -1993,8 +1993,8 @@
 }
 
 .manage-batch-option.selected {
-  background: var(--accent-blue-soft, #eff6ff);
-  color: var(--accent-blue, #2563eb);
+  background: var(--accent-blue-soft, var(--color-accent-soft, rgba(67, 56, 202, 0.1)));
+  color: var(--accent-blue, var(--color-accent, #4338ca));
   font-weight: 600;
 }
 
@@ -2415,7 +2415,7 @@ body:has(.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"
 }
 
 .portal-batch-card:hover {
-  border-color: #bfdbfe;
+  border-color: var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22));
   box-shadow: 0 8px 20px rgba(35, 76, 145, 0.08);
 }
 
@@ -2498,7 +2498,7 @@ body:has(.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"
 
 .portal-separated-table tbody tr:hover td {
   background: var(--row-hover);
-  border-color: #bfdbfe;
+  border-color: var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22));
 }
 
 .portal-cell-truncate {

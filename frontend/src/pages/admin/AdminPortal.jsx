@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import UsersView from './UsersPage.jsx';
 import BatchesView from './BatchesPage.jsx';
 import BatchDetailsPage from './BatchDetailsPage.jsx';
@@ -11,11 +11,26 @@ import AnalysisReportView from '../reports/AnalysisReportPage.jsx';
 import ProfilePage from '../account/ProfilePage.jsx';
 
 export default function AdminPortal({ user, onUserUpdated, section, navigateTo, refreshKey, subPath }) {
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState('');
+
+  useEffect(() => {
+    if (section !== 'students') {
+      setSelectedBatchFilter('');
+    }
+  }, [section]);
+
   return (
     <main className="portal-main">
       {section === 'users' && <UsersView key={`users-${refreshKey}`} initialTab="all" />}
       {section === 'teachers' && <UsersView key={`teachers-${refreshKey}`} initialTab="teacher" />}
-      {section === 'students' && <UsersView key={`students-${refreshKey}`} initialTab="student" />}
+      {section === 'students' && (
+        <UsersView
+          key={`students-${selectedBatchFilter}-${refreshKey}`}
+          initialTab="student"
+          initialBatchId={selectedBatchFilter}
+          onClearBatchFilter={() => setSelectedBatchFilter('')}
+        />
+      )}
       {section === 'batches' && subPath ? (
         <BatchDetailsPage
           key={`batch-${subPath}-${refreshKey}`}
@@ -26,6 +41,11 @@ export default function AdminPortal({ user, onUserUpdated, section, navigateTo, 
         <BatchesView
           key={`batches-${refreshKey}`}
           onOpenBatch={(id) => navigateTo(`batches/${id}`)}
+          onViewStudents={(id) => {
+            setSelectedBatchFilter(String(id));
+            navigateTo('students');
+          }}
+          onNavigate={navigateTo}
         />
       ) : null}
       {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}

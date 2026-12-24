@@ -46,7 +46,7 @@ export default function BatchOverviewTab({ batch }) {
                 style={{
                   width: `${capacityPct}%`,
                   height: '100%',
-                  background: capacityPct >= 95 ? '#A8312D' : '#234C91',
+                  background: capacityPct >= 95 ? '#A8312D' : 'var(--color-accent, #4338ca)',
                 }}
               />
             </div>
@@ -78,7 +78,7 @@ export default function BatchOverviewTab({ batch }) {
                 }}
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-                  <Layers size={15} color="#234C91" />
+                  <Layers size={15} color="var(--color-accent, #4338ca)" />
                   {row.level}
                 </span>
                 <span style={{ display: 'inline-flex', gap: 12, fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
@@ -111,7 +111,7 @@ export default function BatchOverviewTab({ batch }) {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-                  <CalendarClock size={14} color="#234C91" />
+                  <CalendarClock size={14} color="var(--color-accent, #4338ca)" />
                   {s.level} · {s.start_time} – {s.end_time}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>

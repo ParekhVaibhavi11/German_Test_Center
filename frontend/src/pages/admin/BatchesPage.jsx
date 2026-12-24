@@ -1,49 +1,46 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Archive,
-  ArchiveRestore,
-  Building2,
-  Calendar,
-  CheckCircle2,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  GraduationCap,
   Layers,
+  Layers3,
+  MoreVertical,
   Pencil,
-  Plus,
   Search,
-  Users,
-  X,
+  UserCog,
+  Users2,
 } from 'lucide-react';
 import { batchesApi } from '../../features/batches/api/batches.api.js';
 import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
+import TeacherAssignmentsModal from '../../features/batches/components/TeacherAssignmentsModal.jsx';
 import { useDebounce } from '../../hooks/useDebounce.js';
+import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
+import '../../shared/styles/directory.css';
 
-export default function BatchesView({ onOpenBatch }) {
+const countText = (n, one, many = `${one}s`) =>
+  `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
+
+export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate }) {
   const [batches, setBatches] = useState([]);
-  const [summary, setSummary] = useState({
-    totalBatches: 0,
-    activeBatches: 0,
-    uniqueStudents: 0,
-    uniqueTeachers: 0,
-  });
+  const [summary, setSummary] = useState({ totalBatches: 0, activeBatches: 0 });
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [branches, setBranches] = useState([]);
   const [courseLevels, setCourseLevels] = useState([]);
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
-  const [branchFilter, setBranchFilter] = useState('');
-  const [levelFilter, setLevelFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'archived'
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalMode, setModalMode] = useState(null); // null | 'create' | 'edit'
   const [editingBatch, setEditingBatch] = useState(null);
-  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [assignmentBatch, setAssignmentBatch] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+
+  useOutsideMenuClose(openMenuId !== null, () => setOpenMenuId(null));
 
   useEffect(() => {
     Promise.all([batchesApi.getBranches(), batchesApi.getCourseLevels()])
@@ -60,28 +57,19 @@ export default function BatchesView({ onOpenBatch }) {
     try {
       const data = await batchesApi.listBatches({
         search: debouncedSearch,
-        branchId: branchFilter || undefined,
-        level: levelFilter || undefined,
         status: statusFilter,
         page,
         limit: 10,
       });
       setBatches(data.batches || []);
-      setSummary(
-        data.summary || {
-          totalBatches: 0,
-          activeBatches: 0,
-          uniqueStudents: 0,
-          uniqueTeachers: 0,
-        }
-      );
+      setSummary(data.summary || { totalBatches: 0, activeBatches: 0 });
       setPagination(data.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
     } catch (err) {
       setError(err.message || 'Failed to load batches');
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, branchFilter, levelFilter, statusFilter, page]);
+  }, [debouncedSearch, statusFilter, page]);
 
   useEffect(() => {
     loadBatches();
@@ -98,396 +86,295 @@ export default function BatchesView({ onOpenBatch }) {
     loadBatches();
   };
 
-  const handleConfirmArchive = async () => {
-    if (!archiveTarget) return;
-    const nextStatus = archiveTarget.status === 'archived' ? 'active' : 'archived';
-    try {
-      await batchesApi.updateBatch(archiveTarget.id, { status: nextStatus });
-      setArchiveTarget(null);
-      loadBatches();
-    } catch (err) {
-      setError(err.message || 'Failed to update batch status');
-      setArchiveTarget(null);
-    }
-  };
+  const totalCount = Number(summary.totalBatches || 0);
+  const activeCount = Number(summary.activeBatches || 0);
+  const inactiveCount = Math.max(0, totalCount - activeCount);
 
-  const resetFilters = () => {
-    setSearch('');
-    setBranchFilter('');
-    setLevelFilter('');
-    setStatusFilter('all');
-    setPage(1);
-  };
+  const tabs = [
+    { key: 'all', label: 'All', count: totalCount },
+    { key: 'active', label: 'Active', count: activeCount },
+    { key: 'archived', label: 'Inactive', count: inactiveCount },
+  ];
 
-  const hasFilters = Boolean(search || branchFilter || levelFilter || statusFilter !== 'all');
+  const from = pagination.total ? (pagination.page - 1) * pagination.limit + 1 : 0;
+  const to = pagination.total ? from + batches.length - 1 : 0;
 
   return (
-    <div className="portal-panel">
-      <div className="portal-page-header">
-        <div className="portal-page-title-wrap">
-          <div className="portal-page-icon">
-            <Layers size={20} />
-          </div>
-          <div>
-            <h1 className="portal-page-title">Batch Management</h1>
-            <p className="portal-page-sub">
-              Organize multi-level cohorts, branch assignments, schedules, and capacity
-            </p>
-          </div>
+    <section className="ud">
+      <header className="ud-head">
+        <div>
+          <h2 className="ud-title">Batches</h2>
+          <p className="ud-sub">
+            {countText(totalCount, 'batch', 'batches')} · {activeCount.toLocaleString()} active ·{' '}
+            {inactiveCount.toLocaleString()} inactive
+            {debouncedSearch && <> matching &ldquo;{debouncedSearch}&rdquo;</>}
+          </p>
         </div>
         <button
           type="button"
-          className="portal-btn-primary"
+          className="ud-create"
           onClick={() => {
             setEditingBatch(null);
             setModalMode('create');
           }}
         >
-          <Plus size={15} />
-          Create Batch
+          <Layers3 size={16} /> Create batch
         </button>
+      </header>
+
+      <div className="ud-tabs" role="tablist" aria-label="Filter batches by status">
+        {tabs.map((tab) => {
+          const isCurrent = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isCurrent}
+              className={`ud-tab ${isCurrent ? 'is-current' : ''}`}
+              onClick={() => {
+                setStatusFilter(tab.key);
+                setPage(1);
+                setOpenMenuId(null);
+              }}
+            >
+              <span>{tab.label}</span>
+              <span className="ud-tab-count">{tab.count}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
-        <div className="portal-kpi-card tint-info">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <Layers size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-label">Total Batches</div>
-              <div className="portal-kpi-value">{summary.totalBatches}</div>
-            </div>
-          </div>
-        </div>
-        <div className="portal-kpi-card tint-approved">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <CheckCircle2 size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-label">Active Batches</div>
-              <div className="portal-kpi-value">{summary.activeBatches}</div>
-            </div>
-          </div>
-        </div>
-        <div className="portal-kpi-card tint-purple">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <Users size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-label">Unique Students</div>
-              <div className="portal-kpi-value">{summary.uniqueStudents}</div>
-            </div>
-          </div>
-        </div>
-        <div className="portal-kpi-card tint-pending">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <GraduationCap size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-label">Unique Teachers</div>
-              <div className="portal-kpi-value">{summary.uniqueTeachers}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Search & Filters Toolbar */}
-      <div className="portal-toolbar" style={{ marginBottom: 16 }}>
-        <div className="portal-header-search" style={{ flex: '1 1 260px', maxWidth: 360 }}>
-          <Search size={14} className="portal-header-search-icon" />
+      <div className="ud-filters">
+        <div className="ud-search">
+          <Search size={15} aria-hidden="true" />
           <input
             type="text"
-            className="portal-header-search-input"
-            style={{ width: '100%', paddingRight: 28 }}
-            placeholder="Search batch, branch, or timing..."
             value={search}
+            placeholder="Search batches"
+            aria-label="Search batches"
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
           />
-          {search && (
-            <button
-              type="button"
-              className="portal-search-clear"
-              onClick={() => {
-                setSearch('');
-                setPage(1);
-              }}
-              aria-label="Clear search"
-            >
-              <X size={13} />
-            </button>
-          )}
         </div>
-
-        <select
-          className="portal-select"
-          value={branchFilter}
-          onChange={(e) => {
-            setBranchFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All Branches</option>
-          {branches.map((br) => (
-            <option key={br.id} value={br.id}>
-              {br.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className="portal-select"
-          value={levelFilter}
-          onChange={(e) => {
-            setLevelFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All Course Levels</option>
-          {courseLevels.map((lvl) => (
-            <option key={lvl} value={lvl}>
-              {lvl}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className="portal-select"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="archived">Archived</option>
-        </select>
-
-        {hasFilters && (
-          <button type="button" className="portal-btn-outline" onClick={resetFilters}>
-            Clear
+        {search && (
+          <button
+            type="button"
+            className="ud-clear"
+            onClick={() => {
+              setSearch('');
+              setPage(1);
+            }}
+          >
+            Clear search
           </button>
         )}
       </div>
 
-      {error && <div className="portal-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
+      {error && (
+        <p className="ud-error" role="alert">
+          {error}
+        </p>
+      )}
 
-      {/* Batches Table */}
-      <div className="portal-table-wrap">
-        <table className="portal-table">
+      <div className="ud-table-wrap">
+        <table className="ud-table">
           <thead>
             <tr>
-              <th style={{ width: 42 }}>#</th>
-              <th>Batch Name</th>
-              <th>Branch</th>
-              <th>Course Levels</th>
-              <th>Students</th>
-              <th>Teachers</th>
-              <th>Status</th>
-              <th style={{ width: 115 }}>Actions</th>
+              <th scope="col">Batch</th>
+              <th scope="col">Students</th>
+              <th scope="col">Teachers</th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span className="ud-sr">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
-                  Loading batches...
-                </td>
-              </tr>
-            ) : batches.length === 0 ? (
-              <tr>
-                <td colSpan={8} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
-                  No batches found matching your filters.
-                </td>
-              </tr>
-            ) : (
-              batches.map((b, idx) => {
-                const levels =
-                  Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
-                    ? b.enabled_levels
-                    : b.level
-                      ? [b.level]
-                      : [];
-                return (
-                  <tr key={b.id}>
-                    <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => onOpenBatch?.(b.id)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          color: 'var(--accent-blue)',
-                          fontWeight: 700,
-                          fontSize: '0.92rem',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                        }}
-                      >
-                        {b.name}
-                      </button>
-                      {b.timing && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 3 }}>
-                          <Calendar size={12} />
-                          <span>{b.timing}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem' }}>
-                        <Building2 size={14} color="var(--text-muted)" />
-                        {b.branch_name || 'Unassigned'}
+            {batches.map((b) => {
+              const isActive = b.status !== 'archived';
+              const studentCount = Number(b.student_count ?? 0);
+              const teacherCount = Number(b.teacher_count ?? 0);
+              const isMenuOpen = openMenuId === b.id;
+
+              return (
+                <tr key={b.id} className="ud-row">
+                  <td>
+                    <div className="ud-cell-user">
+                      <span className="ud-avatar" aria-hidden="true">
+                        <Layers size={16} />
                       </span>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                        {levels.map((lvl) => (
-                          <span key={lvl} className="portal-badge indigo">
-                            {lvl}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      <span style={{ fontWeight: 600 }}>{b.student_count ?? 0}</span>
-                      {b.capacity ? (
-                        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}> / {b.capacity}</span>
-                      ) : null}
-                    </td>
-                    <td>
-                      <span style={{ fontWeight: 600 }}>{b.teacher_count ?? 0}</span>
-                    </td>
-                    <td>
-                      <span className={`portal-badge ${b.status === 'archived' ? 'gray' : 'green'}`}>
-                        <span className="portal-status-dot" />
-                        {b.status === 'archived' ? 'Archived' : 'Active'}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="portal-row-actions">
+                      <div className="ud-identity">
                         <button
                           type="button"
-                          className="portal-action-icon-btn"
-                          title="View Batch"
-                          aria-label={`View ${b.name}`}
+                          className="ud-name"
                           onClick={() => onOpenBatch?.(b.id)}
                         >
-                          <Eye size={15} />
+                          {b.name}
                         </button>
-                        <button
-                          type="button"
-                          className="portal-action-icon-btn"
-                          title="Edit Batch"
-                          aria-label={`Edit ${b.name}`}
-                          onClick={() => {
-                            setEditingBatch(b);
-                            setModalMode('edit');
-                          }}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="portal-action-icon-btn"
-                          title={b.status === 'archived' ? 'Restore Batch' : 'Archive Batch'}
-                          aria-label={b.status === 'archived' ? `Restore ${b.name}` : `Archive ${b.name}`}
-                          onClick={() => setArchiveTarget(b)}
-                        >
-                          {b.status === 'archived' ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-                        </button>
+                        {b.branch_name && (
+                          <span className="ud-email">{b.branch_name}</span>
+                        )}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+                    </div>
+                  </td>
+                  <td className="ud-cell-batch">{countText(studentCount, 'student')}</td>
+                  <td className="ud-cell-batch">
+                    {teacherCount > 0 ? (
+                      countText(teacherCount, 'teacher')
+                    ) : (
+                      <span className="ud-muted">None assigned</span>
+                    )}
+                  </td>
+                  <td>
+                    <span className={`ud-status ${isActive ? 'is-active' : 'is-inactive'}`}>
+                      {isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="ud-cell-actions">
+                    <div className="ud-menu-wrap portal-menu-wrap">
+                      <button
+                        type="button"
+                        className="ud-menu-btn"
+                        aria-label={`Actions for ${b.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        onClick={() => setOpenMenuId(isMenuOpen ? null : b.id)}
+                      >
+                        <MoreVertical size={16} />
+                      </button>
+                      {isMenuOpen && (
+                        <div className="ud-menu" role="menu">
+                          <button
+                            type="button"
+                            className="ud-menu-item"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              if (onViewStudents) onViewStudents(b.id);
+                              else onOpenBatch?.(b.id);
+                            }}
+                          >
+                            <Users2 size={15} />
+                            <span>View students</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="ud-menu-item"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onNavigate?.('analysis');
+                            }}
+                          >
+                            <BarChart3 size={15} />
+                            <span>Analytics</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="ud-menu-item"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setEditingBatch(b);
+                              setModalMode('edit');
+                            }}
+                          >
+                            <Pencil size={15} />
+                            <span>Edit batch</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="ud-menu-item"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setAssignmentBatch(b);
+                            }}
+                          >
+                            <UserCog size={15} />
+                            <span>Teacher assignments</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+
+        {!batches.length && (
+          <div className="ud-empty">
+            <strong>
+              {loading
+                ? 'Loading batches…'
+                : debouncedSearch
+                  ? 'No batch matches that search'
+                  : 'No batches yet'}
+            </strong>
+            <p>
+              {loading
+                ? 'One moment.'
+                : debouncedSearch
+                  ? 'Try a different batch name.'
+                  : 'Create a batch to get started.'}
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Pagination */}
       {pagination.totalPages > 1 && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: 14,
-            fontSize: '0.84rem',
-            color: 'var(--text-secondary)',
-          }}
-        >
+        <div className="ud-pager">
           <span>
-            Showing page {pagination.page} of {pagination.totalPages} ({pagination.total} batches)
+            Showing {from}–{to} of {pagination.total} batches
           </span>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="ud-pager-btns">
             <button
               type="button"
               className="portal-btn-outline"
               disabled={pagination.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              <ChevronLeft size={14} />
-              Previous
+              <ChevronLeft size={14} /> Prev
             </button>
             <button
               type="button"
               className="portal-btn-outline"
               disabled={pagination.page >= pagination.totalPages}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
             >
-              Next
-              <ChevronRight size={14} />
+              Next <ChevronRight size={14} />
             </button>
           </div>
         </div>
       )}
 
-      <BatchFormModal
-        open={Boolean(modalMode)}
-        mode={modalMode || 'create'}
-        initialBatch={editingBatch}
-        branches={branches}
-        courseLevels={courseLevels}
-        onClose={() => {
-          setModalMode(null);
-          setEditingBatch(null);
-        }}
-        onSubmit={handleSaveBatch}
-      />
-
-      {archiveTarget && (
-        <div className="portal-modal-backdrop" onClick={() => setArchiveTarget(null)}>
-          <div className="portal-modal" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ marginTop: 0 }}>
-              {archiveTarget.status === 'archived' ? 'Restore Batch' : 'Archive Batch'}
-            </h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-              {archiveTarget.status === 'archived'
-                ? `Restore "${archiveTarget.name}" to Active status?`
-                : `Archive "${archiveTarget.name}"? Existing exam attempts, results, and audit history will be preserved.`}
-            </p>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-              <button type="button" className="portal-btn-outline" onClick={() => setArchiveTarget(null)}>
-                Cancel
-              </button>
-              <button type="button" className="portal-btn-primary" onClick={handleConfirmArchive}>
-                {archiveTarget.status === 'archived' ? 'Yes, Restore' : 'Yes, Archive'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {modalMode && (
+        <BatchFormModal
+          open={Boolean(modalMode)}
+          mode={modalMode}
+          initialBatch={editingBatch}
+          branches={branches}
+          courseLevels={courseLevels}
+          onClose={() => {
+            setModalMode(null);
+            setEditingBatch(null);
+          }}
+          onSubmit={handleSaveBatch}
+        />
       )}
-    </div>
+
+      {assignmentBatch && (
+        <TeacherAssignmentsModal
+          batch={assignmentBatch}
+          onClose={() => setAssignmentBatch(null)}
+          onChanged={loadBatches}
+        />
+      )}
+    </section>
   );
 }

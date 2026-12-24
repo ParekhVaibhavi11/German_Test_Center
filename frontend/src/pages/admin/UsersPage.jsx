@@ -26,7 +26,9 @@ import { apiRequest } from '../../shared/api/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import BulkUploadUsersModal from '../../features/users/components/BulkUploadUsersModal.jsx';
-import BulkSelectHeader from '../../components/common/BulkSelectHeader.jsx';
+import UsersTable from '../users/components/UsersTable.jsx';
+import { STATUS_OPTIONS, USER_TABS } from '../users/constants.js';
+import '../../shared/styles/directory.css';
 
 function getInitials(name = '') {
   return name
@@ -37,7 +39,7 @@ function getInitials(name = '') {
     .join('') || 'U';
 }
 
-export default function UsersView({ refreshKey, initialTab = 'all' }) {
+export default function UsersView({ refreshKey, initialTab = 'all', initialBatchId = '', onClearBatchFilter }) {
   const [users, setUsers] = useState([]);
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +49,8 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
   const [sortConfig, setSortConfig] = useState({ key: 'created_at', dir: 'desc' });
   const [showFilters, setShowFilters] = useState(false);
   const [courseFilter, setCourseFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [batchFilter, setBatchFilter] = useState(initialBatchId ? String(initialBatchId) : '');
   const [removingIds, setRemovingIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
@@ -155,6 +159,8 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       if (tab === 'pending' && u.status !== 'pending') return false;
       if (['student', 'teacher', 'admin'].includes(tab) && u.role !== tab) return false;
       if (courseFilter !== 'all' && u.course_level !== courseFilter) return false;
+      if (statusFilter !== 'all' && u.status !== statusFilter) return false;
+      if (batchFilter && !(u.batches || []).some((b) => String(b.id) === String(batchFilter))) return false;
       if (!q) return true;
       return (
         (u.name || '').toLowerCase().includes(q) ||
@@ -182,7 +188,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       const db = new Date(b.created_at || 0).getTime();
       return (da - db) * dir;
     });
-  }, [users, tab, courseFilter, debouncedSearch, sortConfig]);
+  }, [users, tab, courseFilter, statusFilter, batchFilter, debouncedSearch, sortConfig]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleIds = useMemo(() => filteredUsers.map((u) => u.id), [filteredUsers]);
@@ -266,24 +272,19 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
       });
       const okCount = res.summary?.succeeded ?? 0;
       const failCount = res.summary?.failed ?? 0;
-      const failDetails =
-        failCount > 0
-          ? ` (${failCount} skipped: ${res.failed.map((f) => f.error).slice(0, 2).join('; ')})`
-          : '';
-      let summaryText = `Updated ${okCount} user(s)`;
+      const skippedSuffix = failCount > 0 ? ` · ${failCount} skipped` : '';
+      const noun = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+      let summaryText = `Updated ${noun(okCount, 'user')}`;
       if (bulkModal.action === 'approve') {
-        summaryText = `Approved ${okCount} user(s) as ${bulkModal.role}${bulkModal.role === 'student' ? ` (${bulkModal.courseLevel})` : ''}`;
+        summaryText = `Approved ${noun(okCount, 'user')}`;
       } else if (bulkModal.action === 'assign_batches') {
-        const batchNames = (bulkModal.batchIds || [])
-          .map((id) => batches.find((b) => b.id === id)?.name || `#${id}`)
-          .join(', ');
-        summaryText = `${bulkModal.mode === 'replace' ? 'Replaced' : 'Added'} batches (${batchNames}) for ${okCount} user(s) — Reason: ${bulkModal.reason.trim()}`;
+        summaryText = `${bulkModal.mode === 'replace' ? 'Replaced batches for' : 'Assigned batches to'} ${noun(okCount, 'user')}`;
       } else if (bulkModal.action === 'set_course') {
-        summaryText = `Updated course level to ${bulkModal.courseLevel} for ${okCount} student(s)`;
+        summaryText = `Updated course for ${noun(okCount, 'student')}`;
       } else if (bulkModal.action === 'reject') {
-        summaryText = `Rejected / deactivated ${okCount} user(s)`;
+        summaryText = `Deactivated ${noun(okCount, 'user')}`;
       }
-      setBulkNotice(`${summaryText}${failDetails}`);
+      setBulkNotice(`${summaryText}${skippedSuffix}`);
       setBulkModal(null);
       setSelectedIds([]);
       await loadUsers();
@@ -603,19 +604,37 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
     URL.revokeObjectURL(url);
   };
 
+  const countText = (n, one, many = `${one}s`) =>
+    `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
+
+  const tabCounts = {
+    all: counts.total,
+    pending: counts.pending,
+    student: counts.students,
+    teacher: counts.teachers,
+    admin: counts.admins,
+  };
+
+  const onlineCount = useMemo(() => users.filter((u) => u.is_online).length, [users]);
+
   return (
-    <div className="portal-panel">
-      <div className="portal-page-header">
-        <div className="portal-page-title-wrap">
-          <div className="portal-page-icon">
-            <Users size={20} />
-          </div>
-          <div>
-            <h1 className="portal-page-title">Users &amp; Approvals</h1>
-            <p className="portal-page-sub">Manage all platform users, roles, and approval request.</p>
-          </div>
+    <section className="ud">
+      <header className="ud-head">
+        <div>
+          <h2 className="ud-title">Users</h2>
+          <p className="ud-sub">
+            {countText(counts.total, 'user')} · {countText(counts.students, 'student')} ·{' '}
+            {countText(counts.teachers, 'teacher')} · {countText(counts.admins, 'admin')}
+            {counts.pending > 0 && ` · ${counts.pending} pending`}
+            {onlineCount > 0 && (
+              <>
+                {' · '}
+                <span className="ud-online-count">{onlineCount} online now</span>
+              </>
+            )}
+          </p>
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="ud-head-actions">
           <button type="button" className="portal-btn-outline" onClick={exportCsv}>
             <Download size={15} />
             Export CSV
@@ -626,158 +645,107 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
           </button>
           <button
             type="button"
-            className="portal-btn-primary"
+            className="ud-create"
             onClick={() => {
               setCreateErrors({});
               setCreateForm((prev) => ({ ...prev, branchId: prev.branchId || String(branches[0]?.id || '') }));
               setShowCreate(true);
             }}
           >
-            <UserPlus size={15} />
-            Create User
+            <UserPlus size={16} />
+            Create user
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="portal-kpi-grid portal-kpi-grid-4">
-        <div className="portal-kpi-card tint-info">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <Users size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-value">{counts.total}</div>
-              <div className="portal-kpi-label">Total Users</div>
-            </div>
-          </div>
-        </div>
-        <div className="portal-kpi-card tint-pending">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <Hourglass size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-value">{counts.pending}</div>
-              <div className="portal-kpi-label">Pending Approval</div>
-            </div>
-          </div>
-        </div>
-        <div className="portal-kpi-card tint-approved">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <CheckCircle2 size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-value">{counts.approved}</div>
-              <div className="portal-kpi-label">Approved</div>
-            </div>
-          </div>
-        </div>
-        <div className="portal-kpi-card tint-rejected">
-          <div className="portal-kpi-row">
-            <div className="portal-kpi-icon">
-              <XCircle size={20} />
-            </div>
-            <div>
-              <div className="portal-kpi-value">{counts.rejected}</div>
-              <div className="portal-kpi-label">Rejected</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          flexWrap: 'wrap',
-          borderBottom: '1px solid var(--border-color)',
-          marginBottom: 16,
-          paddingBottom: 6,
-        }}
-      >
-        <div className="portal-tabs" style={{ marginBottom: 0, borderBottom: 'none' }}>
-          {[
-            { id: 'all', label: `All Users (${counts.total})` },
-            { id: 'pending', label: `Pending Approval (${counts.pending})` },
-            { id: 'student', label: `Students (${counts.students})` },
-            { id: 'teacher', label: `Teachers (${counts.teachers})` },
-            { id: 'admin', label: `Admins (${counts.admins})` },
-          ].map((t) => (
+      <div className="ud-tabs" role="tablist" aria-label="Filter users by role">
+        {USER_TABS.map((t) => {
+          const isCurrent = tab === t.id;
+          return (
             <button
               key={t.id}
               type="button"
-              className={`portal-tab ${tab === t.id ? 'active' : ''}`}
+              role="tab"
+              aria-selected={isCurrent}
+              className={`ud-tab ${isCurrent ? 'is-current' : ''}`}
               onClick={() => setTab(t.id)}
             >
-              {t.label}
+              <span>{t.label}</span>
+              <span className="ud-tab-count">{tabCounts[t.id] ?? 0}</span>
             </button>
-          ))}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div className="portal-header-search">
-            <Search size={14} className="portal-header-search-icon" />
-            <input
-              type="text"
-              className="portal-header-search-input"
-              style={{ width: 280, paddingRight: 28 }}
-              placeholder="Search name, username, or email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                className="portal-search-clear"
-                onClick={() => setSearch('')}
-                aria-label="Clear search"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            className="portal-btn-outline"
-            style={{
-              padding: '7px 10px',
-              borderColor: courseFilter !== 'all' ? 'var(--accent-blue)' : undefined,
-              color: courseFilter !== 'all' ? 'var(--accent-blue)' : undefined,
-            }}
-            onClick={() => setShowFilters((v) => !v)}
-            title="Filter by course level"
-            aria-label="Filter users"
-          >
-            <Filter size={15} />
-          </button>
-        </div>
+          );
+        })}
       </div>
 
-      {showFilters && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>Course Level:</span>
-          {['all', 'A1', 'A2', 'B1'].map((lvl) => (
-            <button
-              key={lvl}
-              type="button"
-              className={courseFilter === lvl ? 'portal-btn-primary' : 'portal-btn-outline'}
-              style={{ padding: '4px 11px', fontSize: '0.78rem' }}
-              onClick={() => setCourseFilter(lvl)}
-            >
-              {lvl === 'all' ? 'All Levels' : lvl}
-            </button>
-          ))}
+      <div className="ud-filters">
+        <div className="ud-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="text"
+            value={search}
+            placeholder="Search name or email"
+            aria-label="Search name or email"
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
-      )}
 
-      {error && <div className="auth-alert error">{error}</div>}
-      {bulkNotice && <div className="portal-alert portal-alert-success" style={{ marginBottom: 12 }}>{bulkNotice}</div>}
+        <label className="ud-filter-label">
+          <span>Batch</span>
+          <select
+            className="ud-select"
+            value={batchFilter}
+            onChange={(e) => {
+              setBatchFilter(e.target.value);
+              if (!e.target.value) onClearBatchFilter?.();
+            }}
+          >
+            <option value="">All batches</option>
+            {batches.map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="ud-filter-label">
+          <span>Status</span>
+          <select
+            className="ud-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            {STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {(search || batchFilter || statusFilter !== 'all' || courseFilter !== 'all') && (
+          <button
+            type="button"
+            className="ud-clear"
+            onClick={() => {
+              setSearch('');
+              setBatchFilter('');
+              setStatusFilter('all');
+              setCourseFilter('all');
+              onClearBatchFilter?.();
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      {error && <p className="ud-error" role="alert">{error}</p>}
+      {bulkNotice && <div className="portal-alert portal-alert-success" style={{ margin: '12px 22px 0' }}>{bulkNotice}</div>}
 
       {selectedIds.length > 0 && (
-        <div className="portal-bulk-bar">
-          <div className="portal-bulk-bar-left">
+        <div className="ud-bulk-bar">
+          <div className="ud-bulk-left">
             <span>{selectedIds.length} selected</span>
             {!allVisibleSelected && visibleIds.length > 0 && (
               <button
@@ -798,7 +766,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
               Clear
             </button>
           </div>
-          <div className="portal-bulk-bar-actions">
+          <div className="ud-bulk-actions">
             <button
               type="button"
               className="portal-btn-primary"
@@ -844,7 +812,7 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
             <button
               type="button"
               className="portal-btn-outline"
-              style={{ padding: '6px 12px', fontSize: '0.8rem', color: '#b91c1c', borderColor: '#fecaca' }}
+              style={{ padding: '6px 12px', fontSize: '0.8rem', color: 'var(--color-danger)', borderColor: 'rgba(215,0,21,0.25)' }}
               onClick={() => setBulkModal({ action: 'reject' })}
             >
               Reject / Deactivate
@@ -853,185 +821,30 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
         </div>
       )}
 
-      <div className="portal-card">
-        <table className="portal-table">
-          <thead>
-            <tr>
-              <th style={{ width: 54 }}>
-                <BulkSelectHeader
-                  allSelected={allVisibleSelected}
-                  someSelected={someVisibleSelected}
-                  onToggleAll={toggleSelectAll}
-                  options={userQuickSelectOptions}
-                />
-              </th>
-              <th>User</th>
-              <th>
-                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('role')}>
-                  Role <ArrowUpDown size={12} />
-                </button>
-              </th>
-              <th>
-                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('batches')}>
-                  Batches <ArrowUpDown size={12} />
-                </button>
-              </th>
-              <th>
-                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('status')}>
-                  Status <ArrowUpDown size={12} />
-                </button>
-              </th>
-              <th>
-                <button type="button" className="portal-sort-btn" onClick={() => toggleSort('created_at')}>
-                  Joined <ArrowUpDown size={12} />
-                </button>
-              </th>
-              <th style={{ width: 110 }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={7}>Loading users...</td></tr>
-            ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={7}>No users found.</td></tr>
-            ) : (
-              filteredUsers.map((u) => (
-                <tr
-                  key={u.id}
-                  className={`${removingIds.includes(u.id) ? 'row-removing' : ''} ${
-                    selectedSet.has(u.id) ? 'row-selected' : ''
-                  }`}
-                >
-                  <td>
-                    <input
-                      type="checkbox"
-                      className="portal-bulk-checkbox"
-                      checked={selectedSet.has(u.id)}
-                      onChange={() => toggleSelectOne(u.id)}
-                      aria-label={`Select ${u.name}`}
-                    />
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span className="portal-avatar">{getInitials(u.name)}</span>
-                      <div>
-                        <div style={{ fontWeight: 600 }}>{u.name}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{u.email}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    {u.status === 'pending' ? (
-                      <span className="portal-badge amber">
-                        <Hourglass size={12} /> Pending Role
-                      </span>
-                    ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span
-                          className={`portal-badge ${
-                            u.role === 'admin' ? 'purple' : 'indigo'
-                          }`}
-                          style={{ textTransform: 'capitalize' }}
-                        >
-                          {u.role === 'teacher' && <GraduationCap size={12} />}
-                          {u.role === 'student' && <UserRound size={12} />}
-                          {u.role === 'admin' && <Crown size={12} />}
-                          {u.role}
-                        </span>
-                        {u.role === 'student' && u.course_level && (
-                          <span className="portal-badge green">{u.course_level}</span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    {u.batches?.length > 0
-                      ? u.batches.map((b) => b.name).join(', ')
-                      : <span style={{ color: 'var(--text-muted)' }}>Unassigned</span>}
-                  </td>
-                  <td>
-                    <span
-                      className={`portal-badge ${u.status === 'approved' ? 'green' : u.status === 'pending' ? 'amber' : 'red'
-                        }`}
-                      style={{ textTransform: 'capitalize' }}
-                    >
-                      {u.status === 'approved' && <Check size={12} />}
-                      {u.status === 'pending' && <Hourglass size={12} />}
-                      {u.status === 'rejected' && <XCircle size={12} />}
-                      {u.status}
-                    </span>
-                  </td>
-                  <td style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                    {new Date(u.created_at).toLocaleDateString()}
-                  </td>
-                  <td>
-                    <div className="portal-row-actions">
-                      <button
-                        type="button"
-                        className="portal-action-icon-btn"
-                        title="View / Manage User"
-                        aria-label={`View ${u.name}`}
-                        onClick={() => openManageModal(u)}
-                      >
-                        <Eye size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        className="portal-action-icon-btn"
-                        title="Edit User"
-                        aria-label={`Edit ${u.name}`}
-                        onClick={() => openManageModal(u)}
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <div className="portal-menu-wrap">
-                        <button
-                          type="button"
-                          className="portal-action-icon-btn"
-                          title="More actions"
-                          aria-label={`More actions for ${u.name}`}
-                          onClick={() => setOpenMenuId(openMenuId === u.id ? null : u.id)}
-                        >
-                          <MoreVertical size={15} />
-                        </button>
-                      {openMenuId === u.id && (
-                        <div className="portal-menu-dropdown">
-                          <button type="button" className="portal-menu-item" onClick={() => openManageModal(u)}>
-                            Manage User
-                          </button>
-                          {u.status !== 'approved' && (
-                            <button
-                              type="button"
-                              className="portal-menu-item"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                setApproveTarget({
-                                  user: u,
-                                  role: u.role === 'teacher' ? 'teacher' : 'student',
-                                  courseLevel: u.course_level || 'A1',
-                                  confirmStep: false,
-                                });
-                              }}
-                            >
-                              Approve User
-                            </button>
-                          )}
-                          {u.status !== 'rejected' && (
-                            <button type="button" className="portal-menu-item danger" onClick={() => handleStatusChange(u.id, 'rejected')}>
-                              Reject / Deactivate
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <UsersTable
+        rows={filteredUsers}
+        loading={loading}
+        search={debouncedSearch}
+        selectedSet={selectedSet}
+        allVisibleSelected={allVisibleSelected}
+        someVisibleSelected={someVisibleSelected}
+        onToggleAll={toggleSelectAll}
+        onToggleOne={toggleSelectOne}
+        quickSelectOptions={userQuickSelectOptions}
+        removingIds={removingIds}
+        openMenuId={openMenuId}
+        setOpenMenuId={setOpenMenuId}
+        onManage={openManageModal}
+        onApprove={(u) =>
+          setApproveTarget({
+            user: u,
+            role: u.role === 'teacher' ? 'teacher' : 'student',
+            courseLevel: u.course_level || 'A1',
+            confirmStep: false,
+          })
+        }
+        onReject={(u) => handleStatusChange(u.id, 'rejected')}
+      />
 
       {manageUser && (
         <div className="portal-modal-backdrop" onClick={closeManageModal}>
@@ -1951,6 +1764,6 @@ export default function UsersView({ refreshKey, initialTab = 'all' }) {
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -146,14 +146,14 @@
 }
 
 .report-summary-score-card.total-score {
-  background: linear-gradient(135deg, #1e3a8a, #2563eb);
+  background: linear-gradient(135deg, #1e3a8a, var(--color-accent, #4338ca));
   color: #ffffff;
   border: none;
   box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.3);
 }
 
 .report-summary-score-card.total-score .card-label {
-  color: #bfdbfe;
+  color: var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22));
 }
 
 .report-summary-score-card .card-label {
@@ -216,10 +216,10 @@
   font-size: 13px;
   font-weight: 800;
   padding: 4px 12px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--color-accent-soft, rgba(67, 56, 202, 0.1));
+  color: var(--color-accent-hover, #3730a3);
   border-radius: 20px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--color-accent-soft-strong, rgba(67, 56, 202, 0.22));
 }
 
 .report-table-wrap {
@@ -366,7 +366,7 @@
 }
 
 .card-progress-fill.accent {
-  background: #2563eb;
+  background: var(--color-accent, #4338ca);
 }
 
 .report-filter-toolbar {
@@ -407,9 +407,9 @@
 }
 
 .report-tab-btn.active {
-  background: #2563eb;
+  background: var(--color-accent, #4338ca);
   color: #ffffff;
-  border-color: #1d4ed8;
+  border-color: var(--color-accent-hover, #3730a3);
 }
 
 .report-status-filter {
