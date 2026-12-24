@@ -1,18 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   CalendarPlus,
   ChevronLeft,
   ClipboardList,
-  MoreVertical,
-  Search,
-  Users,
+  Users2,
   XCircle,
 } from 'lucide-react';
-import { useOutsideMenuClose } from '../../../hooks/useOutsideMenuClose.js';
-import '../../../shared/styles/directory.css';
-
-const countText = (n, one, many = `${one}s`) =>
-  `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
+import { DirectorySearch, DirectoryTabs, RowMenu, countText } from '../../../components/DirectoryUI.jsx';
 
 function statusMeta(status) {
   if (status === 'open') return { label: 'Open now', cls: 'is-active' };
@@ -35,11 +29,9 @@ export default function BatchSessions({
   onBack,
   onSchedule,
   onOpenParticipants,
+  onOpenAttempts,
   onCancel,
 }) {
-  const [openMenuId, setOpenMenuId] = useState(null);
-  useOutsideMenuClose(openMenuId !== null, () => setOpenMenuId(null));
-
   const tabs = [
     { id: 'all', label: 'All', count: counts?.all ?? 0 },
     { id: 'upcoming', label: 'Upcoming', count: counts?.upcoming ?? 0 },
@@ -85,39 +77,16 @@ export default function BatchSessions({
         </button>
       </header>
 
-      <div className="ud-tabs" role="tablist" aria-label="Filter exam sessions by status">
-        {tabs.map((tab) => {
-          const isCurrent = statusTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isCurrent}
-              className={`ud-tab ${isCurrent ? 'is-current' : ''}`}
-              onClick={() => {
-                onStatusTabChange(tab.id);
-                setOpenMenuId(null);
-              }}
-            >
-              <span>{tab.label}</span>
-              <span className="ud-tab-count">{tab.count}</span>
-            </button>
-          );
-        })}
-      </div>
+      <DirectoryTabs
+        tabs={tabs}
+        current={statusTab}
+        counts={counts}
+        onPick={onStatusTabChange}
+        ariaLabel="Filter exam sessions by status"
+      />
 
       <div className="ud-filters">
-        <div className="ud-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="text"
-            value={search}
-            placeholder="Search exam papers"
-            aria-label="Search exam papers"
-            onChange={(e) => onSearchChange(e.target.value)}
-          />
-        </div>
+        <DirectorySearch value={search} onChange={onSearchChange} placeholder="Search exam papers" />
         {search && (
           <button type="button" className="ud-clear" onClick={() => onSearchChange('')}>
             Clear search
@@ -148,7 +117,6 @@ export default function BatchSessions({
           <tbody>
             {sessions.map((s) => {
               const meta = statusMeta(s.status);
-              const isMenuOpen = openMenuId === s.id;
               const canCancel = s.status !== 'cancelled' && s.status !== 'ended';
 
               return (
@@ -162,7 +130,7 @@ export default function BatchSessions({
                         <button
                           type="button"
                           className="ud-name"
-                          onClick={() => onOpenParticipants(s)}
+                          onClick={() => onOpenAttempts(s)}
                         >
                           {s.title}
                         </button>
@@ -177,48 +145,30 @@ export default function BatchSessions({
                     <span className={`ud-status ${meta.cls}`}>{meta.label}</span>
                   </td>
                   <td className="ud-cell-actions">
-                    <div className="ud-menu-wrap portal-menu-wrap">
-                      <button
-                        type="button"
-                        className="ud-menu-btn"
-                        aria-label={`Actions for ${s.title}`}
-                        aria-haspopup="menu"
-                        aria-expanded={isMenuOpen}
-                        onClick={() => setOpenMenuId(isMenuOpen ? null : s.id)}
-                      >
-                        <MoreVertical size={16} />
-                      </button>
-                      {isMenuOpen && (
-                        <div className="ud-menu" role="menu">
-                          <button
-                            type="button"
-                            className="ud-menu-item"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              onOpenParticipants(s);
-                            }}
-                          >
-                            <Users size={15} />
-                            <span>Attendance &amp; results</span>
-                          </button>
-                          {canCancel && (
-                            <button
-                              type="button"
-                              className="ud-menu-item is-danger"
-                              role="menuitem"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                onCancel(s.id);
-                              }}
-                            >
-                              <XCircle size={15} />
-                              <span>Cancel exam</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    <RowMenu
+                      label={s.title}
+                      items={[
+                        {
+                          key: 'participants',
+                          label: 'Participants',
+                          icon: <Users2 size={15} />,
+                          onPick: () => onOpenParticipants(s),
+                        },
+                        {
+                          key: 'attempts',
+                          label: 'Attempts',
+                          icon: <ClipboardList size={15} />,
+                          onPick: () => onOpenAttempts(s),
+                        },
+                        canCancel && {
+                          key: 'cancel',
+                          label: 'Cancel exam',
+                          icon: <XCircle size={15} />,
+                          danger: true,
+                          onPick: () => onCancel(s.id),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               );

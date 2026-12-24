@@ -177,6 +177,26 @@
   box-shadow: var(--shadow-focus, 0 0 0 3px rgba(67, 56, 202, 0.2));
 }
 
+.ud-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--ud-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ud-search-clear:hover {
+  background: var(--ud-line);
+  color: var(--ud-ink);
+}
+
 .ud-clear {
   border: 0;
   background: transparent;
@@ -377,6 +397,12 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.ud-menu.is-portal {
+  position: fixed;
+  right: auto;
+  z-index: 9999;
 }
 
 .ud-menu-item {

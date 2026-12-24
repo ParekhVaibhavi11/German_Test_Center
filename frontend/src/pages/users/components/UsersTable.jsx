@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, MoreVertical, UserCog, XCircle } from 'lucide-react';
+import { Check, UserCog, XCircle } from 'lucide-react';
 import BulkSelectHeader from '../../../components/common/BulkSelectHeader.jsx';
+import { RowMenu } from '../../../components/DirectoryUI.jsx';
 import { formatUserRole, userStatusMeta } from '../constants.js';
 
 function getInitials(name = '') {
@@ -25,8 +26,6 @@ export default function UsersTable({
   onToggleOne,
   quickSelectOptions,
   removingIds = [],
-  openMenuId,
-  setOpenMenuId,
   onManage,
   onApprove,
   onReject,
@@ -58,7 +57,6 @@ export default function UsersTable({
             const status = userStatusMeta(u.status);
             const batchLabel =
               u.batches?.length > 0 ? u.batches.map((b) => b.name).join(', ') : '';
-            const isMenuOpen = openMenuId === u.id;
 
             return (
               <tr
@@ -105,62 +103,30 @@ export default function UsersTable({
                   <span className={`ud-status ${status.cls}`}>{status.label}</span>
                 </td>
                 <td className="ud-cell-actions">
-                  <div className="ud-menu-wrap portal-menu-wrap">
-                    <button
-                      type="button"
-                      className="ud-menu-btn"
-                      aria-label={`Actions for ${u.name}`}
-                      aria-haspopup="menu"
-                      aria-expanded={isMenuOpen}
-                      onClick={() => setOpenMenuId(isMenuOpen ? null : u.id)}
-                    >
-                      <MoreVertical size={16} />
-                    </button>
-                    {isMenuOpen && (
-                      <div className="ud-menu" role="menu">
-                        <button
-                          type="button"
-                          className="ud-menu-item"
-                          role="menuitem"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onManage(u);
-                          }}
-                        >
-                          <UserCog size={15} />
-                          <span>Manage user</span>
-                        </button>
-                        {u.status !== 'approved' && (
-                          <button
-                            type="button"
-                            className="ud-menu-item"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              onApprove(u);
-                            }}
-                          >
-                            <Check size={15} />
-                            <span>Approve user</span>
-                          </button>
-                        )}
-                        {u.status !== 'rejected' && (
-                          <button
-                            type="button"
-                            className="ud-menu-item is-danger"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              onReject(u);
-                            }}
-                          >
-                            <XCircle size={15} />
-                            <span>Reject / Deactivate</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <RowMenu
+                    label={u.name}
+                    items={[
+                      {
+                        key: 'manage',
+                        label: 'Manage user',
+                        icon: <UserCog size={15} />,
+                        onPick: () => onManage(u),
+                      },
+                      u.status !== 'approved' && {
+                        key: 'approve',
+                        label: 'Approve user',
+                        icon: <Check size={15} />,
+                        onPick: () => onApprove(u),
+                      },
+                      u.status !== 'rejected' && {
+                        key: 'reject',
+                        label: 'Reject / Deactivate',
+                        icon: <XCircle size={15} />,
+                        danger: true,
+                        onPick: () => onReject(u),
+                      },
+                    ]}
+                  />
                 </td>
               </tr>
             );

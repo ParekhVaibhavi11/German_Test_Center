@@ -27,7 +27,9 @@ import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import ScheduleExamModal from '../../features/sessions/ScheduleExamModal.jsx';
 import SessionBatches from './components/SessionBatches.jsx';
 import BatchSessions from './components/BatchSessions.jsx';
-import AttemptResultPage, { formatElapsedDuration } from '../reports/AttemptResultPage.jsx';
+import SessionRoster from './components/SessionRoster.jsx';
+import './components/session-roster.css';
+import AttemptResultPage from '../reports/AttemptResultPage.jsx';
 import {
   cancelExamSession,
   fetchBatchSessions,
@@ -93,9 +95,8 @@ export default function ExamSessionsView() {
   // Participants & Result sub-pages
   const [selectedSession, setSelectedSession] = useState(null);
   const [participants, setParticipants] = useState([]);
-  const [participantSearch, setParticipantSearch] = useState('');
-  const [attendanceFilter, setAttendanceFilter] = useState('all');
   const [loadingParticipants, setLoadingParticipants] = useState(false);
+  const [participantsModal, setParticipantsModal] = useState(null);
 
   const [selectedResult, setSelectedResult] = useState(null);
   const [loadingResult, setLoadingResult] = useState(false);
@@ -150,7 +151,7 @@ export default function ExamSessionsView() {
     }
   };
 
-  const openParticipantsView = async (session) => {
+  const openAttemptsView = async (session) => {
     setOpenMenuId(null);
     setSelectedSession(session);
     setSelectedResult(null);
@@ -164,6 +165,26 @@ export default function ExamSessionsView() {
       setError(err.response?.data?.error || err.message || 'Failed to load participants.');
     } finally {
       setLoadingParticipants(false);
+    }
+  };
+
+  const openParticipantsModal = async (session) => {
+    setParticipantsModal({ session, rows: [], loading: true, error: '' });
+    try {
+      const data = await fetchSessionParticipants(session.id);
+      setParticipantsModal({
+        session: data.session || session,
+        rows: data.participants || [],
+        loading: false,
+        error: '',
+      });
+    } catch (err) {
+      setParticipantsModal({
+        session,
+        rows: [],
+        loading: false,
+        error: err.response?.data?.error || err.message || 'Failed to load participants.',
+      });
     }
   };
 
@@ -278,7 +299,7 @@ export default function ExamSessionsView() {
             onClick={() => setSelectedResult(null)}
           >
             <ChevronLeft size={15} />
-            Back to attendees
+            Back to session
           </button>
           <div style={{ padding: 24, color: 'var(--text-muted)' }}>Loading student result...</div>
         </div>
@@ -294,7 +315,7 @@ export default function ExamSessionsView() {
             onClick={() => setSelectedResult(null)}
           >
             <ChevronLeft size={15} />
-            Back to attendees
+            Back to session
           </button>
           <div className="portal-alert-error">
             No submitted exam result was found for this student in this session.
@@ -305,234 +326,28 @@ export default function ExamSessionsView() {
     return (
       <AttemptResultPage
         attempt={r}
-        backLabel="Back to attendees"
+        backLabel="Back to session"
         onBack={() => setSelectedResult(null)}
       />
     );
   }
 
-  // Page 3: Session attendees list
+  // Page 3: Session attempts & roster (IELTS SessionRoster)
   if (selectedSession) {
-    const sBadge = getStatusBadge(selectedSession.status);
-    const attendedList = participants.filter((p) => p.attendance_status === 'attended');
-    const attendedCount = attendedList.length;
-    const notAttendedCount = Math.max(0, participants.length - attendedCount);
-    const scoredList = attendedList.filter((p) => Number(p.objective_max || 0) > 0);
-    const avgPct =
-      scoredList.length > 0
-        ? Math.round(
-            scoredList.reduce(
-              (acc, p) => acc + (Number(p.objective_score || 0) / Number(p.objective_max || 1)) * 100,
-              0
-            ) / scoredList.length
-          )
-        : 0;
-
-    const pq = participantSearch.trim().toLowerCase();
-    const filteredParticipants = participants.filter((p) => {
-      if (attendanceFilter !== 'all' && p.attendance_status !== attendanceFilter) return false;
-      if (!pq) return true;
-      return (
-        (p.student_name || '').toLowerCase().includes(pq) ||
-        (p.student_email || '').toLowerCase().includes(pq)
-      );
-    });
     return (
-      <div className="portal-panel">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 10, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedSession(null);
-              setParticipants([]);
-              setSelectedBatch(null);
-            }}
-            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-blue)', fontWeight: 600, cursor: 'pointer' }}
-          >
-            Exam sessions
-          </button>
-          <ChevronRight size={14} />
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedSession(null);
-              setParticipants([]);
-            }}
-            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent-blue)', fontWeight: 600, cursor: 'pointer' }}
-          >
-            {selectedBatch?.name || 'Batch'}
-          </button>
-          <ChevronRight size={14} />
-          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{selectedSession.title}</span>
-        </div>
-
-        <div className="portal-page-header" style={{ marginBottom: 18 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h1 className="portal-page-title" style={{ margin: 0 }}>{selectedSession.title}</h1>
-              <span className={`portal-badge ${sBadge.tone}`}>
-                <span className="portal-status-dot" />
-                {sBadge.label}
-              </span>
-            </div>
-            <p className="portal-page-sub">
-              Start: {formatDateTime(selectedSession.start_time)} &bull; End: {formatDateTime(selectedSession.end_time)}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="portal-btn-outline"
-            onClick={() => {
-              setSelectedSession(null);
-              setParticipants([]);
-            }}
-          >
-            <ChevronLeft size={14} />
-            Back to {selectedBatch?.name || 'sessions'}
-          </button>
-        </div>
-
-        <div className="portal-kpi-grid portal-kpi-grid-4" style={{ marginBottom: 18 }}>
-          <div className="portal-kpi-card">
-            <div className="portal-kpi-icon blue"><Users size={18} /></div>
-            <div>
-              <div className="portal-kpi-label">Total Students</div>
-              <div className="portal-kpi-value">{participants.length}</div>
-            </div>
-          </div>
-          <div className="portal-kpi-card">
-            <div className="portal-kpi-icon green"><CheckCircle2 size={18} /></div>
-            <div>
-              <div className="portal-kpi-label">Attended</div>
-              <div className="portal-kpi-value">{attendedCount}</div>
-            </div>
-          </div>
-          <div className="portal-kpi-card">
-            <div className="portal-kpi-icon amber"><XCircle size={18} /></div>
-            <div>
-              <div className="portal-kpi-label">Not Attended</div>
-              <div className="portal-kpi-value">{notAttendedCount}</div>
-            </div>
-          </div>
-          <div className="portal-kpi-card">
-            <div className="portal-kpi-icon indigo"><ClipboardList size={18} /></div>
-            <div>
-              <div className="portal-kpi-label">Average Score</div>
-              <div className="portal-kpi-value">{avgPct}%</div>
-            </div>
-          </div>
-        </div>
-
-        {error && <div className="portal-alert-error" style={{ marginBottom: 14 }}>{error}</div>}
-
-        <SearchToolbar
-          value={participantSearch}
-          onChange={setParticipantSearch}
-          placeholder="Search student by name or email..."
-        >
-          <select
-            className="portal-select"
-            value={attendanceFilter}
-            onChange={(e) => setAttendanceFilter(e.target.value)}
-          >
-            <option value="all">All students</option>
-            <option value="attended">Attended</option>
-            <option value="not_attended">Not attended</option>
-          </select>
-        </SearchToolbar>
-
-        <div className="portal-table-wrap">
-          <table className="portal-table">
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Attendance</th>
-                <th>Started</th>
-                <th>Submitted</th>
-                <th>Time Taken</th>
-                <th>Warnings</th>
-                <th>Score</th>
-                <th style={{ width: 130 }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {loadingParticipants ? (
-                <tr><td colSpan={8}>Loading attendees...</td></tr>
-              ) : filteredParticipants.length === 0 ? (
-                <tr><td colSpan={8}>{participants.length === 0 ? 'No students in this batch.' : 'No students match your filters.'}</td></tr>
-              ) : (
-                filteredParticipants.map((p) => {
-                  const att = getAttendanceBadge(p.attendance_status, p.attempt_status);
-                  const canViewResult = p.attendance_status === 'attended' && Boolean(p.attempt_id);
-                  const scoreText =
-                    p.attempt_id !== null && p.attempt_id !== undefined
-                      ? `${p.objective_score ?? 0} / ${p.objective_max ?? 0}`
-                      : '-';
-                  const timeTakenText = p.started_at
-                    ? p.submitted_at
-                      ? formatElapsedDuration(p.started_at, p.submitted_at)
-                      : `In progress (${formatElapsedDuration(p.started_at, new Date().toISOString())})`
-                    : '-';
-                  const warnings = Number(p.warning_count || 0);
-                  return (
-                    <tr key={p.student_id}>
-                      <td>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.student_name}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{p.student_email}</div>
-                      </td>
-                      <td>
-                        <span className={`portal-badge ${att.tone}`}>
-                          <span className="portal-status-dot" />
-                          {att.label}
-                        </span>
-                      </td>
-                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
-                        {p.started_at ? formatDateTime(p.started_at) : '-'}
-                      </td>
-                      <td style={{ color: 'var(--text-secondary)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
-                        {p.submitted_at ? formatDateTime(p.submitted_at) : '-'}
-                      </td>
-                      <td style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
-                        {timeTakenText}
-                      </td>
-                      <td>
-                        {p.attempt_id ? (
-                          <span className={`portal-badge ${warnings > 0 ? 'red' : 'gray'}`}>
-                            <span className="portal-status-dot" />
-                            {warnings} {warnings === 1 ? 'warning' : 'warnings'}
-                          </span>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
-                      <td style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.85rem' }}>
-                        {scoreText}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          className={canViewResult ? 'portal-btn-logout' : 'portal-btn-outline'}
-                          disabled={!canViewResult}
-                          onClick={() => canViewResult && openStudentResult(p)}
-                        >
-                          {canViewResult ? (
-                            <>
-                              View result
-                              <ChevronRight size={14} />
-                            </>
-                          ) : (
-                            'No result'
-                          )}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <SessionRoster
+        session={selectedSession}
+        batch={selectedBatch}
+        participants={participants}
+        loading={loadingParticipants}
+        error={error}
+        formatDateTime={formatDateTime}
+        onBack={() => {
+          setSelectedSession(null);
+          setParticipants([]);
+        }}
+        onViewResult={openStudentResult}
+      />
     );
   }
 
@@ -557,7 +372,8 @@ export default function ExamSessionsView() {
             setSessionSearch('');
           }}
           onSchedule={() => setShowSchedule(true)}
-          onOpenParticipants={openParticipantsView}
+          onOpenParticipants={openParticipantsModal}
+          onOpenAttempts={openAttemptsView}
           onCancel={handleCancel}
         />
         {showSchedule && (
@@ -566,6 +382,53 @@ export default function ExamSessionsView() {
             onClose={() => setShowSchedule(false)}
             onScheduled={() => loadBatchSessions(selectedBatch.id)}
           />
+        )}
+        {participantsModal && (
+          <div
+            className="sr-participants-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sr-participants-title"
+            onClick={() => setParticipantsModal(null)}
+          >
+            <div className="sr-participants-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="sr-participants-head">
+                <h3 id="sr-participants-title">
+                  Participants · {participantsModal.session?.title}
+                </h3>
+                <button
+                  type="button"
+                  className="sr-participants-close"
+                  onClick={() => setParticipantsModal(null)}
+                >
+                  Close
+                </button>
+              </div>
+              {participantsModal.error && (
+                <p className="ud-error" role="alert" style={{ marginBottom: 12 }}>
+                  {participantsModal.error}
+                </p>
+              )}
+              {participantsModal.loading ? (
+                <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: 14 }}>
+                  Loading participants…
+                </p>
+              ) : participantsModal.rows.length === 0 ? (
+                <p style={{ margin: 0, color: 'var(--color-text-secondary)', fontSize: 14 }}>
+                  No eligible students in this batch.
+                </p>
+              ) : (
+                <div className="sr-participants-list">
+                  {participantsModal.rows.map((p) => (
+                    <p key={p.student_id}>{p.student_name} · Eligible</p>
+                  ))}
+                </div>
+              )}
+              <p className="sr-participants-foot">
+                Whole-batch participants are captured when the session is created.
+              </p>
+            </div>
+          </div>
         )}
       </>
     );

@@ -1,9 +1,6 @@
 import React from 'react';
-import { ChevronRight, Layers, Search } from 'lucide-react';
-import '../../../shared/styles/directory.css';
-
-const countText = (n, one, many = `${one}s`) =>
-  `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
+import { ChevronRight, Layers } from 'lucide-react';
+import { DirectorySearch, countText } from '../../../components/DirectoryUI.jsx';
 
 export default function SessionBatches({
   batches,
@@ -26,16 +23,7 @@ export default function SessionBatches({
       </header>
 
       <div className="ud-filters">
-        <div className="ud-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="text"
-            value={search}
-            placeholder="Search batches"
-            aria-label="Search batches"
-            onChange={(e) => onSearchChange(e.target.value)}
-          />
-        </div>
+        <DirectorySearch value={search} onChange={onSearchChange} placeholder="Search batches" />
         {search && (
           <button type="button" className="ud-clear" onClick={() => onSearchChange('')}>
             Clear search

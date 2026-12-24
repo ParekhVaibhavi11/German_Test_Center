@@ -5,21 +5,15 @@ import {
   ChevronRight,
   Layers,
   Layers3,
-  MoreVertical,
   Pencil,
-  Search,
   UserCog,
   Users2,
 } from 'lucide-react';
 import { batchesApi } from '../../features/batches/api/batches.api.js';
 import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
 import TeacherAssignmentsModal from '../../features/batches/components/TeacherAssignmentsModal.jsx';
+import { DirectorySearch, DirectoryTabs, RowMenu, countText } from '../../components/DirectoryUI.jsx';
 import { useDebounce } from '../../hooks/useDebounce.js';
-import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
-import '../../shared/styles/directory.css';
-
-const countText = (n, one, many = `${one}s`) =>
-  `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
 
 export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate }) {
   const [batches, setBatches] = useState([]);
@@ -38,9 +32,6 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
   const [modalMode, setModalMode] = useState(null); // null | 'create' | 'edit'
   const [editingBatch, setEditingBatch] = useState(null);
   const [assignmentBatch, setAssignmentBatch] = useState(null);
-  const [openMenuId, setOpenMenuId] = useState(null);
-
-  useOutsideMenuClose(openMenuId !== null, () => setOpenMenuId(null));
 
   useEffect(() => {
     Promise.all([batchesApi.getBranches(), batchesApi.getCourseLevels()])
@@ -122,43 +113,26 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
         </button>
       </header>
 
-      <div className="ud-tabs" role="tablist" aria-label="Filter batches by status">
-        {tabs.map((tab) => {
-          const isCurrent = statusFilter === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={isCurrent}
-              className={`ud-tab ${isCurrent ? 'is-current' : ''}`}
-              onClick={() => {
-                setStatusFilter(tab.key);
-                setPage(1);
-                setOpenMenuId(null);
-              }}
-            >
-              <span>{tab.label}</span>
-              <span className="ud-tab-count">{tab.count}</span>
-            </button>
-          );
-        })}
-      </div>
+      <DirectoryTabs
+        tabs={tabs}
+        current={statusFilter}
+        counts={Object.fromEntries(tabs.map((t) => [t.key, t.count]))}
+        onPick={(next) => {
+          setStatusFilter(next);
+          setPage(1);
+        }}
+        ariaLabel="Filter batches by status"
+      />
 
       <div className="ud-filters">
-        <div className="ud-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="text"
-            value={search}
-            placeholder="Search batches"
-            aria-label="Search batches"
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
+        <DirectorySearch
+          value={search}
+          onChange={(next) => {
+            setSearch(next);
+            setPage(1);
+          }}
+          placeholder="Search batches"
+        />
         {search && (
           <button
             type="button"
@@ -197,7 +171,6 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
               const isActive = b.status !== 'archived';
               const studentCount = Number(b.student_count ?? 0);
               const teacherCount = Number(b.teacher_count ?? 0);
-              const isMenuOpen = openMenuId === b.id;
 
               return (
                 <tr key={b.id} className="ud-row">
@@ -234,72 +207,38 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
                     </span>
                   </td>
                   <td className="ud-cell-actions">
-                    <div className="ud-menu-wrap portal-menu-wrap">
-                      <button
-                        type="button"
-                        className="ud-menu-btn"
-                        aria-label={`Actions for ${b.name}`}
-                        aria-haspopup="menu"
-                        aria-expanded={isMenuOpen}
-                        onClick={() => setOpenMenuId(isMenuOpen ? null : b.id)}
-                      >
-                        <MoreVertical size={16} />
-                      </button>
-                      {isMenuOpen && (
-                        <div className="ud-menu" role="menu">
-                          <button
-                            type="button"
-                            className="ud-menu-item"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              if (onViewStudents) onViewStudents(b.id);
-                              else onOpenBatch?.(b.id);
-                            }}
-                          >
-                            <Users2 size={15} />
-                            <span>View students</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="ud-menu-item"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              onNavigate?.('analysis');
-                            }}
-                          >
-                            <BarChart3 size={15} />
-                            <span>Analytics</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="ud-menu-item"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              setEditingBatch(b);
-                              setModalMode('edit');
-                            }}
-                          >
-                            <Pencil size={15} />
-                            <span>Edit batch</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="ud-menu-item"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuId(null);
-                              setAssignmentBatch(b);
-                            }}
-                          >
-                            <UserCog size={15} />
-                            <span>Teacher assignments</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <RowMenu
+                      label={b.name}
+                      items={[
+                        {
+                          key: 'students',
+                          label: 'View students',
+                          icon: <Users2 size={15} />,
+                          onPick: () => (onViewStudents ? onViewStudents(b.id) : onOpenBatch?.(b.id)),
+                        },
+                        {
+                          key: 'analytics',
+                          label: 'Analytics',
+                          icon: <BarChart3 size={15} />,
+                          onPick: () => onNavigate?.('analysis'),
+                        },
+                        {
+                          key: 'edit',
+                          label: 'Edit batch',
+                          icon: <Pencil size={15} />,
+                          onPick: () => {
+                            setEditingBatch(b);
+                            setModalMode('edit');
+                          },
+                        },
+                        {
+                          key: 'teachers',
+                          label: 'Teacher assignments',
+                          icon: <UserCog size={15} />,
+                          onPick: () => setAssignmentBatch(b),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               );

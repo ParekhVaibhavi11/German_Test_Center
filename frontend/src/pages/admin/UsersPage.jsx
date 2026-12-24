@@ -13,7 +13,6 @@ import {
   Hourglass,
   MoreVertical,
   Pencil,
-  Search,
   ShieldAlert,
   Upload,
   UserPlus,
@@ -25,6 +24,7 @@ import {
 import { apiRequest } from '../../shared/api/api.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
+import { DirectorySearch, DirectoryTabs, countText } from '../../components/DirectoryUI.jsx';
 import BulkUploadUsersModal from '../../features/users/components/BulkUploadUsersModal.jsx';
 import UsersTable from '../users/components/UsersTable.jsx';
 import { STATUS_OPTIONS, USER_TABS } from '../users/constants.js';
@@ -604,9 +604,6 @@ export default function UsersView({ refreshKey, initialTab = 'all', initialBatch
     URL.revokeObjectURL(url);
   };
 
-  const countText = (n, one, many = `${one}s`) =>
-    `${Number(n || 0).toLocaleString()} ${Number(n || 0) === 1 ? one : many}`;
-
   const tabCounts = {
     all: counts.total,
     pending: counts.pending,
@@ -658,36 +655,20 @@ export default function UsersView({ refreshKey, initialTab = 'all', initialBatch
         </div>
       </header>
 
-      <div className="ud-tabs" role="tablist" aria-label="Filter users by role">
-        {USER_TABS.map((t) => {
-          const isCurrent = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={isCurrent}
-              className={`ud-tab ${isCurrent ? 'is-current' : ''}`}
-              onClick={() => setTab(t.id)}
-            >
-              <span>{t.label}</span>
-              <span className="ud-tab-count">{tabCounts[t.id] ?? 0}</span>
-            </button>
-          );
-        })}
-      </div>
+      <DirectoryTabs
+        tabs={USER_TABS}
+        current={tab}
+        counts={tabCounts}
+        onPick={setTab}
+        ariaLabel="Filter users by role"
+      />
 
       <div className="ud-filters">
-        <div className="ud-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="text"
-            value={search}
-            placeholder="Search name or email"
-            aria-label="Search name or email"
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <DirectorySearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search name or email"
+        />
 
         <label className="ud-filter-label">
           <span>Batch</span>
