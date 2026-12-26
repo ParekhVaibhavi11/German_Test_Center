@@ -1,0 +1,136 @@
+/* ---- question review ------------------------------------------------ */
+.perf-q-head,
+.perf-q {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 84px;
+  gap: 12px;
+  padding: 10px 24px;
+  align-items: start;
+  font-size: 13px;
+}
+
+.perf-q-head {
+  background: var(--surface-sunk);
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.perf-q {
+  border-bottom: 1px solid var(--dark-line, #f5f7f9);
+}
+
+.perf-q:hover {
+  background: var(--surface-sunk);
+}
+
+.perf-q-num {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.perf-q-prompt {
+  color: var(--dark-secondary, #334155);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.perf-q-answer {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.perf-q-answer.is-blank {
+  color: var(--ink-faint);
+  font-weight: 500;
+  font-style: italic;
+}
+
+.perf-q-correct {
+  color: var(--dark-success, #15803d);
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.perf-q-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.perf-q-mark.is-right {
+  color: var(--dark-success, #15803d);
+}
+
+.perf-q-mark.is-wrong {
+  color: var(--dark-danger, #b42318);
+}
+
+.perf-q-scroll {
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.perf-essay {
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+  background: var(--surface);
+}
+
+.perf-essay h5 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.perf-essay-prompt {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.perf-essay-image-wrap {
+  margin: 12px 0 16px;
+  text-align: center;
+  background: var(--surface-sunk);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+}
+
+.perf-essay-image {
+  max-width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.perf-essay-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  color: var(--dark-text, #1e293b);
+}
+
+.perf-essay-count {
+  font-size: 12px;
+  color: var(--ink-faint);
+  margin-top: 10px;
+  font-weight: 600;
+}

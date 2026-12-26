@@ -1,12 +1,23 @@
 import React, { useState } from 'react';
-import StudentTestLibraryView from './StudentPracticeLibraryPage.jsx';
-import StudentAssignedExamsView from './StudentAssignedExamsPage.jsx';
-import StudentResultsView from './StudentResultsPage.jsx';
-import PracticeHistoryView from '../reports/PracticeHistoryPage.jsx';
-import AnalysisReportView from '../reports/AnalysisReportPage.jsx';
-import ProfilePage from '../account/ProfilePage.jsx';
+import StudentTestLibraryView from '../practice/PracticePage.jsx';
+import StudentAssignedExamsView from '../sessions/components/StudentSessions.jsx';
+import StudentResultsView from '../exam-results/StudentResultsPage.jsx';
+import PracticeHistoryView from '../practice-history/PracticeHistoryPage.jsx';
+import AnalysisReportView from '../analysis/AnalysisPage.jsx';
+import ProfilePage from '../profile/ProfilePage.jsx';
 
-export default function StudentPortal({ user, onUserUpdated, section, navigateTo, refreshKey, groups, tests = [], loadingTestId, onSelectTest }) {
+export default function StudentPortal({
+  user,
+  onUserUpdated,
+  onLogout,
+  section,
+  navigateTo,
+  refreshKey,
+  groups,
+  tests = [],
+  loadingTestId,
+  onSelectTest,
+}) {
   const [practiceLevel, setPracticeLevel] = useState('A1');
 
   const renderContent = () => {
@@ -40,7 +51,7 @@ export default function StudentPortal({ user, onUserUpdated, section, navigateTo
           />
         );
       case 'profile':
-        return <ProfilePage user={user} onUserUpdated={onUserUpdated} />;
+        return <ProfilePage user={user} onUserUpdated={onUserUpdated} onLogout={onLogout} />;
       default: {
         const current = groups.flatMap((g) => g.items).find((i) => i.id === section);
         return (
@@ -51,7 +62,10 @@ export default function StudentPortal({ user, onUserUpdated, section, navigateTo
                 <p className="portal-page-sub">This module will be connected next.</p>
               </div>
             </div>
-            <div className="portal-section-card" style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            <div
+              className="portal-section-card"
+              style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}
+            >
               No items to display yet.
             </div>
           </div>

@@ -1,4 +1,15 @@
-import { Layers, Users, CalendarClock, BookOpen, ClipboardCheck, FileText, BarChart3, History, User } from 'lucide-react';
+import { Bell } from 'lucide-react';
+import {
+  Layers,
+  Users,
+  CalendarClock,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  BarChart3,
+  History,
+  User,
+} from 'lucide-react';
 
 const NAV_GROUPS = [
   {
@@ -27,6 +38,7 @@ const NAV_GROUPS = [
     label: 'PRACTICE',
     items: [{ id: 'history', label: 'Practice history', icon: History }],
   },
+  { label: 'INBOX', items: [{ id: 'notifications', label: 'Notifications', icon: Bell }] },
   {
     label: 'ACCOUNT',
     items: [{ id: 'profile', label: 'Profile', icon: User }],

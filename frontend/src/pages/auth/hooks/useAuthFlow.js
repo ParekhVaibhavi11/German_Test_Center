@@ -151,6 +151,7 @@ export function useAuthFlow(onAuthSuccess) {
 
   const handleVerifyOtp = async (e, overrideOtp = null) => {
     if (e) e.preventDefault();
+    if (loading) return;
     const code = overrideOtp ?? otp;
     if (code.length !== 6) {
       setError('Please enter the 6-digit OTP.');
@@ -209,7 +210,8 @@ export function useAuthFlow(onAuthSuccess) {
   };
 
   const handleResend = async (purpose) => {
-    if (resendTimer > 0) return;
+    if (resendTimer > 0 || loading) return;
+    setResendTimer(60);
     setError('');
     try {
       const data =

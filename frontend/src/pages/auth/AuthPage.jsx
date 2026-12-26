@@ -1,5 +1,5 @@
 import React from 'react';
-import { Moon, Sun } from 'lucide-react';
+import ThemeToggle from '../../components/ThemeToggle.jsx';
 import { useAuthFlow } from './hooks/useAuthFlow.js';
 import LoginForm from './components/LoginForm.jsx';
 import SignupForm from './components/SignupForm.jsx';
@@ -19,7 +19,7 @@ function maskEmail(email = '') {
 
 export default function AuthPage({ onAuthSuccess }) {
   const auth = useAuthFlow(onAuthSuccess);
-  const { mode, error, info, otpEmail, celebration, isDark, toggleTheme, switchMode } = auth;
+  const { mode, error, info, otpEmail, celebration, switchMode } = auth;
 
   return (
     <div className="auth-split-shell">
@@ -33,15 +33,7 @@ export default function AuthPage({ onAuthSuccess }) {
       </div>
 
       <div className="auth-form-panel">
-        <button
-          type="button"
-          className="auth-theme-toggle"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {isDark ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        <div className="auth-theme-control"><ThemeToggle /></div>
 
         <div className="auth-card auth-step-animate" key={mode}>
           <img

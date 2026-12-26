@@ -1,0 +1,194 @@
+/* IELTS library presentation, with German category and selection controls. */
+.portal-modal-backdrop.is-portal {
+  z-index: 1200;
+}
+.library-page {
+  box-shadow: none;
+}
+.library-page .ud-head {
+  padding: 18px 22px 14px;
+}
+.library-page .lib-select-cell {
+  width: 48px;
+}
+.library-page .lib-table-wrap {
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.library-page .ud-table {
+  min-width: 1040px;
+}
+.library-page .ud-table :is(th, td) {
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.library-page .ud-cell-user {
+  min-width: 270px;
+}
+.library-page .ud-name {
+  overflow-wrap: anywhere;
+}
+.library-page .ud-cell-batch {
+  white-space: nowrap;
+}
+.library-page .ud-pager {
+  flex: none;
+}
+.library-page .portal-bulk-bar {
+  margin: 0 22px 14px;
+}
+.library-page .ud-error {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.library-page .row-selected {
+  background: var(--color-accent-soft);
+}
+.library-page .ud-status.lib-is-draft {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.library-page .ud-status.lib-is-published {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.library-page .ud-status.lib-is-archived {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+}
+.lib-checks {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 20px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: none;
+}
+button.lib-checks {
+  cursor: pointer;
+}
+.lib-checks.is-passed {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+.lib-checks.is-warning {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+.lib-checks.is-error {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+.lib-checks.is-unchecked {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-sunken);
+}
+.lib-details {
+  display: grid;
+  gap: 6px;
+  color: var(--color-text);
+  font-size: 0.875rem;
+}
+.lib-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.lib-facts > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+}
+.lib-facts dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding-top: 2px;
+}
+.lib-facts dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.lib-details .lib-sub {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.lib-muted {
+  color: var(--color-text-secondary);
+}
+.lib-issues {
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.lib-issues.is-error {
+  color: var(--color-danger);
+}
+.lib-issues.is-warning {
+  color: var(--color-warning);
+}
+.lib-module-table {
+  overflow-x: auto;
+}
+.lib-module-table table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.lib-module-table :is(th, td) {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+.lib-module-table th {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+.lib-corrections {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.lib-corrections li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lib-corrections small {
+  color: var(--color-text-secondary);
+}
+.lib-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+.portal-shell .portal-main:has(> .library-page) {
+  padding: 16px 20px 40px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 700px) {
+  .portal-shell .portal-main:has(> .library-page) {
+    padding: 16px;
+  }
+  .lib-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

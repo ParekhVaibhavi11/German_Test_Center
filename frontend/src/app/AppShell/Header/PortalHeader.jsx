@@ -1,38 +1,47 @@
 import React from 'react';
-import { GraduationCap, Menu, X } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import PortalNavbarActions from '../../../components/common/PortalNavbarActions.jsx';
-import ProfileDropdown from './ProfileDropdown.jsx';
 
 export default function PortalHeader({ user, sidebarOpen, setSidebarOpen, onRefresh, ...profile }) {
-  const admin = user.role === 'admin';
   return (
-    <header className="portal-topbar">
+    <header className="portal-topbar portal-header">
       <div className="portal-brand">
-        <button
-          type="button"
-          className="portal-menu-toggle"
-          onClick={() => setSidebarOpen((o) => !o)}
-          aria-label="Toggle navigation menu"
-        >
-          {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
-        </button>
-        <span className="portal-bff-badge">BFF</span>
+        <img
+          className="portal-brand-logo"
+          src="/assets/bff-logo.png"
+          alt="Bright Future Foundation"
+        />
         <div>
-          <div className="portal-user-title">{admin ? user.name : 'Bright Future Foundation'}</div>
-          <div className="portal-user-sub">{admin ? 'Admin Portal' : 'German CBT'}</div>
+          <a
+            className="portal-user-title portal-profile-link"
+            href={`/${user.role}/profile`}
+            onClick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              profile.navigateTo('profile');
+            }}
+          >
+            {user.studentName || user.name || user.username}
+          </a>
+          <div className="portal-user-sub">{profile.roleLabel} portal</div>
         </div>
-        {admin && (
-          <div className="portal-topbar-context">
-            <GraduationCap size={17} />
-            <span>German A1 CBT Practice</span>
-          </div>
-        )}
       </div>
 
       <div className="portal-topbar-actions">
-        <PortalNavbarActions user={user} onRefresh={onRefresh} />
+        <PortalNavbarActions
+          user={user}
+          onRefresh={onRefresh}
+          onViewAll={() => profile.navigateTo('notifications')}
+        />
 
-        <ProfileDropdown user={user} {...profile} />
+        <button
+          className="link-button portal-logout"
+          aria-label="Log out"
+          onClick={profile.onLogout}
+        >
+          <LogOut size={15} />
+          <span>Log out</span>
+        </button>
       </div>
     </header>
   );

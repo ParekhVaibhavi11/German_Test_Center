@@ -1,23 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckCheck, Moon, Plus, Send, Sun, Trash2 } from 'lucide-react';
+import { queryClient } from '../../shared/api/queryCache.js';
+import { Bell, CheckCheck, Plus, Send, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../shared/api/api.js';
 import { clearRequestBuffer } from '../../shared/api/requestBuffer.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import RefreshButton from './RefreshButton.jsx';
+import ThemeToggle from '../ThemeToggle.jsx';
 
-const THEME_KEY = 'bff_theme';
-
-function getInitialTheme() {
-  try {
-    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-}
-
-export default function PortalNavbarActions({ user, onRefresh }) {
+export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
   const isAdmin = user?.role === 'admin';
-  const [theme, setTheme] = useState(getInitialTheme);
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -30,30 +21,30 @@ export default function PortalNavbarActions({ user, onRefresh }) {
 
   useOutsideMenuClose(open, () => setOpen(false));
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // ignore storage errors
-    }
-  }, [theme]);
-
   const loadNotifications = useCallback(async () => {
     try {
       const data = await apiRequest('/notifications');
       setNotifications(data.notifications || []);
       setUnreadCount(Number(data.unreadCount || 0));
+      window.dispatchEvent(new CustomEvent('german-notifications-data', { detail: data }));
     } catch {
       // ignore transient polling errors
     }
   }, []);
 
   useEffect(() => {
+    const refresh = () => loadNotifications();
+    window.addEventListener('german-notifications-changed', refresh);
+    return () => window.removeEventListener('german-notifications-changed', refresh);
+  }, [loadNotifications]);
+
+  useEffect(() => {
     loadNotifications();
     const onFocus = () => loadNotifications();
     window.addEventListener('focus', onFocus);
-    const timer = setInterval(loadNotifications, 20000);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadNotifications();
+    }, 60000);
     return () => {
       window.removeEventListener('focus', onFocus);
       clearInterval(timer);
@@ -68,6 +59,7 @@ export default function PortalNavbarActions({ user, onRefresh }) {
         prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item))
       );
       setUnreadCount((c) => Math.max(0, c - 1));
+      await loadNotifications();
     } catch {
       // ignore
     }
@@ -79,6 +71,7 @@ export default function PortalNavbarActions({ user, onRefresh }) {
       await apiRequest('/notifications/read-all', { method: 'POST' });
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
       setUnreadCount(0);
+      await loadNotifications();
     } catch {
       // ignore
     }
@@ -125,22 +118,14 @@ export default function PortalNavbarActions({ user, onRefresh }) {
     <>
       {onRefresh && (
         <RefreshButton
-          compact
           onRefresh={() => {
+            queryClient.invalidateQueries();
             clearRequestBuffer();
             onRefresh();
           }}
         />
       )}
-      <button
-        type="button"
-        className="portal-icon-btn"
-        onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-      >
-        {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-      </button>
+      <ThemeToggle />
 
       <div className="portal-menu-wrap">
         <button
@@ -161,6 +146,17 @@ export default function PortalNavbarActions({ user, onRefresh }) {
 
         {open && (
           <div className="portal-menu-dropdown portal-notif-dropdown">
+            {onViewAll && (
+              <button
+                className="link-button"
+                onClick={() => {
+                  setOpen(false);
+                  onViewAll();
+                }}
+              >
+                View all notifications
+              </button>
+            )}
             <div className="portal-notif-head">
               <div>
                 <div className="portal-notif-title">Notifications</div>
@@ -204,9 +200,7 @@ export default function PortalNavbarActions({ user, onRefresh }) {
             <div className="portal-notif-list">
               {notifications.length === 0 ? (
                 <div className="portal-notif-empty">
-                  {isAdmin
-                    ? 'No notifications sent yet.'
-                    : 'No notifications yet.'}
+                  {isAdmin ? 'No notifications sent yet.' : 'No notifications yet.'}
                 </div>
               ) : (
                 notifications.map((n) => (
@@ -253,7 +247,11 @@ export default function PortalNavbarActions({ user, onRefresh }) {
 
       {showSendModal && (
         <div className="portal-modal-backdrop" onClick={() => setShowSendModal(false)}>
-          <div className="portal-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+          <div
+            className="portal-modal"
+            style={{ maxWidth: 460 }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3>Send Notification</h3>
             {error && <div className="auth-alert error">{error}</div>}
             <form onSubmit={handleSend}>

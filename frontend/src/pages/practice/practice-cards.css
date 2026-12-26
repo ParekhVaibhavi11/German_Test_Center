@@ -1,0 +1,488 @@
+/* Practice paper picker */
+.portal-shell .practice-card {
+  width: 100%;
+  background: var(--dark-surface, #ffffff);
+  border: 1px solid var(--dark-line, #ebebed);
+  border-radius: 18px;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.portal-shell .practice-card .card-header {
+  padding: 20px 24px;
+  background: var(--dark-surface, #ffffff);
+  border-bottom: 1px solid var(--dark-line, #ebebed);
+}
+
+.portal-shell .practice-card .card-header h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--dark-text, #1d1d1f);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.portal-shell .practice-card .card-body {
+  padding: 20px 24px 28px;
+}
+
+.portal-shell .practice-card .card-desc {
+  font-size: 13.5px;
+  color: var(--dark-muted, #6e6e73);
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.portal-shell .practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.portal-shell .practice-tile {
+  position: relative;
+  container: practice-paper / inline-size;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  background: var(--dark-surface, #ffffff);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 20px;
+  box-shadow:
+    0 4px 16px -2px rgba(15, 23, 42, 0.04),
+    0 1px 3px rgba(15, 23, 42, 0.03);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.portal-shell .practice-tile:hover {
+  transform: translateY(-3px);
+  border-color: rgb(var(--brand-light-rgb) / 0.35);
+  box-shadow:
+    0 16px 36px -6px rgba(15, 23, 42, 0.09),
+    0 0 0 1px rgb(var(--brand-light-rgb) / 0.08);
+}
+
+.portal-shell .practice-tile-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--dark-line, #f1f5f9);
+}
+
+.portal-shell .practice-tile-titles {
+  min-width: 0;
+}
+
+.portal-shell .practice-tile-eyebrow {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dark-accent, #4f46e5);
+}
+
+.portal-shell .practice-tile h3 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--dark-text, #0f172a);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.portal-shell .practice-tile-tag {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--dark-line, #e2e8f0);
+  border-radius: 999px;
+  background: var(--dark-inset, #f8fafc);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dark-secondary, #475569);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* The three sections: quiet neutral cards, with colour only on the icon. */
+.portal-shell .practice-tile-modules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.portal-shell .practice-module {
+  --module: var(--dark-accent, #4338ca);
+  --module-soft: rgb(var(--brand-rgb) / 0.08);
+  --module-border: rgb(var(--brand-rgb) / 0.2);
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--dark-line, #e2e8f0);
+  background: var(--dark-inset, #f8fafc);
+  color: var(--dark-text, #0f172a);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.portal-shell .practice-module-listening {
+  --module: var(--dark-accent, #4f46e5);
+  --module-soft: var(--dark-accent-soft, #eef2ff);
+  --module-border: var(--dark-line, #c7d2fe);
+}
+.portal-shell .practice-module-reading {
+  --module: var(--dark-success, #059669);
+  --module-soft: var(--dark-success-soft, #ecfdf5);
+  --module-border: var(--dark-line, #a7f3d0);
+}
+.portal-shell .practice-module-writing {
+  --module: var(--dark-warning, #d97706);
+  --module-soft: var(--dark-warning-soft, #fffbeb);
+  --module-border: var(--dark-line, #fde68a);
+}
+
+.portal-shell .practice-module-icon {
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--module-soft);
+  color: var(--module);
+  box-shadow: inset 0 0 0 1px var(--module-border);
+  transition: all 0.2s ease;
+}
+
+.portal-shell .practice-module-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--dark-text, #1e293b);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.portal-shell .practice-module-meta {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dark-muted, #64748b);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+@container practice-paper (max-width: 315px) {
+  .portal-shell .practice-tile-modules {
+    gap: 8px;
+  }
+
+  .portal-shell .practice-module {
+    padding-inline: 8px;
+  }
+}
+
+@container practice-paper (max-width: 260px) {
+  .portal-shell .practice-tile-modules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portal-shell .practice-module {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 10px;
+    padding: 8px 10px;
+  }
+
+  .portal-shell .practice-module-icon {
+    grid-row: span 2;
+    margin-bottom: 0;
+  }
+
+  .portal-shell .practice-module-meta {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 540px) {
+  .portal-shell .practice-card .card-header,
+  .portal-shell .practice-card .card-body,
+  .portal-shell .practice-tile {
+    padding-inline: 14px;
+  }
+
+  .portal-shell .practice-tile {
+    gap: 14px;
+  }
+}
+
+.portal-shell .practice-module:hover:not(:disabled) {
+  border-color: var(--module-border);
+  background: var(--dark-surface, #ffffff);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.08);
+}
+
+.portal-shell .practice-module:hover:not(:disabled) .practice-module-icon {
+  background: var(--module);
+  color: #ffffff;
+  box-shadow: 0 4px 10px -1px var(--module-border);
+}
+
+.portal-shell .practice-module:focus-visible,
+.portal-shell .practice-tile-full:focus-visible {
+  outline: 2px solid var(--dark-accent, #4f46e5);
+  outline-offset: 2px;
+}
+
+.portal-shell .practice-module:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.portal-shell .practice-tile-full {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--brand-mid) 0%, var(--brand) 100%);
+  color: #ffffff;
+  box-shadow:
+    0 4px 14px rgb(var(--brand-mid-rgb) / 0.25),
+    0 1px 2px rgb(var(--brand-mid-rgb) / 0.15);
+  transition: all 0.2s ease;
+}
+
+.portal-shell .practice-tile-full svg {
+  flex-shrink: 0;
+}
+
+.portal-shell .practice-tile-full span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-shell .practice-tile-full:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-deep) 100%);
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 20px rgb(var(--brand-mid-rgb) / 0.35);
+}
+
+.portal-shell .practice-tile-full:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgb(var(--brand-mid-rgb) / 0.2);
+}
+
+.portal-shell .practice-tile-full-arrow {
+  margin-left: auto;
+  transition: transform 0.2s ease;
+}
+
+.portal-shell .practice-tile-full:hover:not(:disabled) .practice-tile-full-arrow {
+  transform: translateX(4px);
+}
+
+/* Returning student practice dialog */
+.portal-shell .practice-return {
+  display: grid;
+  gap: 20px;
+  padding-top: 12px;
+  color: var(--dark-text, #0f172a);
+}
+.portal-shell .practice-return-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 20px;
+  background: var(--dark-inset, #f8fafc);
+  border: 1px solid var(--dark-line, #e2e8f0);
+  border-radius: 16px;
+}
+.portal-shell .practice-return-module {
+  color: var(--dark-accent, #4f46e5);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.portal-shell .practice-return-summary h3 {
+  margin: 5px 0;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+.portal-shell .practice-return-summary p {
+  margin: 0;
+  color: var(--dark-muted, #64748b);
+  font-size: 13px;
+}
+.portal-shell .practice-return-completed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--dark-success-soft, #dcfce7);
+  color: var(--dark-success, #166534);
+  font-size: 12px;
+  font-weight: 650;
+}
+.portal-shell .practice-return-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.portal-shell .practice-return-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: -8px;
+}
+.portal-shell .practice-return-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--dark-line, #dbe2ea);
+  border-radius: 16px;
+  background: var(--dark-surface, #fff);
+  color: var(--dark-text, #0f172a);
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.portal-shell .practice-return-option-primary {
+  background: var(--dark-inset, #f5f3ff);
+  border-color: var(--dark-line, #c7d2fe);
+}
+.portal-shell .practice-return-option:hover:not(:disabled) {
+  border-color: var(--dark-accent, #6366f1);
+  box-shadow: 0 4px 16px rgb(var(--brand-mid-rgb) / 0.12);
+}
+.portal-shell .practice-return-option:focus-visible {
+  outline: 2px solid var(--dark-accent, #4f46e5);
+  outline-offset: 3px;
+}
+.portal-shell .practice-return-option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.portal-shell .practice-return-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--dark-accent-soft, #eef2ff);
+  color: var(--dark-accent, #4f46e5);
+}
+.portal-shell .practice-return-option strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+.portal-shell .practice-return-option > span:not(.practice-return-icon):not(.practice-return-cta) {
+  color: var(--dark-secondary, #475569);
+}
+.portal-shell .practice-return-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: auto;
+  padding-top: 14px;
+  color: var(--dark-accent, #4338ca);
+  font-weight: 700;
+}
+.portal-shell .practice-return-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 14px;
+  border-top: 1px solid var(--dark-line, #e2e8f0);
+}
+@media (max-width: 540px) {
+  .portal-shell .practice-return-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.portal-shell .practice-start-timed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--dark-accent-soft, #eef2ff);
+  color: var(--dark-accent, #4338ca);
+  font-size: 12px;
+  font-weight: 650;
+}
+.portal-shell .practice-start-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  background: var(--dark-surface, #fff);
+  border: 1px solid var(--dark-line, #e2e8f0);
+  border-radius: 16px;
+}
+.portal-shell .practice-start-info .practice-return-icon {
+  flex: none;
+}
+.portal-shell .practice-start-info p {
+  margin: 4px 0 0;
+  color: var(--dark-secondary, #475569);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.portal-shell .practice-start-footer {
+  gap: 12px;
+}
+.portal-shell .practice-start-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+@media (max-width: 540px) {
+  .portal-shell .practice-start-footer {
+    flex-wrap: wrap;
+  }
+  .portal-shell .practice-start-footer > button {
+    flex: 1 1 auto;
+  }
+}
+
+.portal-shell .practice-cancel-button {
+  background: var(--dark-inset, #fef2f2);
+  border: 1px solid var(--dark-line, #fecaca);
+  color: var(--dark-danger, #b91c1c);
+}
+.portal-shell .practice-cancel-button:hover:not(:disabled) {
+  background: var(--dark-danger-soft, #fee2e2);
+  border-color: var(--dark-line, #fca5a5);
+  color: var(--dark-danger, #991b1b);
+}

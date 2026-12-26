@@ -1,0 +1,176 @@
+/* ---- results: exam sessions, then that exam's students --------------- */
+/* Shares the practice-history surface language: the same soft cards, pill
+   controls and pager, so the two sections read as one system. */
+.perf-ex {
+  display: flex;
+  flex-direction: column;
+}
+
+.perf-ex .perf-panel {
+  box-shadow: var(--ph-card-shadow);
+  border: 0;
+  border-radius: 20px;
+}
+
+/* A session card with no cohort tray: what a student sees for their own exam. */
+.perf-ex .perf-ph-card.is-plain {
+  grid-template-areas: 'mark id' 'foot foot';
+}
+
+@container (min-width: 720px) {
+  .perf-ex .perf-ph-card.is-plain {
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-areas: 'mark id' 'mark foot';
+  }
+}
+
+.perf-ex-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.perf-ex .perf-ex-clear {
+  border-radius: 999px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.perf-ex .perf-ex-batch-field {
+  position: relative;
+  min-width: 150px;
+  flex: 0 0 auto;
+  gap: 0;
+}
+
+.perf-ex .perf-ex-batch-field > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.perf-ex .perf-ex-batch-field select {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.perf-ex .perf-ex-batch-field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--brand-mid-rgb) / 0.12);
+}
+
+.perf-ex-table {
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--ph-card-shadow);
+  overflow: hidden;
+}
+
+.perf-ex-head-row,
+.perf-ex-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.9fr) repeat(4, minmax(0, 1fr)) 74px 152px;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 20px;
+}
+
+.perf-ex-head-row {
+  background: var(--ph-tray);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.perf-ex-row {
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  transition: background 0.15s ease;
+}
+
+.perf-ex-row:hover {
+  background: var(--ph-tray);
+}
+
+.perf-ex-row.is-absent .perf-ex-who {
+  opacity: 0.68;
+}
+
+.perf-ex-who,
+.perf-ex-batch {
+  min-width: 0;
+}
+
+.perf-ex-batch {
+  font-size: 13px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perf-ex-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.perf-ex .perf-ex-action .perf-btn {
+  border-radius: 999px;
+  height: 34px;
+}
+
+@media (max-width: 1040px) {
+  .perf-ex-head-row {
+    display: none;
+  }
+
+  .perf-ex-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .perf-ex-row > .perf-ex-who {
+    grid-column: 1 / -1;
+  }
+
+  .perf-ex-row > .perf-ex-batch {
+    grid-column: 1 / -1;
+  }
+
+  .perf-ex-row > .perf-overall {
+    justify-self: start;
+  }
+
+  .perf-ex-action {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .perf-ex .perf-ex-action .perf-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 700px) {
+  .perf-ex-filters {
+    width: 100%;
+  }
+
+  .perf-ex .perf-ex-batch-field {
+    flex: 1 1 130px;
+  }
+}

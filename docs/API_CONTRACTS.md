@@ -2,6 +2,8 @@
 
 All endpoints are prefixed with `/api` and mounted in `backend/src/app.js`. JSON request/response bodies unless noted (multipart upload, binary asset stream).
 
+Auth, admin, teacher, student, session, attempt, notification and library JSON responses use `Cache-Control: no-store` under both `/api` and `/api/v1`. Reads ignore concrete validators from previously cached JSON. Authenticated library assets use private revalidation and retain ETag and Last-Modified support.
+
 ## Health
 - `GET /api/health` — Returns `{ status: 'ok', db: 'connected', timestamp }` or `500`.
 

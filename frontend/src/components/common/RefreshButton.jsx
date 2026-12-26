@@ -17,7 +17,9 @@ function readRemainingSeconds() {
 export function isAnyModalOpen() {
   if (typeof document === 'undefined') return false;
   return Boolean(
-    document.querySelector('.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"]')
+    document.querySelector(
+      '.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"]'
+    )
   );
 }
 
@@ -76,7 +78,7 @@ export default function RefreshButton({
     <>
       <button
         type="button"
-        className={compact ? 'portal-icon-btn' : 'portal-btn-outline'}
+        className={compact ? 'portal-icon-btn' : 'portal-btn-outline portal-refresh-btn'}
         disabled={isDisabled}
         onClick={handleClick}
         style={
@@ -93,8 +95,12 @@ export default function RefreshButton({
         title={isCoolingDown ? `Please wait ${remaining}s before refreshing again` : label}
         aria-label={isCoolingDown ? `${label} in ${remaining}s` : label}
       >
-        <RefreshCw size={compact ? 16 : 14} className={isLoading ? 'spin' : undefined} />
-        {!compact && (isLoading ? busyLabel : isCoolingDown ? `${label} in ${remaining}s` : label)}
+        <RefreshCw size={compact ? 16 : 15} className={`refresh-icon${isLoading ? ' spin' : ''}`} />
+        {!compact && (
+          <span className="portal-refresh-label">
+            {isLoading ? busyLabel : isCoolingDown ? `${label} in ${remaining}s` : label}
+          </span>
+        )}
       </button>
 
       {blockedNotice && (

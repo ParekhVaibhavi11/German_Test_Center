@@ -1,5 +1,27 @@
 # UI/UX Specification — BFF German CBT
 
+## Test library checkpoint — 2026-12-26
+
+Admin and Teacher share `pages/admin/TestLibraryPage.jsx`. The directory uses the IELTS header/tabs/search/table/pager language with German CEFR/category filters and bulk tools. At most 25 filtered tests appear per page; this page has no 50/100 option. Filtering resets the page, mutations clamp it, and page/filter changes reset the content scroll. Pagination remains client-side over the existing catalog response. Selection controls target the displayed page; selections elsewhere persist with an explicit outside-page count and Clear action.
+
+Action menus use the shared body-portaled RowMenu, with grouping, icons, destructive styling, keyboard navigation and closure on outside press/Escape/scroll/resize. Library modals and quick selection opt into body portals to avoid table/navigation clipping; other callers keep their defaults. Details show safe metadata, module counts/durations, validation messages and correction metadata, with loading/failure/retry states. Unknown checks are Unchecked; missing metadata stays Unavailable. Existing German lifecycle, preview, upload, corrections and timings remain unchanged. Focused evidence and limitations are in [Module 02](../../02_design_system.md).
+
+## Profile page checkpoint — 2026-12-26
+
+Latest user decision removes the German-specific details disclosure from every role's Profile. Common IELTS-style sections remain; the mobile-number pencil still opens the existing full edit form. Earlier descriptions of the expandable section below are historical.
+
+Student, Teacher and Admin Profile now use the IELTS centered 960px layout and reference card/detail/settings styling in `frontend/src/pages/account/ProfilePage.{jsx,css}`. Identity and Personal information appear first. Students see Enrollment, teachers see Teaching assignments, and administrators have no enrollment section. Account settings contain Change password, Dark mode and Drizzle. German-specific details are collapsed by default after settings and before logout, retaining qualification/address/member ID, course/CEFR and full batch information. The edit pencil and expandable section retain full German profile editing, with admin-only email changes. Password changes retain current/new/confirm fields and the existing API. Status labels use German approval/batch data; missing enrollment dates remain Unavailable. No seasonal App theme control is added. Focused comparison/check evidence is in [Module 02](../../02_design_system.md).
+
+## Current source checkpoint and proposed alignment (2026-12-25)
+
+**2026-12-26 implementation update.** P0–P5 are approved. Shared styling includes actual logo/user identity, direct logout, phone navigation and theme-aware controls/cards/tables. Drizzle has a Profile switch and German adapters and remains outside active runners. `/admin/notifications`, `/teacher/notifications`, `/student/notifications` show a card inbox backed by existing latest-50 APIs. Reading views support temporary highlights/notes, question flags and shared reset confirmations. Evidence and remaining checks live in [Module 02](../../02_design_system.md). Full visual parity remains unverified. Earlier pending-approval and companion-exclusion statements are historical.
+
+- The current UI audit and approval record is [Module 02](../../02_design_system.md). This task changed documentation only. Both IELTS light/dark themes, layout parity with current German behavior, and a dedicated Notifications page are in the proposed scope; German UI implementation has not been approved in this audit.
+- Current styles live in `frontend/src/shared/styles/`; auth uses `frontend/src/pages/auth/AuthPage.css`. Core light/dark tokens already match IELTS; several directories/session views and auth components were previously aligned. Legacy `base.css` root colors/font and custom page/modal styles still need computed-style and browser review.
+- Current landings: Admin `library`, Teacher `students`, Student `practice`. There are 11/9/6 role menu entries respectively. Teacher/student dashboards, student courses page and teacher Question bank placeholder were removed in recorded earlier work; current navigation and portal switches confirm they are absent. Preserve course/CEFR functionality in existing controls.
+- Current URLs retain German IDs, including student `/student/assigned` and `/student/performance`. No Notifications page exists yet; proposed additive role URLs and latest-50 API limitations are detailed in Module 02. Existing dropdown notification refresh is 60 seconds while visible.
+- The older sections below describe earlier UI versions and contain stale paths, colors, navigation and placeholders. Use current source, [development status](DEVELOPMENT_STATUS.md) and the module audit for the latest implementation. They remain here as historical context pending approved UI implementation and a specification refresh.
+
 ## Design System & Theme
 - **Brand:** `BFF` crimson badge (`#A8312D`) + **Bright Future Foundation / German CBT**
 - **Primary Accent:** Primary Blue `#234C91` (hover `#1D4180`, navy `#14243B`, soft tint `#EEF2FF`, row hover `#EAF2FF`)
@@ -46,3 +68,6 @@
 
 ### Exam & Test-Taking Views (`pages/exam/`, `pages/reports/`)
 - `TestInstructionsPage` → `ObjectiveExamPage` / `WritingExamPage` → `ModuleTransitionPage` → `AttemptResultPage` (with `InteractiveReportModal` / PDF export). Leaving a test returns directly to `/student/practice` (or `/student/assigned`); clicking **Back to Dashboard** on `AttemptResultPage` navigates to `/student/dashboard`.
+
+- 2026-12-25 UI parity implementation started after approval of P0–P5. Initial P0 changes use existing BFF logo in the shared header, show user/role identity, and restore token-based root typography and theme colors. IELTS untouched. Companion, remaining shell controls, page alignment and browser visual verification remain pending. This is partial implementation, not visual sign-off.
+

@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { BookOpen, CalendarClock, FileText, History, BarChart3, User } from 'lucide-react';
 
 const NAV_GROUPS = [
@@ -10,9 +11,7 @@ const NAV_GROUPS = [
   },
   {
     label: 'EXAMS',
-    items: [
-      { id: 'assigned', label: 'Exam sessions', icon: CalendarClock },
-    ],
+    items: [{ id: 'assigned', label: 'Exam sessions', icon: CalendarClock }],
   },
   {
     label: 'PERFORMANCE',
@@ -21,6 +20,7 @@ const NAV_GROUPS = [
       { id: 'performance', label: 'Analysis', icon: BarChart3 },
     ],
   },
+  { label: 'INBOX', items: [{ id: 'notifications', label: 'Notifications', icon: Bell }] },
   {
     label: 'ACCOUNT',
     items: [{ id: 'profile', label: 'Profile', icon: User }],

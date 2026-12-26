@@ -1,8 +1,8 @@
+import { cachedRead, invalidateReads, queryClient } from './queryCache.js';
 import {
   clearRequestBuffer,
-  getBufferedGet,
-  runWithInFlightDedupe,
-  setBufferedGet,
+  getWithRequestBuffer,
+  isDynamicApiPath,
 } from './requestBuffer.js';
 
 const API_BASE = '/api';
@@ -12,6 +12,7 @@ export function getAuthToken() {
 }
 
 export function setAuthToken(token) {
+  queryClient.clear();
   clearRequestBuffer();
   if (token) {
     localStorage.setItem('bff_token', token);
@@ -22,15 +23,7 @@ export function setAuthToken(token) {
 
 export async function apiRequest(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
-
-  if (method !== 'GET') {
-    clearRequestBuffer();
-  } else if (!options.skipBuffer) {
-    const cached = getBufferedGet(path);
-    if (cached !== null) {
-      return cached;
-    }
-  }
+  const dynamic = isDynamicApiPath(path);
 
   const execute = async () => {
     const token = getAuthToken();
@@ -43,6 +36,7 @@ export async function apiRequest(path, options = {}) {
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers,
+      ...(dynamic ? { cache: 'no-store' } : {}),
     });
 
     const data = await res.json().catch(() => ({}));
@@ -52,14 +46,20 @@ export async function apiRequest(path, options = {}) {
       err.data = data;
       throw err;
     }
-    if (method === 'GET' && !options.skipBuffer) {
-      setBufferedGet(path, data);
-    }
     return data;
   };
 
-  if (method === 'GET' && !options.skipBuffer) {
-    return runWithInFlightDedupe(path, execute);
+  if (method === 'GET') {
+    return options.skipBuffer
+      ? execute()
+      : cachedRead(path, () => getWithRequestBuffer(path, execute, { storeResponse: !dynamic }));
   }
-  return execute();
+  if (method === 'HEAD') return execute();
+  clearRequestBuffer();
+  try {
+    return await execute();
+  } finally {
+    clearRequestBuffer();
+    await invalidateReads(path);
+  }
 }

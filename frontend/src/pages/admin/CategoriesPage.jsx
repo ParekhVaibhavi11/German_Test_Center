@@ -122,16 +122,17 @@ export default function CategoriesView() {
   };
 
   return (
-    <div className="portal-panel">
+    <div className="portal-panel german-extension category-directory">
       <div className="portal-page-header">
         <div className="portal-page-title-wrap">
           <div className="portal-page-icon">
             <FolderTree size={20} />
           </div>
           <div>
-            <h1 className="portal-page-title">Test Categories</h1>
+            <h1 className="portal-page-title">Categories</h1>
             <p className="portal-page-sub">
-              Manage A1, A2, B1, B2+ categories (Unit Test, Full Test, Practice Test, or custom) and assign tests
+              Manage A1, A2, B1, B2+ categories (Unit Test, Full Test, Practice Test, or custom) and
+              assign tests
             </p>
           </div>
         </div>
@@ -145,7 +146,9 @@ export default function CategoriesView() {
           >
             <option value="">All levels</option>
             {activeLevels.map((l) => (
-              <option key={l} value={l}>{l}</option>
+              <option key={l} value={l}>
+                {l}
+              </option>
             ))}
           </select>
           <div className="portal-header-search">
@@ -183,7 +186,9 @@ export default function CategoriesView() {
           aria-label="Category level"
         >
           {LEVELS.map((l) => (
-            <option key={l} value={l}>{l}</option>
+            <option key={l} value={l}>
+              {l}
+            </option>
           ))}
         </select>
         <input
@@ -211,11 +216,7 @@ export default function CategoriesView() {
             );
             const totalTests = items.reduce((sum, c) => sum + Number(c.test_count || 0), 0);
             return (
-              <div
-                key={lvl}
-                className="portal-card"
-                style={{ padding: 20, borderTop: '3px solid var(--accent-blue)' }}
-              >
+              <div key={lvl} className="portal-card" style={{ padding: 20 }}>
                 <div
                   style={{
                     display: 'flex',
@@ -241,21 +242,39 @@ export default function CategoriesView() {
                     >
                       <FolderTree size={16} color="var(--accent-blue)" />
                     </span>
-                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <h3
+                      style={{
+                        margin: 0,
+                        fontSize: '1.05rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
                       {lvl} Categories
                     </h3>
                   </div>
                   <span
                     className="portal-pill"
-                    style={{ background: 'var(--bg-subtle)', color: 'var(--text-secondary)', border: '1px solid var(--border-color)' }}
+                    style={{
+                      background: 'var(--bg-subtle)',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid var(--border-color)',
+                    }}
                   >
-                    {items.length} {items.length === 1 ? 'category' : 'categories'} • {totalTests} tests
+                    {items.length} {items.length === 1 ? 'category' : 'categories'} • {totalTests}{' '}
+                    tests
                   </span>
                 </div>
                 {loading ? (
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', padding: '8px 0' }}>Loading...</div>
+                  <div
+                    style={{ color: 'var(--text-muted)', fontSize: '0.875rem', padding: '8px 0' }}
+                  >
+                    Loading...
+                  </div>
                 ) : items.length === 0 ? (
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem', padding: '8px 0' }}>
+                  <div
+                    style={{ color: 'var(--text-muted)', fontSize: '0.875rem', padding: '8px 0' }}
+                  >
                     No categories match {q ? `"${catSearch.trim()}"` : `for ${lvl}`}.
                   </div>
                 ) : (
@@ -268,7 +287,8 @@ export default function CategoriesView() {
                         justifyContent: 'space-between',
                         gap: 10,
                         padding: '10px 8px',
-                        borderBottom: idx === items.length - 1 ? 'none' : '1px solid var(--border-color)',
+                        borderBottom:
+                          idx === items.length - 1 ? 'none' : '1px solid var(--border-color)',
                         borderRadius: 8,
                       }}
                     >
@@ -299,10 +319,16 @@ export default function CategoriesView() {
                         </div>
                       ) : (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.name}</span>
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                            {c.name}
+                          </span>
                           <span
                             className="portal-pill"
-                            style={{ background: 'var(--accent-blue-soft)', color: 'var(--accent-blue)', fontSize: '0.74rem' }}
+                            style={{
+                              background: 'var(--accent-blue-soft)',
+                              color: 'var(--accent-blue)',
+                              fontSize: '0.74rem',
+                            }}
                           >
                             {c.test_count} {Number(c.test_count) === 1 ? 'test' : 'tests'}
                           </span>
@@ -360,7 +386,14 @@ export default function CategoriesView() {
               value={testSearch}
               onChange={(e) => setTestSearch(e.target.value)}
             />
-            <div style={{ maxHeight: 320, overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: 8 }}>
+            <div
+              style={{
+                maxHeight: 320,
+                overflowY: 'auto',
+                border: '1px solid var(--border-color)',
+                borderRadius: 8,
+              }}
+            >
               {filteredModalPapers.map((p) => {
                 const checked = selectedTestIds.includes(p.id);
                 return (
@@ -377,20 +410,29 @@ export default function CategoriesView() {
                       fontSize: '0.86rem',
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleTestId(p.id)}
-                    />
+                    <input type="checkbox" checked={checked} onChange={() => toggleTestId(p.id)} />
                     <span style={{ fontWeight: 600 }}>{p.name}</span>
-                    <span className="portal-badge indigo" style={{ marginLeft: 'auto' }}>{p.level}</span>
+                    <span className="portal-badge indigo" style={{ marginLeft: 'auto' }}>
+                      {p.level}
+                    </span>
                   </label>
                 );
               })}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-              <button type="button" className="portal-btn-outline" onClick={() => setAssignCat(null)}>Cancel</button>
-              <button type="button" className="portal-btn-primary" disabled={savingAssign} onClick={handleSaveAssign}>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                onClick={() => setAssignCat(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="portal-btn-primary"
+                disabled={savingAssign}
+                onClick={handleSaveAssign}
+              >
                 {savingAssign ? 'Saving...' : `Save (${selectedTestIds.length} selected)`}
               </button>
             </div>

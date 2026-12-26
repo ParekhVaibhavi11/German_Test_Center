@@ -1,0 +1,755 @@
+/* IELTS visual geometry adapted to the existing German component names. */
+.exam-header-navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.exam-shell .exam-header {
+  grid-template-columns: minmax(220px, auto) 1fr auto;
+  gap: 16px;
+}
+.portal-shell .portal-topbar-actions > .theme-toggle {
+  order: 1;
+}
+@media (max-width: 768px) {
+  .exam-shell .exam-header {
+    height: auto;
+    min-height: 70px;
+    padding: 12px;
+    grid-template-columns: 1fr auto;
+  }
+  .exam-shell .exam-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .exam-header-navigation {
+    gap: 8px;
+  }
+}
+.exam-notice {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(440px, calc(100vw - 40px));
+  padding: 16px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 15%);
+}
+.exam-notice button {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.exam-shell .audio-bar {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding: 16px 20px;
+  gap: 16px;
+}
+.exam-shell .audio-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+.exam-shell .audio-info {
+  flex: 1;
+}
+.exam-shell .audio-info p {
+  color: var(--color-text-secondary);
+}
+.exam-shell .timer[data-urgent='true'] {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.listening-start-overlay {
+  backdrop-filter: blur(6px);
+}
+.listening-start-card {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+.portal-profile-link {
+  text-decoration: none;
+}
+.portal-shell .portal-profile-link {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.portal-shell .portal-user-sub {
+  white-space: nowrap;
+}
+.portal-shell .portal-brand > div {
+  min-width: 0;
+}
+.portal-shell .portal-topbar-actions {
+  flex-shrink: 0;
+}
+.portal-shell .portal-topbar {
+  height: 78px;
+  min-height: 78px;
+  padding: 16px 40px;
+  box-shadow: none;
+}
+.portal-shell .portal-brand {
+  gap: 14px;
+}
+.portal-shell .portal-brand-logo {
+  height: 38px;
+  width: auto;
+  border-radius: 8px;
+}
+.portal-shell .portal-user-title {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.portal-shell .portal-user-sub {
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-top: 1px;
+}
+.portal-shell .portal-topbar-actions > button:first-child {
+  order: 3;
+  border-radius: 999px;
+}
+.portal-shell .portal-topbar-actions > .portal-icon-btn {
+  order: 1;
+}
+.portal-shell .portal-topbar-actions > .portal-menu-wrap {
+  order: 2;
+}
+.portal-shell .portal-topbar-actions > .portal-logout {
+  order: 4;
+}
+.portal-profile-link:hover {
+  color: var(--color-accent);
+}
+.portal-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.palette button[aria-current] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.palette button.flagged {
+  box-shadow: inset 0 -4px var(--color-warning, #b25000);
+}
+.theme-switch {
+  display: inline-flex;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-sunken);
+}
+.theme-switch span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-text-secondary);
+  transition: transform 180ms;
+}
+.theme-switch[aria-checked='true'] {
+  background: var(--color-accent);
+}
+.theme-switch[aria-checked='true'] span {
+  transform: translateX(16px);
+  background: white;
+}
+.portal-shell {
+  width: 100%;
+  max-width: 100vw;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.portal-shell .portal-body {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.portal-shell .portal-main {
+  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.portal-shell .ud {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.portal-shell .portal-main {
+  padding: 16px 20px 40px;
+}
+.portal-shell .portal-panel {
+  min-width: 0;
+  min-height: 0;
+}
+.portal-shell .portal-page-icon {
+  display: none;
+}
+.portal-shell .portal-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 0;
+}
+.portal-shell .portal-toolbar .ud-search {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.portal-shell .portal-separated-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.portal-shell .portal-separated-table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13px;
+}
+.portal-shell .portal-separated-table tbody tr {
+  box-shadow: none;
+}
+.portal-shell .portal-separated-table :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  padding: 14px 16px;
+  border-radius: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+.portal-shell .portal-separated-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+}
+.portal-shell .portal-separated-table tbody tr:hover td {
+  background: var(--color-surface-sunken);
+}
+.portal-shell .portal-card {
+  overflow-x: auto;
+}
+.portal-shell .portal-kpi-card {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.portal-shell .portal-kpi-value {
+  color: var(--color-text);
+  letter-spacing: -0.03em;
+}
+.portal-shell .portal-kpi-label,
+.portal-shell .portal-kpi-sub {
+  color: var(--color-text-secondary);
+}
+.portal-shell .portal-page-icon {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.portal-shell .portal-tab {
+  color: var(--color-text-secondary);
+}
+.portal-shell .portal-tab.active {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+.portal-shell .auth-alert {
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.portal-shell .auth-alert.error {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+.portal-shell .auth-alert.success {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+.portal-shell .portal-sidebar {
+  overflow-y: auto;
+}
+.portal-shell .portal-topbar {
+  flex-shrink: 0;
+  min-height: 70px;
+}
+.portal-shell .portal-user-title {
+  color: var(--color-text);
+}
+.portal-shell .portal-user-sub {
+  color: var(--color-text-secondary);
+}
+.portal-shell :is(.portal-page-title, .portal-panel h1) {
+  color: var(--color-text);
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.portal-shell :is(.portal-card, .portal-section-card, .portal-panel, .practice-test-card) {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.portal-shell :is(.portal-card, .portal-section-card) {
+  border-radius: 18px;
+  box-shadow: none;
+}
+.portal-shell :is(.portal-page-sub, .text-muted, .practice-mini-meta) {
+  color: var(--color-text-secondary);
+}
+.portal-shell :is(.portal-input, .portal-select, .portal-search-input) {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  min-height: 40px;
+}
+:is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.portal-shell :is(.portal-btn-primary, .primary-button) {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  min-height: 40px;
+  font-weight: 600;
+}
+.portal-shell :is(.portal-btn-primary, .primary-button):hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+.portal-shell :is(.portal-btn-secondary, .secondary-button) {
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  min-height: 40px;
+}
+.portal-shell :is(.portal-table, .admin-table) {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.portal-shell :is(.portal-table, .admin-table) th {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  padding: 12px 16px;
+}
+.portal-shell :is(.portal-table, .admin-table) td {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+  padding: 14px 16px;
+}
+.portal-shell :is(.portal-table, .admin-table) tr:hover td {
+  background: var(--color-surface-sunken);
+}
+.portal-shell .practice-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
+}
+.portal-shell .practice-test-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  box-shadow:
+    0 4px 16px -2px rgb(15 23 42 / 4%),
+    0 1px 3px rgb(15 23 42 / 3%);
+  transition:
+    transform 250ms,
+    box-shadow 250ms,
+    border-color 250ms;
+}
+.portal-shell .practice-test-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-accent);
+  box-shadow: 0 16px 36px -6px rgb(15 23 42 / 9%);
+}
+.portal-shell .practice-card-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--color-text);
+}
+.portal-shell .practice-card-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+.portal-shell .practice-mini-mod {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.portal-shell .practice-mini-mod:hover:not(:disabled) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+.portal-modal {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+}
+.portal-modal-backdrop {
+  backdrop-filter: blur(5px);
+  background: rgb(0 0 0 / 45%);
+}
+.portal-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.exam-shell {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.exam-shell :is(.exam-header, .exam-footer, .section-tabs, .question-panel, .passage-panel) {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.exam-shell .exam-title h1 {
+  color: var(--color-text);
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.exam-shell .timer {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-variant-numeric: tabular-nums;
+}
+.exam-shell .section-tabs button.active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.exam-shell .palette button {
+  border-radius: 8px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.exam-shell .palette button.answered {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.exam-shell :is(input, textarea, select) {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+@media (max-width: 900px) {
+  .portal-shell .portal-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .portal-shell .portal-sidebar {
+    position: static;
+    transform: none;
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    flex: none;
+    overflow-x: auto;
+    padding: 10px 16px;
+    gap: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .portal-shell .portal-nav-group {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    margin: 0;
+    flex: none;
+  }
+  .portal-shell .portal-nav-label,
+  .portal-shell .portal-menu-toggle,
+  .portal-shell .portal-sidebar-backdrop {
+    display: none;
+  }
+  .portal-shell .portal-nav-item {
+    white-space: nowrap;
+    width: auto;
+  }
+  .portal-shell .portal-main {
+    flex: 1;
+    padding: 16px;
+  }
+  .portal-shell .portal-topbar {
+    padding: 10px 16px;
+    gap: 8px;
+  }
+  .portal-shell .portal-brand {
+    flex-shrink: 1;
+  }
+}
+@media (max-width: 640px) {
+  .portal-shell .portal-brand {
+    gap: 8px;
+    min-width: 0;
+  }
+  .portal-shell .portal-brand-logo {
+    width: auto;
+    height: 30px;
+  }
+  .portal-shell .portal-user-title {
+    font-size: 16px;
+  }
+  .portal-shell .portal-topbar-actions > button:first-child {
+    font-size: 0;
+    width: 34px;
+    padding: 8px;
+  }
+  .portal-shell .portal-topbar-actions > button:first-child svg {
+    width: 16px;
+    height: 16px;
+  }
+  .portal-shell .portal-logout span {
+    display: none;
+  }
+  .portal-shell .portal-topbar-actions {
+    gap: 6px;
+  }
+  .portal-shell .portal-nav-item {
+    font-size: 12px;
+  }
+  .portal-shell .portal-page-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-shell *,
+  .portal-modal {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .portal-shell .practice-test-card:hover {
+    transform: none;
+  }
+}
+@media print {
+  :root,
+  html[data-theme='dark'] {
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-sunken: #ffffff;
+    --color-text: #111111;
+    --color-text-secondary: #444444;
+    --color-text-tertiary: #555555;
+    --color-border: #dddddd;
+    --color-border-strong: #bbbbbb;
+  }
+  .portal-shell {
+    height: auto;
+    overflow: visible;
+  }
+  .portal-shell .portal-main {
+    overflow: visible;
+  }
+  .portal-shell .portal-body {
+    display: block;
+    overflow: visible;
+  }
+  .portal-sidebar,
+  .portal-topbar,
+  .companion,
+  .companion-shadow,
+  .companion-trail {
+    display: none !important;
+  }
+}
+
+.passage-highlighter-wrapper {
+  position: relative;
+  width: 100%;
+}
+mark {
+  background-color: var(--dark-warning-soft, #fdeb9e);
+  color: var(--color-text);
+  padding: 2px 0;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+mark:hover {
+  background-color: var(--dark-warning-soft, #fbdd6b);
+}
+mark.has-note {
+  border-bottom: 2px solid var(--dark-warning, #c9971f);
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.custom-context-menu {
+  position: fixed;
+  z-index: 10000;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  animation: popIn 150ms var(--ease);
+}
+.custom-context-menu button {
+  background: none;
+  border: none;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.custom-context-menu button:hover {
+  background: var(--color-surface-sunken);
+}
+.custom-context-menu button.danger-text {
+  color: var(--color-danger);
+}
+.custom-context-menu button.danger-text:hover {
+  background: var(--color-danger-soft);
+}
+
+.note-editor-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(29, 29, 31, 0.32);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.note-editor-card {
+  background: var(--color-surface);
+  width: 90%;
+  max-width: 400px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-5);
+  animation: popIn 200ms var(--ease);
+}
+.note-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+.note-header h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.note-editor-card textarea {
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-size: var(--text-sm);
+  resize: none;
+  margin-bottom: var(--space-4);
+  font-family: inherit;
+}
+.note-editor-card textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-focus);
+}
+.note-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.hover-note-tooltip {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  background: var(--dark-solid-text, var(--color-text));
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  max-width: 250px;
+  pointer-events: none;
+  z-index: 9999;
+  box-shadow: var(--shadow-sm);
+}
+.hover-note-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px;
+  border-style: solid;
+  border-color: var(--color-text) transparent transparent transparent;
+}

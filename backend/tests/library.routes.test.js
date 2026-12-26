@@ -1,12 +1,15 @@
 import { after, test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { get as httpGet } from 'node:http';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import jwt from 'jsonwebtoken';
 
 const root = await mkdtemp(path.join(tmpdir(), 'cbt-routes-'));
+await mkdir(path.join(root, 'fixture'));
+await writeFile(path.join(root, 'fixture', 'sample.txt'), 'asset fixture');
 process.env.TESTS_ROOT = root;
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'isolated-library-test';
@@ -37,6 +40,35 @@ after(async () => {
 });
 
 for (const prefix of ['/api', '/api/v1']) {
+  const getWithValidators = (route, headers = {}) => new Promise((resolve, reject) => {
+    const authorization = 'Bearer ' + jwt.sign({ id: 0 }, process.env.JWT_SECRET);
+    httpGet(`http://127.0.0.1:${server.address().port}${prefix}${route}`, {
+      headers: { authorization, ...headers },
+    }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res));
+      res.on('error', reject);
+    }).on('error', reject);
+  });
+
+  test(prefix + ' serves protected JSON afresh and preserves asset revalidation', async () => {
+    const original = await getWithValidators('/library/categories');
+    assert.equal(original.statusCode, 200);
+    assert.equal(original.headers['cache-control'], 'no-store');
+    assert.ok(original.headers.etag);
+    const fresh = await getWithValidators('/library/categories', { 'If-None-Match': original.headers.etag });
+    assert.equal(fresh.statusCode, 200);
+
+    const assetPath = '/library/fixture/assets/sample.txt';
+    const asset = await getWithValidators(assetPath);
+    assert.equal(asset.statusCode, 200);
+    assert.ok(asset.headers.etag);
+    assert.ok(asset.headers['last-modified']);
+    assert.equal(asset.headers['cache-control'], 'private, max-age=0');
+    const cachedAsset = await getWithValidators(assetPath, { 'If-None-Match': asset.headers.etag });
+    assert.equal(cachedAsset.statusCode, 304);
+  });
+
   const get = async (route, role) => {
     const headers = {};
     if (role) headers.authorization = 'Bearer ' + jwt.sign({ id: roles.indexOf(role) }, process.env.JWT_SECRET);

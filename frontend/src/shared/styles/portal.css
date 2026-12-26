@@ -2516,3 +2516,7 @@ body:has(.portal-modal-backdrop, .report-modal-backdrop, [data-modal-open="true"
   background: #202026;
   border-color: var(--color-accent, #a5b4fc);
 }
+
+/* Shared header branding follows the IELTS reference. */
+.portal-brand-logo { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
+.portal-topbar { background: var(--color-surface); border-color: var(--color-border); }

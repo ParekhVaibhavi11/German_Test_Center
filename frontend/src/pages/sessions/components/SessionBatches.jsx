@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Layers } from 'lucide-react';
-import { DirectorySearch, countText } from '../../../components/DirectoryUI.jsx';
+import { DirectorySearch, Pagination, countText } from '../../../components/DirectoryUI.jsx';
 
 export default function SessionBatches({
   batches,
@@ -11,6 +11,22 @@ export default function SessionBatches({
   formatDateTime,
   onOpenBatch,
 }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  const totalPages = Math.max(1, Math.ceil(batches.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const from = batches.length ? (currentPage - 1) * pageSize + 1 : 0;
+  const to = Math.min(currentPage * pageSize, batches.length);
+  const pagedBatches = useMemo(
+    () => batches.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [batches, currentPage, pageSize]
+  );
+
   return (
     <section className="ud">
       <header className="ud-head">
@@ -51,7 +67,7 @@ export default function SessionBatches({
             </tr>
           </thead>
           <tbody>
-            {batches.map((b) => {
+            {pagedBatches.map((b) => {
               const hasNext = Boolean(b.next_exam_at);
               return (
                 <tr key={b.id} className="ud-row">
@@ -127,6 +143,22 @@ export default function SessionBatches({
           </div>
         )}
       </div>
+
+      <Pagination
+        page={currentPage}
+        pages={totalPages}
+        total={batches.length}
+        pageSize={pageSize}
+        from={from}
+        to={to}
+        noun="batches"
+        loading={loading}
+        onPage={setPage}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+      />
     </section>
   );
 }

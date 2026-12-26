@@ -1,0 +1,263 @@
+/* ---- detail view ---------------------------------------------------- */
+.perf-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  flex-wrap: wrap;
+}
+
+.perf-detail-id {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.perf-detail-name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.perf-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.perf-detail-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.perf-modcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+  padding: 0 24px 20px;
+}
+
+.perf-modcard {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--mod, var(--line));
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+}
+
+.perf-modcard-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mod, var(--ink-soft));
+}
+
+.perf-modcard-value {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-modcard-foot {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.perf-modcard-edit {
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+.perf-modcard.is-empty {
+  border-left-color: var(--line);
+  background: var(--surface-sunk);
+}
+
+.perf-modcard.is-empty .perf-modcard-value {
+  color: var(--ink-faint);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.perf-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-x: auto;
+}
+
+.perf-tab {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  padding: 12px 12px 11px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.perf-tab:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.perf-tab.is-active {
+  color: var(--mod, var(--accent));
+  border-bottom-color: var(--mod, var(--accent));
+}
+
+.perf-tab:disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.perf-section {
+  padding: 20px 24px;
+}
+
+.perf-section + .perf-section {
+  border-top: 1px solid var(--line-soft);
+}
+
+.perf-section-title {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.perf-section-title small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-faint);
+  letter-spacing: 0;
+}
+
+.perf-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  gap: 14px;
+}
+
+.perf-chart {
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.perf-chart h4 {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.perf-chart-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.perf-barlist {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.perf-barlist-row {
+  display: grid;
+  grid-template-columns: 1fr 74px;
+  gap: 12px;
+  align-items: center;
+}
+
+.perf-barlist-label {
+  font-size: 12.5px;
+  color: var(--dark-secondary, #334155);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perf-barlist-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dark-inset, #eef0f4);
+  overflow: hidden;
+  margin-top: 5px;
+}
+
+.perf-barlist-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mod, var(--accent));
+  transition: width 0.4s ease;
+}
+
+.perf-barlist-value {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.perf-barlist-value small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+.perf-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.perf-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.perf-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+}

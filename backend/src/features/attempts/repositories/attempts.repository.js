@@ -724,3 +724,55 @@ export async function upsertRevisionRecord({
   );
   return rows[0];
 }
+
+export async function findStudentExamTrend({ userId, role, studentId }) {
+  const targetId = role === 'student' ? userId : studentId || userId;
+  const params = [targetId];
+  const conditions = [
+    `a.user_id = $1`,
+    `a.mode = 'exam'`,
+    `a.status <> 'in_progress'`,
+  ];
+
+  if (role === 'teacher') {
+    params.push(userId);
+    conditions.push(`(
+      EXISTS (
+        SELECT 1 FROM exam_sessions es2
+        INNER JOIN batch_members tm ON tm.batch_id = es2.batch_id
+        WHERE es2.id = a.session_id AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+      )
+      OR EXISTS (
+        SELECT 1 FROM batch_members sm
+        INNER JOIN batch_members tm ON tm.batch_id = sm.batch_id
+        WHERE sm.user_id = a.user_id AND sm.member_role = 'student'
+          AND tm.user_id = $${params.length} AND tm.member_role = 'teacher'
+      )
+    )`);
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       a.id,
+       a.paper_id AS test_id,
+       COALESCE(tp.name, a.paper_id) AS test_name,
+       a.session_id,
+       a.status,
+       a.objective_score,
+       a.objective_max,
+       a.writing_score,
+       a.writing_max,
+       a.responses_json,
+       COALESCE(es.start_time, a.submitted_at, a.started_at) AS sat_at,
+       a.submitted_at,
+       a.started_at
+     FROM attempts a
+     LEFT JOIN test_papers tp ON tp.id = a.paper_id
+     LEFT JOIN exam_sessions es ON es.id = a.session_id
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY COALESCE(es.start_time, a.submitted_at, a.started_at) ASC, a.id ASC`,
+    params
+  );
+
+  return rows;
+}

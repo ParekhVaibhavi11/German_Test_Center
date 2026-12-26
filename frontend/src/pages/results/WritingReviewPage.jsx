@@ -1,0 +1,605 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, ChevronLeft, PenLine } from 'lucide-react';
+import SearchToolbar from '../../components/common/SearchToolbar.jsx';
+import { fetchWritingReviewQueue, gradeAttemptWriting } from '../../shared/api/attempts.api.js';
+import { testService } from '../../services/testService.js';
+import { acceptedAnswersFor, isCorrect } from '../../utils/report.js';
+
+function formatDateTime(value) {
+  if (!value) return '-';
+  return new Date(value).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function normalizeAnswersMap(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    out[String(k)] = v;
+  }
+  return out;
+}
+
+function buildQuestionItems(item, writingTest) {
+  const rawAnswers = item?.writing_response?.answers || {};
+  const part1 = normalizeAnswersMap(rawAnswers.part1);
+  const letters =
+    rawAnswers.letters && typeof rawAnswers.letters === 'object' ? rawAnswers.letters : {};
+  const existingMarks = Array.isArray(item?.writing_response?.questionMarks)
+    ? item.writing_response.questionMarks
+    : [];
+
+  const tasks = Array.isArray(writingTest?.tasks) ? writingTest.tasks : [];
+  const items = [];
+
+  if (tasks.length > 0) {
+    let freeTextIndex = 0;
+    tasks.forEach((task, idx) => {
+      const qNum = idx + 1;
+      const savedMark =
+        existingMarks.find((m) => m.id === (task.id || `q${qNum}`)) || existingMarks[idx];
+
+      if (Array.isArray(task.rows)) {
+        const formRows = task.rows
+          .filter((r) => r.q != null)
+          .map((r) => {
+            const qKey = String(r.q);
+            const given = String(part1[qKey] ?? '').trim();
+            const accepted = acceptedAnswersFor(writingTest?.answerKey?.[qKey]);
+            const ok = given ? isCorrect(given, accepted) : false;
+            return {
+              q: qKey,
+              label: r.label || `Field ${qKey}`,
+              given,
+              correct: accepted.join(' / '),
+              ok,
+            };
+          });
+        const autoScore = formRows.filter((r) => r.ok).length;
+        const defaultMax = formRows.length || 5;
+        items.push({
+          id: task.id || `q${qNum}`,
+          qLabel: `Q.${qNum}`,
+          title: task.title || `Writing Part ${qNum}`,
+          type: 'form',
+          instruction: task.instruction || '',
+          formRows,
+          score: savedMark ? String(savedMark.score) : String(autoScore),
+          maxScore: savedMark ? String(savedMark.maxScore) : String(defaultMax),
+        });
+      } else {
+        const tId = task.id || `q${qNum}`;
+        const text = String(
+          letters[tId] ?? (freeTextIndex === 0 ? rawAnswers.part2 : '') ?? ''
+        ).trim();
+        freeTextIndex += 1;
+        const defaultMax = writingTest?.manualReview?.maxMarks || 10;
+        items.push({
+          id: tId,
+          qLabel: `Q.${qNum}`,
+          title: task.title || `Writing Part ${qNum}`,
+          type: 'text',
+          instruction: task.instruction || '',
+          text,
+          score: savedMark ? String(savedMark.score) : '',
+          maxScore: savedMark ? String(savedMark.maxScore) : String(defaultMax),
+        });
+      }
+    });
+    return items;
+  }
+
+  // Fallback if writing JSON could not be loaded
+  const formRows = Object.entries(part1).map(([k, v]) => ({
+    q: k,
+    label: `Field ${k}`,
+    given: String(v ?? '').trim(),
+    correct: '-',
+    ok: null,
+  }));
+  if (formRows.length > 0 || Object.keys(rawAnswers).length === 0) {
+    const saved1 = existingMarks[0];
+    items.push({
+      id: 'q1',
+      qLabel: 'Q.1',
+      title: 'Schreiben – Teil 1',
+      type: 'form',
+      instruction: '',
+      formRows,
+      score: saved1 ? String(saved1.score) : '',
+      maxScore: saved1 ? String(saved1.maxScore) : String(formRows.length || 5),
+    });
+  }
+
+  const letterEntries = Object.entries(letters);
+  if (letterEntries.length > 0) {
+    letterEntries.forEach(([tId, text], idx) => {
+      const qNum = items.length + 1;
+      const saved = existingMarks[qNum - 1];
+      items.push({
+        id: tId,
+        qLabel: `Q.${qNum}`,
+        title: `Schreiben – Teil ${qNum}`,
+        type: 'text',
+        instruction: '',
+        text: String(text || '').trim(),
+        score: saved ? String(saved.score) : '',
+        maxScore: saved ? String(saved.maxScore) : '10',
+      });
+    });
+  } else if (rawAnswers.part2 !== undefined) {
+    const qNum = items.length + 1;
+    const saved = existingMarks[qNum - 1];
+    items.push({
+      id: 'q2',
+      qLabel: `Q.${qNum}`,
+      title: `Schreiben – Teil ${qNum}`,
+      type: 'text',
+      instruction: '',
+      text: String(rawAnswers.part2 || '').trim(),
+      score: saved ? String(saved.score) : '',
+      maxScore: saved ? String(saved.maxScore) : '10',
+    });
+  }
+
+  return items;
+}
+
+export default function WritingReviewView() {
+  const [queue, setQueue] = useState([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [batchFilter, setBatchFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState(null);
+  const [loadingPaper, setLoadingPaper] = useState(false);
+  const [questionItems, setQuestionItems] = useState([]);
+  const [feedback, setFeedback] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const batchOptions = useMemo(() => {
+    const names = new Set(queue.map((i) => i.batch_name).filter(Boolean));
+    return Array.from(names).sort();
+  }, [queue]);
+
+  const filteredQueue = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return queue.filter((item) => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (batchFilter && (item.batch_name || '') !== batchFilter) return false;
+      if (!q) return true;
+      return (
+        (item.student_name || '').toLowerCase().includes(q) ||
+        (item.student_email || '').toLowerCase().includes(q) ||
+        (item.paper_name || item.paper_id || '').toLowerCase().includes(q)
+      );
+    });
+  }, [queue, search, statusFilter, batchFilter]);
+
+  const loadQueue = () => {
+    setLoading(true);
+    setError('');
+    fetchWritingReviewQueue()
+      .then((res) => setQueue(res.queue || []))
+      .catch((err) =>
+        setError(err.response?.data?.error || err.message || 'Failed to load writing queue.')
+      )
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadQueue();
+    const onFocus = () => {
+      fetchWritingReviewQueue()
+        .then((res) => setQueue(res.queue || []))
+        .catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
+
+  const openItem = async (item) => {
+    setSelected(item);
+    setFeedback(item.writing_feedback || '');
+    setError('');
+    setLoadingPaper(true);
+    try {
+      const bundle = await testService.getTestById(item.paper_id);
+      setQuestionItems(buildQuestionItems(item, bundle?.writing || null));
+    } catch {
+      setQuestionItems(buildQuestionItems(item, null));
+    } finally {
+      setLoadingPaper(false);
+    }
+  };
+
+  const updateQuestionMark = (idx, field, value) => {
+    setQuestionItems((prev) => prev.map((q, i) => (i === idx ? { ...q, [field]: value } : q)));
+  };
+
+  const totalScore = questionItems.reduce((sum, q) => sum + (Number(q.score) || 0), 0);
+  const totalMax = questionItems.reduce((sum, q) => sum + (Number(q.maxScore) || 0), 0);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (!selected) return;
+    setSaving(true);
+    setError('');
+    try {
+      const questionMarks = questionItems.map((q) => ({
+        id: q.id,
+        label: `${q.qLabel} (${q.title})`,
+        score: Number(q.score || 0),
+        maxScore: Number(q.maxScore || 0),
+      }));
+      await gradeAttemptWriting(selected.id, {
+        writingScore: totalScore,
+        writingMax: totalMax || 1,
+        writingFeedback: feedback,
+        questionMarks,
+      });
+      setSelected(null);
+      loadQueue();
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Failed to save grade.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (selected) {
+    return (
+      <div className="portal-panel german-extension writing-review">
+        <button
+          type="button"
+          className="portal-back-btn"
+          style={{ color: 'var(--accent-blue)', paddingLeft: 0, marginBottom: 10 }}
+          onClick={() => setSelected(null)}
+        >
+          <ChevronLeft size={15} />
+          Back to queue
+        </button>
+
+        <div className="portal-page-header">
+          <div>
+            <h1 className="portal-page-title">{selected.student_name}</h1>
+            <p className="portal-page-sub">
+              {selected.paper_name || selected.paper_id} &bull; {selected.batch_name || 'Practice'}{' '}
+              &bull; Submitted {formatDateTime(selected.submitted_at)}
+            </p>
+          </div>
+          <span className={`portal-badge ${selected.status === 'graded' ? 'green' : 'amber'}`}>
+            <span className="portal-status-dot" />
+            {selected.status === 'graded' ? 'Graded' : 'Pending review'}
+          </span>
+        </div>
+
+        {error && <div className="auth-alert error">{error}</div>}
+
+        {loadingPaper ? (
+          <div
+            className="portal-section-card"
+            style={{ color: 'var(--text-muted)', marginBottom: 16 }}
+          >
+            Loading writing questions and answers...
+          </div>
+        ) : (
+          <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {questionItems.map((qItem, idx) => (
+              <div key={qItem.id} className="portal-section-card">
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 10,
+                    flexWrap: 'wrap',
+                    gap: 8,
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-primary)' }}
+                    >
+                      {qItem.qLabel} — {qItem.title}
+                    </div>
+                    {qItem.instruction && (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                        {qItem.instruction}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <label
+                      style={{
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      Marks:
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Number(qItem.maxScore) || 100}
+                      step="0.5"
+                      className="portal-input"
+                      style={{ width: 76, padding: '6px 8px' }}
+                      value={qItem.score}
+                      onChange={(e) => updateQuestionMark(idx, 'score', e.target.value)}
+                      required
+                    />
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>/</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      className="portal-input"
+                      style={{ width: 70, padding: '6px 8px' }}
+                      value={qItem.maxScore}
+                      onChange={(e) => updateQuestionMark(idx, 'maxScore', e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {qItem.type === 'form' ? (
+                  qItem.formRows.length === 0 ? (
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                      No form answers submitted.
+                    </div>
+                  ) : (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table className="ud-table" style={{ fontSize: '0.84rem' }}>
+                        <thead>
+                          <tr>
+                            <th style={{ width: 60 }}>Q#</th>
+                            <th>Field</th>
+                            <th>Student Answer</th>
+                            <th>Accepted Answer</th>
+                            <th style={{ width: 100 }}>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {qItem.formRows.map((row) => {
+                            const isEmpty = !row.given;
+                            const statusLabel =
+                              row.ok === true
+                                ? 'Correct'
+                                : isEmpty
+                                  ? 'Empty'
+                                  : row.ok === false
+                                    ? 'Incorrect'
+                                    : 'Recorded';
+                            const statusTone =
+                              row.ok === true
+                                ? 'green'
+                                : isEmpty
+                                  ? 'gray'
+                                  : row.ok === false
+                                    ? 'red'
+                                    : 'indigo';
+                            return (
+                              <tr key={row.q}>
+                                <td style={{ fontWeight: 700 }}>Q{row.q}</td>
+                                <td style={{ color: 'var(--text-secondary)' }}>{row.label}</td>
+                                <td
+                                  style={{
+                                    fontWeight: 600,
+                                    color: isEmpty ? '#9ca3af' : '#111827',
+                                  }}
+                                >
+                                  {isEmpty ? <em>Empty</em> : row.given}
+                                </td>
+                                <td style={{ fontWeight: 600, color: 'var(--text-success)' }}>
+                                  {row.correct || '-'}
+                                </td>
+                                <td>
+                                  <span className={`portal-badge ${statusTone}`}>
+                                    <span className="portal-status-dot" />
+                                    {statusLabel}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                ) : (
+                  <div
+                    style={{
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 8,
+                      padding: 14,
+                      whiteSpace: 'pre-wrap',
+                      fontSize: '0.9rem',
+                      color: qItem.text ? '#111827' : '#9ca3af',
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {qItem.text || <em>Empty — no response submitted</em>}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            <div
+              className="portal-section-card"
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+                  Total Writing Score
+                </div>
+                <span className="portal-pill" style={{ fontSize: '0.95rem' }}>
+                  {totalScore} / {totalMax}
+                </span>
+              </div>
+
+              <label
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                }}
+              >
+                Feedback for student
+                <textarea
+                  className="portal-input"
+                  rows={3}
+                  value={feedback}
+                  onChange={(e) => setFeedback(e.target.value)}
+                  placeholder="Write constructive feedback..."
+                />
+              </label>
+
+              <div>
+                <button type="submit" className="portal-btn-primary" disabled={saving}>
+                  <CheckCircle2 size={15} />
+                  {saving ? 'Saving...' : 'Submit grade'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-panel german-extension writing-review">
+      <div className="portal-page-header">
+        <div>
+          <h1 className="portal-page-title">Writing review</h1>
+          <p className="portal-page-sub">
+            Grade pending writing submissions for your assigned batches
+          </p>
+        </div>
+      </div>
+
+      <SearchToolbar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by student, email, or test..."
+      >
+        <select
+          className="portal-select"
+          value={batchFilter}
+          onChange={(e) => setBatchFilter(e.target.value)}
+        >
+          <option value="">All batches</option>
+          {batchOptions.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+        <select
+          className="portal-select"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">All statuses</option>
+          <option value="pending_review">Pending review</option>
+          <option value="graded">Graded</option>
+        </select>
+      </SearchToolbar>
+
+      {error && <div className="auth-alert error">{error}</div>}
+
+      <div className="ud-table-wrap">
+        <table className="ud-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Test</th>
+              <th>Batch</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th style={{ width: 120 }}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={6}>Loading writing review queue...</td>
+              </tr>
+            ) : filteredQueue.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
+                  {queue.length === 0
+                    ? 'No writing submissions awaiting review.'
+                    : 'No submissions match your filters.'}
+                </td>
+              </tr>
+            ) : (
+              filteredQueue.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{item.student_name}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {item.student_email}
+                    </div>
+                  </td>
+                  <td>{item.paper_name || item.paper_id}</td>
+                  <td>{item.batch_name || 'Practice'}</td>
+                  <td
+                    style={{
+                      color: 'var(--text-muted)',
+                      fontSize: '0.82rem',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {formatDateTime(item.submitted_at)}
+                  </td>
+                  <td>
+                    <span
+                      className={`portal-badge ${item.status === 'graded' ? 'green' : 'amber'}`}
+                    >
+                      <span className="portal-status-dot" />
+                      {item.status === 'graded' ? 'Graded' : 'Pending review'}
+                    </span>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="portal-btn-logout"
+                      onClick={() => openItem(item)}
+                    >
+                      <PenLine size={14} />
+                      {item.status === 'graded' ? 'Edit' : 'Review'}
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

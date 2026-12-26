@@ -1,0 +1,188 @@
+button.theme-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+button.theme-toggle:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+button.theme-toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.theme-toggle > span {
+  display: grid;
+  place-items: center;
+  font-size: 0;
+  line-height: 0;
+}
+html:not([data-theme='dark']) .theme-toggle span:last-child,
+html[data-theme='dark'] .theme-toggle span:first-child {
+  display: none;
+}
+html[data-theme='dark'] .theme-toggle svg {
+  color: #fcd34d;
+}
+.auth-form-side {
+  position: relative;
+}
+.auth-form-side > .theme-toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle svg {
+    transition: transform 200ms ease;
+  }
+  .theme-toggle:hover svg {
+    transform: rotate(18deg);
+  }
+}
+.navigation-spill *,
+.navigation-spill *::before,
+.navigation-spill *::after,
+.theme-spill *,
+.theme-spill *::before,
+.theme-spill *::after {
+  transition-duration: 0s !important;
+}
+html.navigation-spill::view-transition-old(root),
+html.navigation-spill::view-transition-new(root),
+html.theme-spill::view-transition-old(root),
+html.theme-spill::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-spill::view-transition-new(root) {
+  animation: spill 3000ms linear both;
+}
+html.navigation-spill {
+  --navigation-duration: 1500ms;
+}
+html.navigation-spill::view-transition-new(root) {
+  animation: spill var(--navigation-duration) linear both;
+}
+/* Keep the snapshot alive while the single SVG path drives both edges. */
+html.navigation-clipped::view-transition-new(root) {
+  clip-path: url(#navigation-clip);
+  animation-name: hold-navigation;
+}
+@keyframes hold-navigation {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+#navigation-edge {
+  animation: navigation-edge var(--navigation-duration) linear both;
+}
+@keyframes navigation-edge {
+  0% {
+    d: var(--spill-0);
+  }
+  12.5% {
+    d: var(--spill-1);
+  }
+  25% {
+    d: var(--spill-2);
+  }
+  37.5% {
+    d: var(--spill-3);
+  }
+  50% {
+    d: var(--spill-4);
+  }
+  62.5% {
+    d: var(--spill-5);
+  }
+  75% {
+    d: var(--spill-6);
+  }
+  87.5% {
+    d: var(--spill-7);
+  }
+  100% {
+    d: var(--spill-8);
+  }
+}
+svg.navigation-outline {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  view-transition-name: navigation-outline;
+}
+html.navigation-spill::view-transition-group(navigation-outline) {
+  /* Use the root snapshot origin even when mobile browser controls offset fixed elements. */
+  transform: none;
+  z-index: 1;
+  animation: none;
+}
+html.navigation-spill::view-transition-new(navigation-outline) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+@keyframes spill {
+  0% {
+    clip-path: var(--spill-0);
+  }
+  12.5% {
+    clip-path: var(--spill-1);
+  }
+  25% {
+    clip-path: var(--spill-2);
+  }
+  37.5% {
+    clip-path: var(--spill-3);
+  }
+  50% {
+    clip-path: var(--spill-4);
+  }
+  62.5% {
+    clip-path: var(--spill-5);
+  }
+  75% {
+    clip-path: var(--spill-6);
+  }
+  87.5% {
+    clip-path: var(--spill-7);
+  }
+  100% {
+    clip-path: var(--spill-8);
+  }
+}
+
+@media (max-width: 640px) {
+  .portal-shell .portal-header-actions {
+    gap: 4px;
+  }
+  .portal-shell .portal-header-brand > div {
+    min-width: 0;
+  }
+  .portal-shell .portal-header-brand h1 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .exam-header button.theme-toggle {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media print {
+  button.theme-toggle {
+    display: none;
+  }
+}

@@ -342,6 +342,7 @@ export async function findSessionParticipants(sessionId) {
        att.objective_max,
        att.writing_score,
        att.writing_max,
+       att.responses_json,
        COALESCE(att.warning_count, 0) AS warning_count,
        CASE
          WHEN att.status IS NOT NULL THEN 'attended'
@@ -361,6 +362,7 @@ export async function findSessionParticipants(sessionId) {
          a.objective_max,
          a.writing_score,
          a.writing_max,
+         a.responses_json,
          a.warning_count
        FROM attempts a
        WHERE a.user_id = u.id AND a.session_id = es.id

@@ -204,6 +204,15 @@ export async function getAttemptsHistory(user, query) {
   return { attempts, filters };
 }
 
+export async function getExamTrend(user, query = {}) {
+  const results = await repo.findStudentExamTrend({
+    userId: user.id,
+    role: user.role,
+    studentId: query.studentId ? Number(query.studentId) : null,
+  });
+  return { results };
+}
+
 export async function getAttemptsAnalysis(user, query) {
   const { month, monthStart, monthEnd } = resolveMonthRange(query.month);
   const [monthlyTests, batchSummary, studentSummary, attempts, filters] = await Promise.all([

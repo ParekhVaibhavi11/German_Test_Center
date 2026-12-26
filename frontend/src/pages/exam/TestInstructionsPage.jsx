@@ -195,7 +195,7 @@ export default function TestInstructionsPage({
                       border: '1px solid var(--border-color)',
                       borderRadius: 12,
                       padding: '14px 16px',
-                      background: '#fcfcfd',
+                        background: 'var(--color-surface-sunken)',
                     }}
                   >
                     <div

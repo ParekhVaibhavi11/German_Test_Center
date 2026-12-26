@@ -1,0 +1,4 @@
+/* Practice card must NOT clip — it grows with content; the dashboard-container scrolls */
+.admin-card.practice-card {
+  overflow: visible;
+}

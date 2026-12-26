@@ -1,14 +1,14 @@
 import React from 'react';
 import { TopBarLayout } from '../../layouts/TopBarLayout.jsx';
 import { testService } from '../../services/testService.js';
-import { TestSelectionPage } from '../../pages/student/TestSelectionPage';
+import { TestSelectionPage } from '../../pages/practice/TestSelectionPage.jsx';
 import { RegistrationPage } from '../../pages/auth/RegistrationPage';
 import { HomePage } from '../../pages/exam/LegacyHomePage';
-import { ObjectiveExam } from '../../pages/exam/ObjectiveExamPage';
+import { ObjectiveExam } from '../../pages/exam/components/runner/ExamRunner.jsx';
 import TestInstructionsPage from '../../pages/exam/TestInstructionsPage';
 import ModuleTransitionPage from '../../pages/exam/ModuleTransitionPage';
-import { WritingExam } from '../../pages/exam/WritingExamPage';
-import AttemptResultPage from '../../pages/reports/AttemptResultPage';
+import { WritingExam } from '../../pages/exam/components/writing/WritingExam.jsx';
+import AttemptResultPage from '../../pages/results/components/ResultDetail.jsx';
 
 export default function ExamWorkspace({ flow, portal, user, onLogout }) {
   const {

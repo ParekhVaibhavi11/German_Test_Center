@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App.jsx';
+import ExamNotice from './pages/exam/components/banners/ExamNotice.jsx';
 import { AppProviders } from './app/providers.jsx';
 import { triggerGlobalRefreshCooldown } from './components/common/RefreshButton.jsx';
 import './shared/styles/index.css';
@@ -60,12 +61,14 @@ class ErrorBoundary extends React.Component {
 const rootElement = document.getElementById('root');
 
 if (!rootElement) {
-  document.body.innerHTML = '<div style="font-family:Arial;padding:24px"><h1>Root element missing</h1><p>Please use the included index.html file.</p></div>';
+  document.body.innerHTML =
+    '<div style="font-family:Arial;padding:24px"><h1>Root element missing</h1><p>Please use the included index.html file.</p></div>';
 } else {
   createRoot(rootElement).render(
     <ErrorBoundary>
       <AppProviders>
         <App />
+        <ExamNotice />
       </AppProviders>
     </ErrorBoundary>
   );

@@ -1,0 +1,10 @@
+@import 'legacy/performance-base.css';
+@import '../../pages/results/components/score-ring.css';
+@import '../../pages/results/components/result-detail.css';
+@import '../../pages/results/components/question-review.css';
+@import '../../pages/results/components/marking-panel.css';
+@import 'legacy/performance-history.css';
+@import '../../pages/exam-results/exam-results.css';
+@import 'legacy/performance-responsive.css';
+@import '../../pages/analysis/components/analysis-view.css';
+@import '../../pages/results/components/score-badges.css';

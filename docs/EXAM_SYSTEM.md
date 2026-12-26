@@ -1,6 +1,10 @@
 # Exam System — BFF German CBT
 
 ## Storage Model
+
+UI work on 2026-12-26 adds temporary passage highlights/notes and question flags, themed timer/navigation surfaces and shared reset dialogs. Submitted answers, scoring, timers and attempt schemas are unchanged. Annotations/flags are local to the mounted view and are not restored after reload. Exam-flow tests remain 5/5. Listening, writing, recovery and full visual acceptance remain open in [Module 02](../../02_design_system.md).
+
+Synthetic browser checks also verify reading answer selection, flagging, reset confirmation, theme switching/persistence and companion exclusion. Writing/form/structured-writing screens and the listening start overlay render in both themes. A synthetic writing PDF confirms a white print surface from dark mode. Live playback, saving, fullscreen and recovery remain unverified. Timeout messages use a nonblocking themed notice while the existing completion callback runs.
 - **Hybrid:** Test metadata, validation state, and post-publish corrections live in PostgreSQL (`test_papers`, `question_corrections`). Full package JSON and media assets (images, audio) live on disk under `backend/data/tests/`.
 - Asset streaming is served via `GET /api/library/:id/assets/*`.
 

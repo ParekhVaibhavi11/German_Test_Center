@@ -1,0 +1,130 @@
+/* ------------------------------------------------------------------ */
+/* Analysis: the exam band trend, its hover card and its data table.    */
+/* ------------------------------------------------------------------ */
+.perf-chart-frame {
+  width: 100%;
+}
+
+.perf-chart-frame .recharts-cartesian-axis-tick text {
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-delta.is-up {
+  color: var(--dark-success, #15803d);
+}
+
+.perf-delta.is-down {
+  color: var(--dark-danger, #b91c1c);
+}
+
+.perf-delta.is-flat {
+  color: var(--ink-faint);
+}
+
+.perf-tip {
+  background: var(--surface);
+  border: 1px solid var(--dark-line, #e2e8f0);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  min-width: 168px;
+}
+
+.perf-tip-head {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.perf-tip-sub {
+  margin: 2px 0 8px;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.perf-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 2px 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.perf-tip-row i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.perf-tip-row b {
+  margin-left: auto;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-tip-row.is-total {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  font-weight: 700;
+}
+
+.perf-table-wrap {
+  overflow-x: auto;
+}
+
+.perf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.perf-table th,
+.perf-table td {
+  padding: 11px 24px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.perf-table th {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+  background: var(--surface-sunk);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.perf-table td {
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-table td:nth-child(2) {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.perf-table tbody tr:hover {
+  background: var(--surface-sunk);
+}
+
+@media (max-width: 720px) {
+  .perf-table th,
+  .perf-table td {
+    padding: 10px 14px;
+  }
+}

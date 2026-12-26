@@ -1,0 +1,31 @@
+/* Writing/Speaking evaluation status (pending / provisional AI / final teacher mark). */
+.perf-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.perf-status-badge small {
+  font-weight: 600;
+  opacity: 0.85;
+}
+.perf-status-badge.is-pending {
+  color: var(--dark-warning, #b45309);
+  background: var(--dark-warning-soft, #fffbeb);
+  border-color: var(--dark-line, #fde68a);
+}
+.perf-status-badge.is-provisional {
+  color: var(--dark-accent, #6d28d9);
+  background: var(--dark-inset, #f5f3ff);
+  border-color: var(--dark-line, #ddd6fe);
+}
+.perf-status-badge.is-evaluated {
+  color: var(--dark-success, #047857);
+  background: var(--dark-success-soft, #ecfdf5);
+  border-color: var(--dark-line, #a7f3d0);
+}

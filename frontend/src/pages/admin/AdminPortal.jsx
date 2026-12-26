@@ -1,17 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import UsersView from './UsersPage.jsx';
-import BatchesView from './BatchesPage.jsx';
-import BatchDetailsPage from './BatchDetailsPage.jsx';
+import UsersView from '../users/UsersPage.jsx';
+import BatchesView from '../batches/BatchesPage.jsx';
+import BatchDetailsPage from '../batches/BatchDetailsPage.jsx';
 import CategoriesView from './CategoriesPage.jsx';
-import TestLibraryView from './TestLibraryPage.jsx';
+import TestLibraryView from '../library/LibraryPage.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsPage.jsx';
-import ResultsOverviewView from '../reports/ResultsOverviewPage.jsx';
-import PracticeHistoryView from '../reports/PracticeHistoryPage.jsx';
-import AnalysisReportView from '../reports/AnalysisReportPage.jsx';
-import ProfilePage from '../account/ProfilePage.jsx';
+import ResultsOverviewView from '../exam-results/ExamResultsPage.jsx';
+import PracticeHistoryView from '../practice-history/PracticeHistoryPage.jsx';
+import AnalysisReportView from '../analysis/AnalysisPage.jsx';
+import ProfilePage from '../profile/ProfilePage.jsx';
 
-export default function AdminPortal({ user, onUserUpdated, section, navigateTo, refreshKey, subPath }) {
+export default function AdminPortal({
+  user,
+  onUserUpdated,
+  onLogout,
+  section,
+  navigateTo,
+  refreshKey,
+  subPath,
+}) {
   const [selectedBatchFilter, setSelectedBatchFilter] = useState('');
+  const [performanceFocus, setPerformanceFocus] = useState(null);
 
   useEffect(() => {
     if (section !== 'students') {
@@ -45,19 +54,36 @@ export default function AdminPortal({ user, onUserUpdated, section, navigateTo, 
             setSelectedBatchFilter(String(id));
             navigateTo('students');
           }}
-          onNavigate={navigateTo}
+          onNavigate={(target, focus) => { setPerformanceFocus(focus || null); navigateTo(target); }}
         />
       ) : null}
       {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
       {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} />}
       {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}
       {section === 'results' && <ResultsOverviewView key={`results-${refreshKey}`} role="admin" />}
-      {section === 'analysis' && <AnalysisReportView key={`analysis-${refreshKey}`} role="admin" />}
+      {section === 'analysis' && <AnalysisReportView key={`analysis-${refreshKey}`} role="admin" focus={performanceFocus} />}
       {section === 'history' && <PracticeHistoryView key={`history-${refreshKey}`} role="admin" />}
       {section === 'profile' && (
-        <ProfilePage key={`profile-${refreshKey}`} user={user} onUserUpdated={onUserUpdated} />
+        <ProfilePage
+          key={`profile-${refreshKey}`}
+          user={user}
+          onUserUpdated={onUserUpdated}
+          onLogout={onLogout}
+        />
       )}
-      {!['users', 'teachers', 'students', 'batches', 'sessions', 'library', 'categories', 'results', 'analysis', 'history', 'profile'].includes(section) && (
+      {![
+        'users',
+        'teachers',
+        'students',
+        'batches',
+        'sessions',
+        'library',
+        'categories',
+        'results',
+        'analysis',
+        'history',
+        'profile',
+      ].includes(section) && (
         <div className="portal-card" style={{ padding: 32 }}>
           <h2 style={{ marginTop: 0 }}>Coming Next</h2>
           <p style={{ color: 'var(--text-muted)', marginBottom: 0 }}>

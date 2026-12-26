@@ -81,6 +81,13 @@
   overflow-y: auto;
 }
 
+.auth-theme-control {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  z-index: 4;
+}
+
 .auth-theme-toggle {
   position: absolute;
   top: 18px;

@@ -8,6 +8,7 @@ import AppShell from './AppShell/AppShell.jsx';
 import ExamWorkspace from '../features/exam/ExamWorkspace.jsx';
 import { useExamFlow } from '../features/exam/hooks/useExamFlow.js';
 import { StatusState } from '../components/common/StatusState.jsx';
+import { setGreetingDue } from '../components/companion/companionPreference.js';
 
 function StudentSession({ user, onLogout, onUserUpdated }) {
   const flow = useExamFlow(user);
@@ -17,6 +18,7 @@ function StudentSession({ user, onLogout, onUserUpdated }) {
       tests={testService.getAvailableTests()}
       initialSection={flow.portalSection}
       returnKey={flow.portalReturnKey}
+      finishedAttempt={flow.completedAttempt}
       loadingTestId={flow.loadingTestId}
       onSelectTest={flow.startSelectedTest}
       onUserUpdated={(updated) => {
@@ -67,14 +69,28 @@ function App() {
 
   if (authChecking) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         Loading...
       </div>
     );
   }
 
   if (!authUser) {
-    return <AuthPage onAuthSuccess={(user) => setAuthUser(user)} />;
+    return (
+      <AuthPage
+        onAuthSuccess={(user) => {
+          setGreetingDue(true);
+          setAuthUser(user);
+        }}
+      />
+    );
   }
 
   if (authUser.role === 'admin') {
@@ -120,7 +136,16 @@ function App() {
             borderTop: `3px solid ${isAccepted ? '#16a34a' : isRejected ? 'var(--accent-red)' : 'var(--accent-blue)'}`,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              marginBottom: 14,
+              flexWrap: 'wrap',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="portal-bff-badge">BFF</span>
               <div>
@@ -152,7 +177,14 @@ function App() {
                 ? 'Account Deactivated'
                 : 'Waiting for Admin Approval'}
           </h2>
-          <p style={{ margin: '0 0 18px 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+          <p
+            style={{
+              margin: '0 0 18px 0',
+              fontSize: '0.9rem',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.55,
+            }}
+          >
             {isAccepted
               ? assignedRole === 'teacher'
                 ? 'Your account has been accepted as a Teacher. Please log in with email OTP verification to access your Teacher Portal.'
@@ -231,7 +263,14 @@ function App() {
   }
 
   if (authUser.role === 'student') {
-    return <StudentSession key={authUser.id} user={authUser} onLogout={handleLogout} onUserUpdated={setAuthUser} />;
+    return (
+      <StudentSession
+        key={authUser.id}
+        user={authUser}
+        onLogout={handleLogout}
+        onUserUpdated={setAuthUser}
+      />
+    );
   }
 
   return <StatusState type="error" title="Portal unavailable" message="Unsupported role." />;

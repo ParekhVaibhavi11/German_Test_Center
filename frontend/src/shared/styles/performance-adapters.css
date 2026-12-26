@@ -1,0 +1,149 @@
+.perf-contract-note {
+  padding: 12px 20px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+.perf-period-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.perf-filter-bar {
+  padding: 0 24px 16px;
+}
+.perf-module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 18px;
+}
+.perf-analysis-body {
+  padding: 20px 24px;
+}
+.perf-trend-svg {
+  width: 100%;
+  height: auto;
+  min-height: 180px;
+}
+.perf-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.perf-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.perf-table :is(th, td) {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+.perf-table th {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.result-detail {
+  padding: 20px 24px;
+}
+.result-detail .result-overview[hidden],
+.result-detail .result-module[hidden] {
+  display: none;
+}
+.result-detail .perf-detail-head {
+  padding: 0 0 20px;
+}
+.perf-module-grid [data-module='grammar'] {
+  --mod: var(--color-accent);
+  --mod-soft: var(--color-accent-soft);
+}
+.portal-shell .practice-tile-modules {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.portal-shell .practice-module-grammar {
+  --module: var(--color-accent);
+  --module-soft: var(--color-accent-soft);
+  --module-border: var(--color-border);
+}
+.portal-shell .practice-module:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+.portal-shell .practice-module-grid {
+  min-width: 0;
+}
+.ud-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ud-email {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.ud-batch-chip {
+  display: inline-flex;
+  margin: 2px 6px 2px 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.portal-shell .german-extension .portal-page-icon {
+  display: none;
+}
+.portal-shell .german-extension .portal-page-header {
+  margin-bottom: 20px;
+}
+.portal-shell .german-extension .portal-page-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.portal-shell .german-extension .portal-section-card {
+  box-shadow: none;
+  border-radius: 14px;
+}
+.portal-shell .category-directory .portal-card-grid-2 {
+  gap: 18px;
+}
+.portal-shell .category-directory .portal-card {
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+  border-radius: 18px;
+}
+.portal-shell .student-sessions-card {
+  padding: 20px 24px 28px;
+  border-radius: 18px;
+}
+.portal-shell .writing-review .ud-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+@media (max-width: 640px) {
+  .result-detail {
+    padding: 16px;
+  }
+  .perf-analysis-body {
+    padding: 16px;
+  }
+}
+@media print {
+  .result-detail .result-overview[hidden],
+  .result-detail .result-module[hidden] {
+    display: block;
+  }
+  .perf-contract-note {
+    background: white;
+    color: #333;
+  }
+  .perf-trend-svg {
+    break-inside: avoid;
+  }
+}

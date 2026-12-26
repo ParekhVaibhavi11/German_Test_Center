@@ -9,6 +9,7 @@ import libraryRoutes from './features/library/index.js';
 import { errorHandler } from './core/middleware/errorHandler.js';
 import { apiLimiter } from './core/middleware/rateLimiter.js';
 import { requestId } from './core/middleware/requestId.js';
+import { apiCacheControl } from './core/middleware/apiCacheControl.js';
 import teacherRoutes from './features/teacher/index.js';
 import studentRoutes from './features/student/index.js';
 import sessionsRoutes from './features/sessions/index.js';
@@ -20,6 +21,7 @@ const app = express();
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigin, credentials: true }));
 app.use(requestId);
+app.use('/api', apiCacheControl);
 app.use(express.json({ limit: '10mb' }));
 
 app.get('/api/health', async (_req, res) => {

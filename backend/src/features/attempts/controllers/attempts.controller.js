@@ -63,6 +63,11 @@ export const getAnalysis = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+export const getExamTrend = asyncHandler(async (req, res) => {
+  const result = await service.getExamTrend(req.user, req.query);
+  res.json(result);
+});
+
 export const getRevision = asyncHandler(async (req, res) => {
   const result = await service.getAttemptRevision(req.user, Number(req.params.attemptId));
   res.json(result);

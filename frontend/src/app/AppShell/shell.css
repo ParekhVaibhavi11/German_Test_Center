@@ -1,0 +1,159 @@
+.portal-shell {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+.portal-shell .portal-user-title {
+  font-size: 1.3rem;
+  line-height: 1.25;
+  color: var(--dark-text, #0f172a);
+}
+.portal-shell .portal-user-sub {
+  color: var(--dark-muted, #64748b);
+}
+.portal-shell .portal-topbar {
+  background: var(--dark-glass, rgb(255 255 255 / 40%));
+  border-bottom: 1px solid rgb(255 255 255 / 50%);
+  backdrop-filter: blur(20px);
+}
+.portal-shell .portal-nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-surface);
+  font-size: 11px;
+  text-align: center;
+}
+.portal-shell .portal-sidebar {
+  gap: 22px;
+}
+.portal-shell .portal-nav-item {
+  gap: 10px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  padding: 9px 12px;
+}
+.portal-shell .portal-topbar-actions > .portal-menu-wrap {
+  order: 2;
+}
+.portal-shell .portal-topbar-actions > .theme-toggle {
+  order: 1;
+}
+.portal-shell .portal-topbar-actions > .portal-refresh-btn {
+  order: 3;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.portal-shell .portal-topbar-actions > .portal-refresh-btn:hover:not(:disabled) {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.portal-shell .portal-notif-dropdown {
+  max-width: calc(100vw - 32px);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.portal-shell .portal-topbar-actions > .portal-menu-wrap > .portal-icon-btn {
+  width: 38px;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+.portal-shell .portal-topbar-actions > .portal-menu-wrap > .portal-icon-btn:hover {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+.portal-shell .portal-notif-badge {
+  top: 4px;
+  right: 4px;
+  min-width: 17px;
+  height: 17px;
+  line-height: 17px;
+  font-size: 10px;
+  padding: 0 4px;
+}
+.portal-shell .portal-profile-link:hover { text-decoration: underline; }
+@media (max-width: 900px) {
+  .portal-shell .portal-topbar-actions > .portal-menu-wrap > .portal-icon-btn { width: 44px; height: 44px; }
+  .portal-shell .portal-topbar {
+    height: auto;
+    min-height: 68px;
+    padding: 12px 20px;
+    gap: 16px;
+    flex-wrap: nowrap;
+  }
+  .portal-shell .portal-sidebar {
+    gap: 12px;
+    padding: 12px 20px;
+    scrollbar-width: none;
+    scroll-padding-inline: 20px 48px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .portal-shell .portal-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+  .portal-shell .portal-nav-item {
+    min-height: 40px;
+    padding: 8px 14px;
+    gap: 8px;
+    border-radius: 999px;
+  }
+  .portal-shell .portal-nav-group:last-of-type {
+    padding-right: 24px;
+  }
+}
+@media (max-width: 640px) {
+  .portal-shell .portal-topbar {
+    padding-inline: 16px;
+    gap: 12px;
+  }
+  .portal-shell .portal-brand {
+    gap: 12px;
+  }
+  .portal-shell .portal-brand-logo {
+    height: 32px;
+  }
+  .portal-shell .portal-user-title {
+    font-size: 1.0625rem;
+  }
+  .portal-shell .portal-user-sub {
+    font-size: 0.8125rem;
+  }
+  .portal-shell .portal-topbar-actions {
+    gap: 2px;
+  }
+  .portal-shell .portal-topbar-actions > :is(.theme-toggle, .portal-logout) {
+    display: none;
+  }
+  .portal-shell .portal-topbar-actions > .portal-refresh-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-color: transparent;
+    font-size: 0.875rem;
+  }
+  .portal-refresh-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .portal-shell .portal-refresh-btn .refresh-icon {
+    width: 19px;
+    height: 19px;
+  }
+  .portal-shell .portal-sidebar {
+    padding-inline: 16px;
+    scroll-padding-inline: 16px 48px;
+  }
+}

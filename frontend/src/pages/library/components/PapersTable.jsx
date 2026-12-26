@@ -1,0 +1,191 @@
+import React from 'react';
+import {
+  AlertTriangle,
+  Archive,
+  BookOpen,
+  CheckCircle2,
+  CircleSlash,
+  Clock,
+  Eye,
+  Info,
+  Pencil,
+  RotateCcw,
+  Send,
+  XCircle,
+} from 'lucide-react';
+import { RowMenu } from '../../../components/DirectoryUI.jsx';
+import BulkSelectHeader from '../../../components/common/BulkSelectHeader.jsx';
+import { audioLabel, checksOf, dateLabel } from '../utils/libraryPresentation.js';
+
+export function ChecksBadge({ validation, onClick }) {
+  const checks = checksOf(validation);
+  const Icon = {
+    passed: CheckCircle2,
+    warning: AlertTriangle,
+    error: XCircle,
+    unchecked: CircleSlash,
+  }[checks.key];
+  const content = (
+    <>
+      <Icon size={14} aria-hidden="true" />
+      {checks.label}
+    </>
+  );
+  return onClick ? (
+    <button type="button" className={`lib-checks is-${checks.key}`} onClick={onClick}>
+      {content}
+    </button>
+  ) : (
+    <span className={`lib-checks is-${checks.key}`}>{content}</span>
+  );
+}
+
+export default function LibraryPapersTable({
+  rows,
+  loading,
+  error,
+  filtered,
+  selectedSet,
+  allSelected,
+  someSelected,
+  onToggleAll,
+  quickSelect,
+  onSelect,
+  onAction,
+  busy,
+}) {
+  const labels = {
+    preview: ['Preview', Eye],
+    details: ['Details', Info],
+    corrections: ['Correct a question', Pencil],
+    timings: ['Edit timings', Clock],
+    publish: ['Publish', Send],
+    unpublish: ['Unpublish', RotateCcw],
+    archive: ['Archive', Archive],
+  };
+  const actions = (paper) =>
+    [
+      'preview',
+      'details',
+      'divider',
+      'corrections',
+      'timings',
+      paper.status === 'published' ? 'unpublish' : 'publish',
+      ...(paper.status !== 'archived' ? ['archive'] : []),
+    ].map((key) => {
+      if (key === 'divider') return { key, divider: true };
+      const [label, Icon] = labels[key];
+      return {
+        key,
+        label,
+        icon: <Icon size={15} />,
+        danger: key === 'archive',
+        onPick: () => onAction(key, paper),
+      };
+    });
+  return (
+    <div className="ud-table-wrap lib-table-wrap">
+      <table className="ud-table">
+        <thead>
+          <tr>
+            <th scope="col" className="lib-select-cell">
+              <BulkSelectHeader
+                portalMenu
+                allSelected={allSelected}
+                someSelected={someSelected}
+                onToggleAll={onToggleAll}
+                options={quickSelect}
+              />
+            </th>
+            <th scope="col">Paper</th>
+            <th scope="col">Category</th>
+            <th scope="col">Status</th>
+            <th scope="col">Checks</th>
+            <th scope="col">Audio</th>
+            <th scope="col">Used in</th>
+            <th scope="col">Updated</th>
+            <th scope="col">
+              <span className="ud-sr">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {!loading &&
+            rows.map((paper) => (
+              <tr
+                key={paper.id}
+                className={`ud-row${selectedSet.has(paper.id) ? ' row-selected' : ''}`}
+                data-paper-id={paper.id}
+              >
+                <td>
+                  <input
+                    type="checkbox"
+                    className="portal-bulk-checkbox"
+                    checked={selectedSet.has(paper.id)}
+                    onChange={() => onSelect(paper.id)}
+                    aria-label={`Select ${paper.name}`}
+                  />
+                </td>
+                <td className="ud-cell-user">
+                  <span className="ud-avatar" aria-hidden="true">
+                    <BookOpen size={16} />
+                  </span>
+                  <span className="ud-identity">
+                    <span className="ud-name">{paper.name || paper.id}</span>
+                    <span className="ud-email">
+                      {paper.level || 'Level unavailable'} · {paper.id}
+                      {paper.replaces_test_id ? ` · corrects ${paper.replaces_test_id}` : ''}
+                    </span>
+                  </span>
+                </td>
+                <td className="ud-cell-batch">{paper.category_name || 'Uncategorized'}</td>
+                <td className="ud-cell-status">
+                  <span className={`ud-status lib-is-${paper.status}`}>
+                    {paper.status
+                      ? paper.status[0].toUpperCase() + paper.status.slice(1)
+                      : 'Unavailable'}
+                  </span>
+                </td>
+                <td className="ud-cell-status">
+                  <ChecksBadge
+                    validation={paper.validation}
+                    onClick={() => onAction('details', paper)}
+                  />
+                </td>
+                <td className="ud-cell-batch">{audioLabel(paper.audio_seconds)}</td>
+                <td className="ud-cell-batch">
+                  <span className="ud-muted">Unavailable</span>
+                </td>
+                <td className="ud-cell-batch">{dateLabel(paper.updated_at)}</td>
+                <td className="ud-cell-actions">
+                  <RowMenu label={paper.name || paper.id} disabled={busy} items={actions(paper)} />
+                </td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+      {(loading || !rows.length) && (
+        <div className="ud-empty" role={loading ? 'status' : undefined}>
+          <strong>
+            {loading
+              ? 'Loading papers…'
+              : error
+                ? 'Test library could not be loaded'
+                : filtered
+                  ? 'No paper matches these filters'
+                  : 'The library is empty'}
+          </strong>
+          <p>
+            {loading
+              ? 'One moment.'
+              : error
+                ? 'Use Retry to load the library again.'
+                : filtered
+                  ? 'Try another name, package ID, level or category.'
+                  : 'Upload a package to get started.'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

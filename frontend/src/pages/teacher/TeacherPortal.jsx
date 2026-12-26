@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
-import TeacherBatchesView from './TeacherBatchesPage.jsx';
-import TeacherStudentsView from './TeacherStudentsPage.jsx';
-import TestLibraryView from '../admin/TestLibraryPage.jsx';
+import TeacherBatchesView from '../batches/TeacherBatchesPage.jsx';
+import TeacherStudentsView from '../users/TeacherStudentsPage.jsx';
+import TestLibraryView from '../library/LibraryPage.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsPage.jsx';
-import WritingReviewView from './WritingReviewPage.jsx';
-import ResultsOverviewView from '../reports/ResultsOverviewPage.jsx';
-import PracticeHistoryView from '../reports/PracticeHistoryPage.jsx';
-import AnalysisReportView from '../reports/AnalysisReportPage.jsx';
-import ProfilePage from '../account/ProfilePage.jsx';
+import WritingReviewView from '../results/WritingReviewPage.jsx';
+import ResultsOverviewView from '../exam-results/ExamResultsPage.jsx';
+import PracticeHistoryView from '../practice-history/PracticeHistoryPage.jsx';
+import AnalysisReportView from '../analysis/AnalysisPage.jsx';
+import ProfilePage from '../profile/ProfilePage.jsx';
 
-export default function TeacherPortal({ user, onUserUpdated, section, navigateTo, refreshKey, groups }) {
+export default function TeacherPortal({
+  user,
+  onUserUpdated,
+  onLogout,
+  section,
+  navigateTo,
+  refreshKey,
+  groups,
+}) {
   const [selectedBatchId, setSelectedBatchId] = useState('');
+  const [performanceFocus, setPerformanceFocus] = useState(null);
 
   const renderContent = () => {
     switch (section) {
@@ -21,7 +30,7 @@ export default function TeacherPortal({ user, onUserUpdated, section, navigateTo
               setSelectedBatchId(batchId);
               navigateTo('students');
             }}
-            onNavigate={navigateTo}
+            onNavigate={(target, focus) => { setPerformanceFocus(focus || null); navigateTo(target); }}
           />
         );
       case 'students':
@@ -33,13 +42,13 @@ export default function TeacherPortal({ user, onUserUpdated, section, navigateTo
       case 'results':
         return <ResultsOverviewView />;
       case 'analysis':
-        return <AnalysisReportView role="teacher" />;
+        return <AnalysisReportView role="teacher" focus={performanceFocus} />;
       case 'history':
         return <PracticeHistoryView role="teacher" />;
       case 'library':
         return <TestLibraryView />;
       case 'profile':
-        return <ProfilePage user={user} onUserUpdated={onUserUpdated} />;
+        return <ProfilePage user={user} onUserUpdated={onUserUpdated} onLogout={onLogout} />;
       default: {
         const current = groups.flatMap((g) => g.items).find((i) => i.id === section);
         return (
@@ -50,7 +59,10 @@ export default function TeacherPortal({ user, onUserUpdated, section, navigateTo
                 <p className="portal-page-sub">This module will be connected next.</p>
               </div>
             </div>
-            <div className="portal-section-card" style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            <div
+              className="portal-section-card"
+              style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}
+            >
               No items to display yet.
             </div>
           </div>

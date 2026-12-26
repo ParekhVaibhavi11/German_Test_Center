@@ -353,7 +353,7 @@ export async function streamPaperAsset(req, res) {
     if (!targetPath.startsWith(baseDir)) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-    return res.sendFile(targetPath);
+    return res.sendFile(targetPath, { headers: { 'Cache-Control': 'private, max-age=0' } });
   } catch {
     return res.status(404).json({ error: 'Asset not found' });
   }

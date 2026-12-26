@@ -19,6 +19,8 @@
 }
 
 .ud-sr {
+  top: 0;
+  left: 0;
   position: absolute;
   width: 1px;
   height: 1px;
@@ -66,7 +68,10 @@
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  transition: background 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.12s ease;
 }
 
 .ud-create:hover:not(:disabled) {
@@ -82,6 +87,38 @@
   cursor: default;
 }
 
+.ud-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--ud-sunk);
+  color: var(--ud-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.12s ease;
+}
+
+.ud-secondary-btn:hover:not(:disabled) {
+  background: var(--ud-line);
+}
+
+.ud-secondary-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ud-secondary-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Tabs */
 .ud-tabs {
   display: flex;
@@ -89,6 +126,13 @@
   padding: 0 22px;
   border-bottom: 1px solid var(--ud-line);
   overflow-x: auto;
+}
+
+.ud-tabs.is-sticky {
+  position: sticky;
+  top: 62px;
+  z-index: 15;
+  background: var(--ud-surface);
 }
 
 .ud-tab {
@@ -105,7 +149,9 @@
   font-weight: 600;
   color: var(--ud-ink-soft);
   border-bottom: 2px solid transparent;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .ud-tab:hover {
@@ -168,7 +214,10 @@
   font: inherit;
   font-size: 13.5px;
   outline: none;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .ud-search input:focus {
@@ -374,7 +423,9 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
 }
 
 .ud-menu-btn:hover,
@@ -403,6 +454,46 @@
   position: fixed;
   right: auto;
   z-index: 9999;
+  --ud-ink: var(--color-text);
+  --ud-ink-soft: var(--color-text-secondary);
+  --ud-sunk: var(--color-surface-sunken);
+  --ud-surface: var(--color-surface);
+  --ud-line: var(--color-border);
+  gap: 0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+.ud-menu.is-portal .ud-menu-item {
+  padding: 10px;
+  line-height: 1.2;
+}
+.ud-menu-item.is-danger {
+  color: var(--color-danger);
+}
+.ud-menu-item.is-danger:hover {
+  background: var(--color-danger-soft);
+}
+.ud-menu-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ud-menu-label small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  max-width: 180px;
+  white-space: normal;
+}
+.ud-menu-divider {
+  width: calc(100% - 4px);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 4px 2px;
+}
+.ud-menu-item:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .ud-menu-item {
@@ -455,11 +546,98 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 22px;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
   border-top: 1px solid var(--ud-line);
   font-size: 13px;
   color: var(--ud-ink-soft);
+}
+
+.ud-pager-info {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ud-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.ud-pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ud label.ud-rows {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--ud-ink-soft);
+  font-weight: 600;
+}
+
+.ud .ud-rows select {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--ud-line);
+  background: var(--ud-surface);
+  color: var(--ud-ink);
+}
+
+.ud-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ud-pager.is-paging {
+  opacity: 0.75;
+  pointer-events: auto;
+}
+
+.ud-page-btn {
+  min-width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ud-ink-soft);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.1s ease,
+    color 0.1s ease;
+}
+
+.ud-page-btn:hover:not(:disabled):not(.is-current) {
+  background: var(--ud-sunk);
+  color: var(--ud-ink);
+}
+
+.ud-page-btn.is-current {
+  background: var(--ud-accent);
+  color: #fff;
+}
+
+.ud-page-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ud-page-gap {
+  padding: 0 4px;
+  color: var(--ud-ink-faint);
 }
 
 .ud-pager-btns {
@@ -471,6 +649,14 @@
 /* Dark Mode Overrides */
 [data-theme='dark'] .ud {
   --ud-sunk: var(--color-surface-sunken, #101014);
+}
+
+[data-theme='dark'] .ud-secondary-btn {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='dark'] .ud-secondary-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 [data-theme='dark'] .ud-row:hover td {
@@ -559,7 +745,9 @@
   font-weight: 500;
   outline: none;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .ud-select:focus {

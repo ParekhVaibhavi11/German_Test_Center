@@ -29,7 +29,7 @@ import SessionBatches from './components/SessionBatches.jsx';
 import BatchSessions from './components/BatchSessions.jsx';
 import SessionRoster from './components/SessionRoster.jsx';
 import './components/session-roster.css';
-import AttemptResultPage from '../reports/AttemptResultPage.jsx';
+import AttemptResultPage from '../results/components/ResultDetail.jsx';
 import {
   cancelExamSession,
   fetchBatchSessions,
