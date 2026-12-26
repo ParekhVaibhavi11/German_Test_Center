@@ -204,6 +204,32 @@ export async function getAttemptsHistory(user, query) {
   return { attempts, filters };
 }
 
+export async function gradeSpeakingSubmission(user, attemptId, payload) {
+  const attempt = await repo.findAttemptById(attemptId);
+  if (!attempt) {
+    throw new NotFoundError('Attempt not found');
+  }
+  if (user.role === 'teacher') {
+    const allowed = await repo.isTeacherForAttempt(user.id, attempt);
+    if (!allowed) {
+      throw new ForbiddenError('You can only grade students in your assigned batches');
+    }
+  }
+  if (Number(payload.speakingScore) > Number(payload.speakingMax)) {
+    throw new BadRequestError('Speaking score cannot exceed maximum score');
+  }
+
+  const updated = await repo.gradeAttemptSpeaking({
+    attemptId,
+    speakingScore: payload.speakingScore,
+    speakingMax: payload.speakingMax,
+    speakingFeedback: payload.speakingFeedback,
+    gradedBy: user.id,
+  });
+
+  return { attempt: updated };
+}
+
 export async function getExamTrend(user, query = {}) {
   const results = await repo.findStudentExamTrend({
     userId: user.id,

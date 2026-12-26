@@ -37,6 +37,11 @@
   --mod-soft: var(--dark-info-soft, #e0f2fe);
 }
 
+.perf [data-module='speaking'] {
+  --mod: var(--dark-accent, #7c3aed);
+  --mod-soft: var(--dark-inset, #f5f3ff);
+}
+
 .perf [data-module='full'] {
   --mod: var(--dark-secondary, #334155);
   --mod-soft: var(--dark-inset, #eef1f5);

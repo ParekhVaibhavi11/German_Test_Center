@@ -65,6 +65,8 @@ export default function ExamResultsPage({ role = 'teacher' }) {
       <ResultDetail
         attempt={detail}
         allowReview={!staff}
+        staff={staff}
+        onGraded={() => resource.reload?.()}
         backLabel={staff ? 'All students' : 'All exams'}
         onBack={() => reset(() => setDetail(null))}
       />

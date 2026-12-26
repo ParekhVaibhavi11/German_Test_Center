@@ -1,13 +1,54 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../shared/api/api.js';
+import { fetchAttemptsHistory } from '../shared/api/attempts.api.js';
 import { fetchSessionBatches } from '../shared/api/sessions.api.js';
 import { batchesApi } from '../features/batches/api/batches.api.js';
+import { groupPracticeAttempts } from '../pages/practice-history/utils/historyModel.js';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { BatchPicker, StudentPicker } from './PortalBrowse.jsx';
 import ResourceState from './ResourceState.jsx';
 import '../shared/styles/performance.css';
 
-export default function PerformanceBrowse({ role, title, action, children, focus = null }) {
+function buildPracticeStatsMap(attempts = []) {
+  const groups = groupPracticeAttempts(attempts);
+  const byStudent = new Map();
+  for (const group of groups) {
+    const id = String(group.userId);
+    if (!byStudent.has(id)) byStudent.set(id, []);
+    byStudent.get(id).push(group);
+  }
+  return byStudent;
+}
+
+function withStudentPracticeStats(user, byStudent) {
+  const groups = byStudent.get(String(user.id)) || [];
+  const completed = groups.filter((g) => g.latest?.status !== 'in_progress').length;
+  const inProgress = groups.filter((g) => g.latest?.status === 'in_progress').length;
+  const scores = groups.map((g) => g.latestOverall).filter((v) => v !== null && v !== undefined);
+  const average = scores.length ? scores.reduce((sum, v) => sum + v, 0) / scores.length : null;
+  const lastAt = groups.reduce((latest, g) => {
+    const ts = g.latest?.started_at;
+    if (!ts) return latest;
+    return !latest || Date.parse(ts) > Date.parse(latest) ? ts : latest;
+  }, null);
+  return {
+    user,
+    tests: groups.length,
+    completed,
+    inProgress,
+    average,
+    lastAt,
+  };
+}
+
+export default function PerformanceBrowse({
+  role,
+  title,
+  action,
+  children,
+  focus = null,
+  includePracticeStats = false,
+}) {
   const [batch, setBatch] = useState(() =>
     focus?.batchId ? { id: focus.batchId, name: focus.batchName || 'Batch' } : null
   );
@@ -22,16 +63,32 @@ export default function PerformanceBrowse({ role, title, action, children, focus
           students: item.student_count ?? '—',
         }));
       }
-      if (role === 'teacher') {
-        const data = await apiRequest(`/teacher/students?batchId=${encodeURIComponent(batch.id)}`);
-        return (data.students || []).map((user) => ({ user }));
+      const [studentsList, practiceRes] = await Promise.all([
+        role === 'teacher'
+          ? apiRequest(`/teacher/students?batchId=${encodeURIComponent(batch.id)}`).then(
+              (data) => data.students || []
+            )
+          : batchesApi
+              .getBatch(batch.id)
+              .then((data) =>
+                (data.batch?.members || [])
+                  .filter((member) => member.member_role === 'student')
+                  .map((user) => ({ ...user, id: user.user_id || user.id }))
+              ),
+        includePracticeStats
+          ? fetchAttemptsHistory({ batchId: batch.id, mode: 'practice' }).catch(() => ({
+              attempts: [],
+            }))
+          : Promise.resolve(null),
+      ]);
+
+      if (!includePracticeStats) {
+        return studentsList.map((user) => ({ user }));
       }
-      const data = await batchesApi.getBatch(batch.id);
-      return (data.batch?.members || [])
-        .filter((member) => member.member_role === 'student')
-        .map((user) => ({ user: { ...user, id: user.user_id || user.id } }));
+      const byStudent = buildPracticeStatsMap(practiceRes?.attempts || []);
+      return studentsList.map((user) => withStudentPracticeStats(user, byStudent));
     },
-    [role, batch?.id],
+    [role, batch?.id, includePracticeStats],
     role !== 'student' && !student
   );
   if (role === 'student' || student)

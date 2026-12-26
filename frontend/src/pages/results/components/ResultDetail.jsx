@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import './result-detail.css';
 import './score-ring.css';
 import '../../../shared/styles/performance.css';
-import { BookOpen, ChevronLeft, Printer } from 'lucide-react';
+import { BookOpen, ChevronLeft, Mic, PenLine, Printer } from 'lucide-react';
 import { testService } from '../../../services/testService.js';
+import { gradeAttemptSpeaking, gradeAttemptWriting } from '../../../shared/api/attempts.api.js';
 import { acceptedAnswersFor, isCorrect, objectiveRows } from '../../../utils/report.js';
 import StudentPaperReviewPage from '../../practice-review/PracticeReview.jsx';
 import { ScoreRing } from './ScoreBadges.jsx';
@@ -55,17 +56,50 @@ function normalizeAnswersMap(raw) {
 }
 
 export default function AttemptResultPage({
-  attempt,
+  attempt: initialAttempt,
   testBundle: initialBundle = null,
   backLabel = 'Go to dashboard',
   allowReview = false,
+  initialReview = false,
   initialTab = 'overview',
+  staff = false,
+  onGraded = null,
   onBack,
 }) {
+  const [attempt, setAttempt] = useState(initialAttempt);
   const [tab, setTab] = useState(initialTab || 'overview');
   const [bundle, setBundle] = useState(initialBundle);
   const [loadingBundle, setLoadingBundle] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState(initialReview);
+
+  const [editingWriting, setEditingWriting] = useState(false);
+  const [writingScoreInput, setWritingScoreInput] = useState('');
+  const [writingMaxInput, setWritingMaxInput] = useState('');
+  const [writingFeedbackInput, setWritingFeedbackInput] = useState('');
+  const [writingSaving, setWritingSaving] = useState(false);
+  const [writingError, setWritingError] = useState('');
+
+  const [speakingScoreInput, setSpeakingScoreInput] = useState('');
+  const [speakingMaxInput, setSpeakingMaxInput] = useState('25');
+  const [speakingFeedbackInput, setSpeakingFeedbackInput] = useState('');
+  const [speakingSaving, setSpeakingSaving] = useState(false);
+  const [speakingMsg, setSpeakingMsg] = useState('');
+  const [speakingError, setSpeakingError] = useState('');
+
+  useEffect(() => {
+    setAttempt(initialAttempt);
+    const spk = initialAttempt?.responses_json?.speaking;
+    setSpeakingScoreInput(spk?.score !== undefined && spk?.score !== null ? String(spk.score) : '');
+    setSpeakingMaxInput(spk?.maxScore ? String(spk.maxScore) : '25');
+    setSpeakingFeedbackInput(spk?.feedback || '');
+    setWritingScoreInput(
+      initialAttempt?.writing_score !== undefined && initialAttempt?.writing_score !== null
+        ? String(initialAttempt.writing_score)
+        : ''
+    );
+    setWritingMaxInput(initialAttempt?.writing_max ? String(initialAttempt.writing_max) : '25');
+    setWritingFeedbackInput(initialAttempt?.writing_feedback || '');
+  }, [initialAttempt]);
 
   useEffect(() => {
     setBundle(initialBundle);
@@ -213,7 +247,55 @@ export default function AttemptResultPage({
   const writingQuestionMarks = Array.isArray(responses?.writing?.questionMarks)
     ? responses.writing.questionMarks
     : [];
+  const speakingData = responses?.speaking || null;
+  const hasSpeakingScore =
+    speakingData && speakingData.score !== null && speakingData.score !== undefined;
   const timeTaken = formatElapsedDuration(attempt.started_at, attempt.submitted_at);
+
+  const handleSaveWriting = async (e) => {
+    e.preventDefault();
+    setWritingSaving(true);
+    setWritingError('');
+    try {
+      const res = await gradeAttemptWriting(attempt.id, {
+        writingScore: Number(writingScoreInput),
+        writingMax: Number(writingMaxInput) || 25,
+        writingFeedback: writingFeedbackInput,
+      });
+      if (res?.attempt) {
+        setAttempt((prev) => ({ ...prev, ...res.attempt }));
+      }
+      setEditingWriting(false);
+      onGraded?.();
+    } catch (err) {
+      setWritingError(err.message || 'Could not save writing grade.');
+    } finally {
+      setWritingSaving(false);
+    }
+  };
+
+  const handleSaveSpeaking = async (e) => {
+    e.preventDefault();
+    setSpeakingSaving(true);
+    setSpeakingError('');
+    setSpeakingMsg('');
+    try {
+      const res = await gradeAttemptSpeaking(attempt.id, {
+        speakingScore: Number(speakingScoreInput),
+        speakingMax: Number(speakingMaxInput) || 25,
+        speakingFeedback: speakingFeedbackInput,
+      });
+      if (res?.attempt) {
+        setAttempt((prev) => ({ ...prev, ...res.attempt }));
+      }
+      setSpeakingMsg('Speaking mark saved.');
+      onGraded?.();
+    } catch (err) {
+      setSpeakingError(err.message || 'Could not save speaking mark.');
+    } finally {
+      setSpeakingSaving(false);
+    }
+  };
 
   if (reviewing && attempt?.id) {
     return <StudentPaperReviewPage attemptId={attempt.id} onBack={() => setReviewing(false)} />;
@@ -280,6 +362,7 @@ export default function AttemptResultPage({
           { key: 'overview', label: 'Overview' },
           ...moduleBreakdowns.map((mod) => ({ key: mod.key, label: mod.short })),
           ...(hasWritingModule ? [{ key: 'writing', label: 'Writing' }] : []),
+          ...(staff || hasSpeakingScore ? [{ key: 'speaking', label: 'Speaking' }] : []),
         ].map((item) => (
           <button
             type="button"
@@ -294,7 +377,8 @@ export default function AttemptResultPage({
       </nav>
       {tab !== 'overview' &&
         !moduleBreakdowns.some((mod) => mod.key === tab) &&
-        !(tab === 'writing' && hasWritingModule) && (
+        !(tab === 'writing' && hasWritingModule) &&
+        !(tab === 'speaking' && (staff || hasSpeakingScore)) && (
           <div className="perf-ph-empty">
             <strong>No saved results for this module</strong>
           </div>
@@ -333,6 +417,20 @@ export default function AttemptResultPage({
                 ? 'Pending'
                 : 'Not included'}
           </div>
+          {staff && hasWritingModule && (
+            <div style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
+                onClick={() => {
+                  setEditingWriting(true);
+                  setTab('writing');
+                }}
+              >
+                <PenLine size={13} /> Edit
+              </button>
+            </div>
+          )}
           {writingQuestionMarks.length > 0 && (
             <div
               style={{
@@ -352,6 +450,31 @@ export default function AttemptResultPage({
             </div>
           )}
         </div>
+        {(staff || hasSpeakingScore) && (
+          <div className="perf-metric">
+            <div className="portal-user-sub">Speaking</div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: 6 }}>
+              {hasSpeakingScore
+                ? `${speakingData.score} / ${speakingData.maxScore ?? 25}`
+                : 'Pending'}
+            </div>
+            <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className={`perf-status-badge ${hasSpeakingScore ? 'is-evaluated' : 'is-pending'}`}>
+                {hasSpeakingScore ? 'Teacher evaluated' : 'Pending evaluation'}
+              </span>
+              {staff && (
+                <button
+                  type="button"
+                  className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
+                  onClick={() => setTab('speaking')}
+                >
+                  {hasSpeakingScore ? <PenLine size={13} /> : <Mic size={13} />}{' '}
+                  {hasSpeakingScore ? 'Edit' : 'Add speaking mark'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <div className="perf-metric">
           <div className="portal-user-sub">Timestamps, Time Taken &amp; Warnings</div>
           <div style={{ fontSize: '0.82rem', fontWeight: 600, marginTop: 6 }}>
@@ -630,19 +753,169 @@ export default function AttemptResultPage({
             </div>
           )}
 
-          <div style={{ fontWeight: 600, marginBottom: 4, fontSize: '0.88rem' }}>
-            Teacher Writing Feedback
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>Teacher Writing Feedback</div>
+            {staff && !editingWriting && (
+              <button
+                type="button"
+                className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
+                onClick={() => setEditingWriting(true)}
+              >
+                <PenLine size={13} /> Edit
+              </button>
+            )}
           </div>
-          <p
+          {editingWriting && staff ? (
+            <form onSubmit={handleSaveWriting} className="no-print" style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {writingError && <p role="alert" style={{ color: 'var(--color-danger)', margin: 0 }}>{writingError}</p>}
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
+                  Writing score
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    required
+                    value={writingScoreInput}
+                    onChange={(e) => setWritingScoreInput(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 120 }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
+                  Max score
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    value={writingMaxInput}
+                    onChange={(e) => setWritingMaxInput(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 120 }}
+                  />
+                </label>
+              </div>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
+                Examiner feedback (optional)
+                <textarea
+                  rows={3}
+                  value={writingFeedbackInput}
+                  onChange={(e) => setWritingFeedbackInput(e.target.value)}
+                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)' }}
+                />
+              </label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="portal-btn-primary" disabled={writingSaving}>
+                  {writingSaving ? 'Saving…' : 'Save writing mark'}
+                </button>
+                <button type="button" className="portal-btn-outline" onClick={() => setEditingWriting(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p
+              style={{
+                margin: 0,
+                color: attempt.writing_feedback ? '#111827' : '#6b7280',
+                fontSize: '0.9rem',
+              }}
+            >
+              {attempt.writing_feedback ||
+                'Pending — writing evaluation will be updated after teacher review.'}
+            </p>
+          )}
+        </div>
+      )}
+
+      {(staff || hasSpeakingScore) && (
+        <div
+          hidden={tab !== 'speaking'}
+          className="portal-section-card result-module"
+          style={{ marginBottom: 16 }}
+        >
+          <div
             style={{
-              margin: 0,
-              color: attempt.writing_feedback ? '#111827' : '#6b7280',
-              fontSize: '0.9rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 12,
+              flexWrap: 'wrap',
+              gap: 8,
             }}
           >
-            {attempt.writing_feedback ||
-              'Pending — writing evaluation will be updated after teacher review.'}
-          </p>
+            <h2 className="portal-section-title" style={{ margin: 0 }}>
+              Speaking detail &amp; evaluation
+            </h2>
+            {hasSpeakingScore && (
+              <span className="portal-pill">
+                Score: {speakingData.score} / {speakingData.maxScore ?? 25}
+              </span>
+            )}
+          </div>
+
+          {staff ? (
+            <form onSubmit={handleSaveSpeaking} className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Speaking evaluation</div>
+                <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                  Award official speaking marks and optional examiner feedback.
+                </div>
+              </div>
+              {speakingError && <p role="alert" style={{ color: 'var(--color-danger)', margin: 0 }}>{speakingError}</p>}
+              {speakingMsg && <p role="status" style={{ color: 'var(--dark-success, #15803d)', margin: 0 }}>{speakingMsg}</p>}
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
+                  Speaking score
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    required
+                    placeholder="e.g. 18"
+                    value={speakingScoreInput}
+                    onChange={(e) => setSpeakingScoreInput(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 140 }}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
+                  Max score
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    value={speakingMaxInput}
+                    onChange={(e) => setSpeakingMaxInput(e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 140 }}
+                  />
+                </label>
+              </div>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
+                Examiner feedback (optional)
+                <textarea
+                  rows={3}
+                  value={speakingFeedbackInput}
+                  onChange={(e) => setSpeakingFeedbackInput(e.target.value)}
+                  placeholder="Optional feedback on pronunciation, fluency, and interaction..."
+                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)' }}
+                />
+              </label>
+              <div>
+                <button type="submit" className="portal-btn-primary" disabled={speakingSaving}>
+                  {speakingSaving ? 'Saving…' : hasSpeakingScore ? 'Update speaking mark' : 'Save speaking mark'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div>
+              <div style={{ fontWeight: 600, marginBottom: 4, fontSize: '0.88rem' }}>
+                Teacher Speaking Feedback
+              </div>
+              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                {speakingData?.feedback || 'No examiner feedback recorded.'}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

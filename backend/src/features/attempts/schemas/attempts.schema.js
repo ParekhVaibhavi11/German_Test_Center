@@ -63,3 +63,9 @@ export const saveRevisionSchema = z.object({
   revisedScore: z.coerce.number().min(0).optional(),
   revisedMax: z.coerce.number().min(0).optional(),
 });
+
+export const gradeSpeakingSchema = z.object({
+  speakingScore: z.coerce.number().min(0),
+  speakingMax: z.coerce.number().positive().default(25),
+  speakingFeedback: z.string().max(4000).optional().default(''),
+});

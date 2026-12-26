@@ -6,6 +6,7 @@ import {
   analysisQuerySchema,
   attemptIdParamSchema,
   gradeWritingSchema,
+  gradeSpeakingSchema,
   historyQuerySchema,
   recordWarningSchema,
   revealRevisionSchema,
@@ -52,6 +53,13 @@ router.patch(
   validate(attemptIdParamSchema, 'params'),
   validate(gradeWritingSchema, 'body'),
   controller.gradeWriting
+);
+router.patch(
+  '/:attemptId/grade-speaking',
+  requireRole('teacher', 'admin'),
+  validate(attemptIdParamSchema, 'params'),
+  validate(gradeSpeakingSchema, 'body'),
+  controller.gradeSpeaking
 );
 router.get(
   '/:attemptId/revision',

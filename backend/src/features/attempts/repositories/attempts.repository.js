@@ -419,6 +419,7 @@ export async function findAttemptsHistory({ userId, role, batchId, studentId, mo
        COALESCE(a.objective_max, 0) AS objective_max,
        a.writing_score,
        COALESCE(a.writing_max, 0) AS writing_max,
+       a.responses_json,
        (COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) AS total_score,
        (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) AS total_max,
        COALESCE(a.warning_count, 0) AS warning_count,
@@ -775,4 +776,36 @@ export async function findStudentExamTrend({ userId, role, studentId }) {
   );
 
   return rows;
+}
+
+export async function gradeAttemptSpeaking({
+  attemptId,
+  speakingScore,
+  speakingMax,
+  speakingFeedback,
+  gradedBy,
+}) {
+  const speakingPayload = {
+    score: Number(speakingScore),
+    maxScore: Number(speakingMax),
+    feedback: speakingFeedback || '',
+    gradedBy,
+    gradedAt: new Date().toISOString(),
+  };
+  const { rows } = await pool.query(
+    `UPDATE attempts
+     SET
+       responses_json = jsonb_set(
+         COALESCE(responses_json, '{}'::jsonb),
+         '{speaking}',
+         COALESCE(responses_json->'speaking', '{}'::jsonb) || $2::jsonb,
+         true
+       ),
+       graded_by = $3,
+       graded_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [attemptId, JSON.stringify(speakingPayload), gradedBy]
+  );
+  return rows[0] || null;
 }

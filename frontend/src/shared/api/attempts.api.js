@@ -28,6 +28,10 @@ export function gradeAttemptWriting(attemptId, payload) {
   return apiClient.patch(`/attempts/${attemptId}/grade-writing`, payload);
 }
 
+export function gradeAttemptSpeaking(attemptId, payload) {
+  return apiClient.patch(`/attempts/${attemptId}/grade-speaking`, payload);
+}
+
 export function recordAttemptWarning(attemptId, reason) {
   return apiClient.post(`/attempts/${attemptId}/warning`, { reason });
 }

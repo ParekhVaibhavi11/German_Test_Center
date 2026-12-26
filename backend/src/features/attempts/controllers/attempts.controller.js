@@ -68,6 +68,15 @@ export const getExamTrend = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+export const gradeSpeaking = asyncHandler(async (req, res) => {
+  const result = await service.gradeSpeakingSubmission(
+    req.user,
+    Number(req.params.attemptId),
+    req.body
+  );
+  res.json(result);
+});
+
 export const getRevision = asyncHandler(async (req, res) => {
   const result = await service.getAttemptRevision(req.user, Number(req.params.attemptId));
   res.json(result);

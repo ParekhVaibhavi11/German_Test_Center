@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import PerformanceBrowse from '../../components/PerformanceBrowse.jsx';
 import { PracticeHistoryView } from './components/PracticeHistoryView.jsx';
 
-export default function PracticeHistoryPage({ role = 'admin' }) {
+export default function PracticeHistoryPage({ role = 'admin', focus }) {
   return (
     <PerformanceBrowse
       role={role}
-      title={role === 'admin' ? 'Exam history' : 'Practice history'}
-      action="View history"
+      title="Practice history"
+      action="View practice"
+      focus={focus}
+      includePracticeStats
     >
       {(scope) => <PracticeHistoryView key={scope.student?.id || 'own'} role={role} {...scope} />}
     </PerformanceBrowse>

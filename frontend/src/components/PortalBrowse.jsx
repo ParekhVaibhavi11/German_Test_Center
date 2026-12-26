@@ -320,7 +320,7 @@ export function StudentPicker({
               </div>
               <div className="perf-ph-meta">
                 <span>
-                  <Users2 size={13} aria-hidden="true" /> {row.user.username}
+                  <Users2 size={13} aria-hidden="true" /> {row.user.username || row.user.email}
                 </span>
                 {!!row.lastAt && (
                   <span>
