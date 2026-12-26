@@ -67,7 +67,11 @@ export default function ExamResultsPage({ role = 'teacher' }) {
         allowReview={!staff}
         staff={staff}
         onGraded={() => resource.reload?.()}
-        backLabel={staff ? 'All students' : 'All exams'}
+        backLabel={
+          staff
+            ? session?.title || session?.paper_name || detail?.paper_name || 'All students'
+            : 'All exams'
+        }
         onBack={() => reset(() => setDetail(null))}
       />
     );

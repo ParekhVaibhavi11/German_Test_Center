@@ -1,34 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  BarChart3,
+  CalendarDays,
+  Download,
+  FileText,
+  Mic,
+  PenLine,
+  Printer,
+  Users2,
+} from 'lucide-react';
 import './result-detail.css';
 import './score-ring.css';
 import '../../../shared/styles/performance.css';
-import { BookOpen, ChevronLeft, Mic, PenLine, Printer } from 'lucide-react';
 import { testService } from '../../../services/testService.js';
-import { gradeAttemptSpeaking, gradeAttemptWriting } from '../../../shared/api/attempts.api.js';
 import { acceptedAnswersFor, isCorrect, objectiveRows } from '../../../utils/report.js';
+import { dateText, dateTimeText, percentage } from '../../../components/performanceModel.js';
 import StudentPaperReviewPage from '../../practice-review/PracticeReview.jsx';
-import { ScoreRing } from './ScoreBadges.jsx';
-
-const OBJECTIVE_MODULES = [
-  { key: 'listening', label: 'Listening (Hören)', short: 'Listening' },
-  { key: 'reading', label: 'Reading (Lesen)', short: 'Reading' },
-  { key: 'grammar', label: 'Grammar (Grammatik)', short: 'Grammar' },
-];
-
-function formatDateTime(value) {
-  if (!value) return '-';
-  return new Date(value).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-}
+import { ALL_MODULES, MODULE_ICON, OBJECTIVE_MODULES } from '../constants.js';
+import { ScoreRing, StatusBadge } from './ScoreBadges.jsx';
+import { ResultOverview } from './ResultOverview.jsx';
+import { SpeakingMark, WritingMark } from './MarkingPanel.jsx';
+import { ObjectiveQuestionReview, WritingQuestionReview } from './QuestionReview.jsx';
+import { completeReport, exportModuleJson } from '../utils/resultReports.js';
 
 export function formatElapsedDuration(startedAt, submittedAt) {
-  if (!startedAt) return '-';
+  if (!startedAt) return '—';
   if (!submittedAt) return 'In progress';
   const diffMs = Math.max(0, new Date(submittedAt).getTime() - new Date(startedAt).getTime());
   const totalSec = Math.floor(diffMs / 1000);
@@ -40,12 +37,6 @@ export function formatElapsedDuration(startedAt, submittedAt) {
   return `${secs}s`;
 }
 
-function getStatusBadge(status) {
-  if (status === 'graded') return { label: 'Graded', tone: 'green' };
-  if (status === 'pending_review') return { label: 'Pending review', tone: 'amber' };
-  return { label: 'In progress', tone: 'indigo' };
-}
-
 function normalizeAnswersMap(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const out = {};
@@ -55,10 +46,10 @@ function normalizeAnswersMap(raw) {
   return out;
 }
 
-export default function AttemptResultPage({
+export default function ResultDetail({
   attempt: initialAttempt,
   testBundle: initialBundle = null,
-  backLabel = 'Go to dashboard',
+  backLabel = 'All results',
   allowReview = false,
   initialReview = false,
   initialTab = 'overview',
@@ -72,33 +63,8 @@ export default function AttemptResultPage({
   const [loadingBundle, setLoadingBundle] = useState(false);
   const [reviewing, setReviewing] = useState(initialReview);
 
-  const [editingWriting, setEditingWriting] = useState(false);
-  const [writingScoreInput, setWritingScoreInput] = useState('');
-  const [writingMaxInput, setWritingMaxInput] = useState('');
-  const [writingFeedbackInput, setWritingFeedbackInput] = useState('');
-  const [writingSaving, setWritingSaving] = useState(false);
-  const [writingError, setWritingError] = useState('');
-
-  const [speakingScoreInput, setSpeakingScoreInput] = useState('');
-  const [speakingMaxInput, setSpeakingMaxInput] = useState('25');
-  const [speakingFeedbackInput, setSpeakingFeedbackInput] = useState('');
-  const [speakingSaving, setSpeakingSaving] = useState(false);
-  const [speakingMsg, setSpeakingMsg] = useState('');
-  const [speakingError, setSpeakingError] = useState('');
-
   useEffect(() => {
     setAttempt(initialAttempt);
-    const spk = initialAttempt?.responses_json?.speaking;
-    setSpeakingScoreInput(spk?.score !== undefined && spk?.score !== null ? String(spk.score) : '');
-    setSpeakingMaxInput(spk?.maxScore ? String(spk.maxScore) : '25');
-    setSpeakingFeedbackInput(spk?.feedback || '');
-    setWritingScoreInput(
-      initialAttempt?.writing_score !== undefined && initialAttempt?.writing_score !== null
-        ? String(initialAttempt.writing_score)
-        : ''
-    );
-    setWritingMaxInput(initialAttempt?.writing_max ? String(initialAttempt.writing_max) : '25');
-    setWritingFeedbackInput(initialAttempt?.writing_feedback || '');
   }, [initialAttempt]);
 
   useEffect(() => {
@@ -128,7 +94,7 @@ export default function AttemptResultPage({
   const responses = attempt?.responses_json || {};
 
   const moduleBreakdowns = useMemo(() => {
-    return OBJECTIVE_MODULES.map(({ key, label, short }) => {
+    return OBJECTIVE_MODULES.map(({ key, label, fullLabel }) => {
       const modTest = bundle?.[key];
       const modResp = responses?.[key];
       if (!modTest && !modResp) return null;
@@ -138,7 +104,7 @@ export default function AttemptResultPage({
         const rows = objectiveRows(modTest, answers);
         const obtained = rows.reduce((sum, r) => sum + Number(r.marksObtained || 0), 0);
         const max = rows.reduce((sum, r) => sum + Number(r.maxMarks || 0), 0);
-        return { key, label, short, rows, obtained, max };
+        return { key, label: fullLabel, short: label, rows, obtained, max };
       }
 
       const fallbackKeys = Object.keys(answers).sort((a, b) => Number(a) - Number(b));
@@ -146,15 +112,15 @@ export default function AttemptResultPage({
         q,
         questionText: '',
         student: String(answers[q] ?? '').trim(),
-        correct: '-',
+        correct: '—',
         marksObtained: null,
         maxMarks: null,
         ok: null,
       }));
       return {
         key,
-        label,
-        short,
+        label: fullLabel,
+        short: label,
         rows,
         obtained: modResp?.score ?? null,
         max: modResp?.maxScore ?? null,
@@ -209,7 +175,7 @@ export default function AttemptResultPage({
           q: qKey,
           label: `Field ${qKey}`,
           given: String(val ?? '').trim(),
-          correct: '-',
+          correct: '—',
           ok: null,
         });
       });
@@ -231,8 +197,7 @@ export default function AttemptResultPage({
 
   if (!attempt) return null;
 
-  const attemptStatus = attempt.status || attempt.attempt_status;
-  const badge = getStatusBadge(attemptStatus);
+  const isExam = attempt.mode === 'exam';
   const computedObjScore = moduleBreakdowns.reduce((s, m) => s + Number(m.obtained || 0), 0);
   const computedObjMax = moduleBreakdowns.reduce((s, m) => s + Number(m.max || 0), 0);
   const objScore =
@@ -250,674 +215,385 @@ export default function AttemptResultPage({
   const speakingData = responses?.speaking || null;
   const hasSpeakingScore =
     speakingData && speakingData.score !== null && speakingData.score !== undefined;
+
+  const overallScore =
+    objScore +
+    (hasWritingScore ? Number(attempt.writing_score) : 0) +
+    (hasSpeakingScore ? Number(speakingData.score) : 0);
+  const overallMax =
+    objMax +
+    (hasWritingScore ? Number(attempt.writing_max || 0) : 0) +
+    (hasSpeakingScore ? Number(speakingData.maxScore ?? 25) : 0);
+
+  const isProvisional =
+    (hasWritingModule && !hasWritingScore) ||
+    (attempt.status || attempt.attempt_status) === 'pending_review';
   const timeTaken = formatElapsedDuration(attempt.started_at, attempt.submitted_at);
 
-  const handleSaveWriting = async (e) => {
-    e.preventDefault();
-    setWritingSaving(true);
-    setWritingError('');
-    try {
-      const res = await gradeAttemptWriting(attempt.id, {
-        writingScore: Number(writingScoreInput),
-        writingMax: Number(writingMaxInput) || 25,
-        writingFeedback: writingFeedbackInput,
-      });
-      if (res?.attempt) {
-        setAttempt((prev) => ({ ...prev, ...res.attempt }));
-      }
-      setEditingWriting(false);
-      onGraded?.();
-    } catch (err) {
-      setWritingError(err.message || 'Could not save writing grade.');
-    } finally {
-      setWritingSaving(false);
-    }
-  };
+  const modMap = Object.fromEntries(moduleBreakdowns.map((m) => [m.key, m]));
+  const visibleModules = ALL_MODULES.filter(({ key }) => {
+    if (key === 'speaking') return isExam && (staff || hasSpeakingScore);
+    if (key === 'writing') return hasWritingModule || isExam;
+    return Boolean(modMap[key]) || isExam;
+  });
 
-  const handleSaveSpeaking = async (e) => {
-    e.preventDefault();
-    setSpeakingSaving(true);
-    setSpeakingError('');
-    setSpeakingMsg('');
-    try {
-      const res = await gradeAttemptSpeaking(attempt.id, {
-        speakingScore: Number(speakingScoreInput),
-        speakingMax: Number(speakingMaxInput) || 25,
-        speakingFeedback: speakingFeedbackInput,
-      });
-      if (res?.attempt) {
-        setAttempt((prev) => ({ ...prev, ...res.attempt }));
-      }
-      setSpeakingMsg('Speaking mark saved.');
-      onGraded?.();
-    } catch (err) {
-      setSpeakingError(err.message || 'Could not save speaking mark.');
-    } finally {
-      setSpeakingSaving(false);
+  const handleSavedMark = (updatedAttempt) => {
+    if (updatedAttempt) {
+      setAttempt((prev) => ({ ...prev, ...updatedAttempt }));
     }
+    onGraded?.();
   };
 
   if (reviewing && attempt?.id) {
     return <StudentPaperReviewPage attemptId={attempt.id} onBack={() => setReviewing(false)} />;
   }
 
+  const activeObjective = modMap[tab] || null;
+
   return (
-    <div className="perf perf-panel result-detail printable-result">
-      <div
-        className="no-print"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 16,
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
-        {onBack ? (
-          <button
-            type="button"
-            className="portal-back-btn"
-            style={{ color: 'var(--accent-blue)', paddingLeft: 0 }}
-            onClick={onBack}
-          >
-            <ChevronLeft size={15} />
-            {backLabel}
-          </button>
-        ) : (
-          <div />
-        )}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {allowReview && attempt?.id && attempt?.status !== 'in_progress' && (
-            <button type="button" className="portal-btn-outline" onClick={() => setReviewing(true)}>
-              <BookOpen size={15} />
-              Review &amp; Revise Paper
+    <div className="perf printable-result">
+      <section className="perf-panel">
+        <div className="perf-detail-head">
+          {onBack && (
+            <button type="button" className="perf-btn perf-btn-ghost no-print" onClick={onBack}>
+              <ArrowLeft size={16} /> {backLabel}
             </button>
           )}
-          <button type="button" className="portal-btn-primary" onClick={() => window.print()}>
-            <Printer size={15} />
-            Download result (PDF)
-          </button>
-        </div>
-      </div>
+          <div className="perf-detail-id">
+            <h2 className="perf-detail-name">
+              {attempt.student_name || attempt.paper_name || attempt.paper_id}
+            </h2>
+            <div className="perf-detail-meta">
+              {attempt.batch_name && (
+                <span>
+                  <Users2 size={14} /> {attempt.batch_name}
+                </span>
+              )}
+              <span>
+                <FileText size={14} /> {attempt.paper_name || attempt.paper_id || '—'}
+                {attempt.paper_level ? ` (${attempt.paper_level})` : ''}
+              </span>
+              <span>
+                <CalendarDays size={14} /> {dateText(attempt.submitted_at || attempt.started_at)}
+              </span>
+              <span>{isExam ? 'Exam' : 'Practice'}</span>
+            </div>
+          </div>
 
-      <div className="perf-detail-head">
-        <div>
-          <h1 className="perf-detail-name">{attempt.paper_name || attempt.paper_id}</h1>
-          <p className="perf-detail-meta">
-            {attempt.student_name ? `${attempt.student_name} • ` : ''}
-            {attempt.mode === 'exam' ? 'Scheduled exam' : 'Full practice test'}
-            {attempt.paper_level ? ` • ${attempt.paper_level}` : ''}
-          </p>
-        </div>
-        <span className={`portal-badge ${badge.tone}`}>
-          <span className="portal-status-dot" />
-          {badge.label}
-        </span>
-        <ScoreRing score={objScore} maximum={objMax} />
-      </div>
+          <ScoreRing
+            score={overallScore}
+            maximum={overallMax}
+            label={isProvisional ? 'Provisional' : 'Overall'}
+          />
 
-      <nav className="perf-tabs no-print" aria-label="Result modules">
-        {[
-          { key: 'overview', label: 'Overview' },
-          ...moduleBreakdowns.map((mod) => ({ key: mod.key, label: mod.short })),
-          ...(hasWritingModule ? [{ key: 'writing', label: 'Writing' }] : []),
-          ...(staff || hasSpeakingScore ? [{ key: 'speaking', label: 'Speaking' }] : []),
-        ].map((item) => (
+          <div className="perf-head-actions no-print">
+            {allowReview && attempt?.id && attempt?.status !== 'in_progress' && (
+              <button
+                type="button"
+                className="perf-btn perf-btn-primary"
+                onClick={() => setReviewing(true)}
+              >
+                Review paper
+              </button>
+            )}
+            <button
+              type="button"
+              className="perf-btn perf-btn-primary"
+              onClick={() => window.print()}
+            >
+              <Printer size={15} /> Download / Print PDF
+            </button>
+            <button
+              type="button"
+              className="perf-btn perf-btn-ghost"
+              onClick={() =>
+                completeReport({
+                  attempt,
+                  moduleBreakdowns,
+                  writingDetails,
+                  speakingData,
+                  overallScore,
+                  overallMax,
+                })
+              }
+            >
+              <Download size={15} /> Text report
+            </button>
+          </div>
+        </div>
+
+        <div className="perf-modcards">
+          {visibleModules.map(({ key, label }) => {
+            const Icon = MODULE_ICON[key];
+            const objMod = modMap[key];
+            const isWriting = key === 'writing';
+            const isSpeaking = key === 'speaking';
+            const hasData = isWriting
+              ? hasWritingModule
+              : isSpeaking
+                ? hasSpeakingScore
+                : Boolean(objMod);
+
+            let valueText = 'Not attempted';
+            if (isWriting) {
+              valueText = hasWritingScore
+                ? `${attempt.writing_score}/${attempt.writing_max ?? 25}`
+                : hasWritingModule
+                  ? 'Pending'
+                  : 'Not attempted';
+            } else if (isSpeaking) {
+              valueText = hasSpeakingScore
+                ? `${speakingData.score}/${speakingData.maxScore ?? 25}`
+                : 'Pending';
+            } else if (objMod) {
+              valueText =
+                objMod.obtained !== null && objMod.max !== null
+                  ? `${objMod.obtained}/${objMod.max}`
+                  : 'Recorded';
+            }
+
+            const objPct = objMod ? percentage(objMod.obtained, objMod.max) : null;
+
+            return (
+              <div
+                className={`perf-modcard${hasData ? '' : ' is-empty'}`}
+                data-module={key}
+                key={key}
+              >
+                <div className="perf-modcard-head">
+                  <Icon size={14} /> {label}
+                </div>
+                <div className="perf-modcard-value">{valueText}</div>
+                <div className="perf-modcard-foot">
+                  {!isWriting && !isSpeaking && objPct !== null && (
+                    <span>{Math.round(objPct)}% correct</span>
+                  )}
+                  {isWriting && hasWritingModule && (
+                    <StatusBadge
+                      status={hasWritingScore ? 'evaluated' : 'pending'}
+                      evaluatedAt={attempt.graded_at || attempt.submitted_at}
+                      showDate
+                    />
+                  )}
+                  {isWriting && staff && hasWritingModule && (
+                    <button
+                      type="button"
+                      className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
+                      onClick={() => setTab('writing')}
+                    >
+                      <PenLine size={13} /> Edit
+                    </button>
+                  )}
+                  {isSpeaking && (
+                    <StatusBadge
+                      status={hasSpeakingScore ? 'evaluated' : 'pending'}
+                      evaluatedAt={speakingData?.gradedAt}
+                      showDate
+                    />
+                  )}
+                  {isSpeaking && staff && attempt?.id && (
+                    <button
+                      type="button"
+                      className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
+                      onClick={() => setTab('speaking')}
+                    >
+                      {hasSpeakingScore ? <PenLine size={13} /> : <Mic size={13} />}{' '}
+                      {hasSpeakingScore ? 'Edit' : 'Add speaking mark'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="perf-tabs no-print" role="tablist" aria-label="Result modules">
           <button
             type="button"
-            key={item.key}
-            className={tab === item.key ? 'active' : ''}
-            aria-current={tab === item.key ? 'page' : undefined}
-            onClick={() => setTab(item.key)}
+            role="tab"
+            className={`perf-tab${tab === 'overview' ? ' is-active' : ''}`}
+            aria-selected={tab === 'overview'}
+            onClick={() => setTab('overview')}
           >
-            {item.label}
+            <BarChart3 size={15} /> Overview
           </button>
-        ))}
-      </nav>
-      {tab !== 'overview' &&
-        !moduleBreakdowns.some((mod) => mod.key === tab) &&
-        !(tab === 'writing' && hasWritingModule) &&
-        !(tab === 'speaking' && (staff || hasSpeakingScore)) && (
-          <div className="perf-ph-empty">
-            <strong>No saved results for this module</strong>
-          </div>
-        )}
-      <div className="perf-metrics result-overview" hidden={tab !== 'overview'}>
-        <div className="perf-metric">
-          <div className="portal-user-sub">Total Objective Score</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: 6 }}>
-            {objScore} / {objMax}
-          </div>
-          {moduleBreakdowns.length > 0 && (
-            <div
-              style={{
-                fontSize: '0.78rem',
-                color: 'var(--text-secondary)',
-                marginTop: 6,
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '4px 10px',
-              }}
-            >
-              {moduleBreakdowns.map((m) => (
-                <span key={m.key}>
-                  <strong>{m.short}:</strong> {m.obtained ?? 0}/{m.max ?? 0}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="perf-metric">
-          <div className="portal-user-sub">Writing Score</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: 6 }}>
-            {hasWritingScore
-              ? `${attempt.writing_score} / ${attempt.writing_max ?? 0}`
-              : hasWritingModule
-                ? 'Pending'
-                : 'Not included'}
-          </div>
-          {staff && hasWritingModule && (
-            <div style={{ marginTop: 8 }}>
+          {visibleModules.map(({ key, label }) => {
+            const Icon = MODULE_ICON[key];
+            const hasModule =
+              key === 'writing'
+                ? hasWritingModule
+                : key === 'speaking'
+                  ? staff || hasSpeakingScore
+                  : Boolean(modMap[key]);
+            return (
               <button
                 type="button"
-                className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
-                onClick={() => {
-                  setEditingWriting(true);
-                  setTab('writing');
-                }}
+                role="tab"
+                key={key}
+                data-module={key}
+                className={`perf-tab${tab === key ? ' is-active' : ''}`}
+                aria-selected={tab === key}
+                disabled={!hasModule}
+                onClick={() => setTab(key)}
               >
-                <PenLine size={13} /> Edit
+                <Icon size={15} /> {label}
               </button>
-            </div>
-          )}
-          {writingQuestionMarks.length > 0 && (
-            <div
-              style={{
-                fontSize: '0.78rem',
-                color: 'var(--text-secondary)',
-                marginTop: 6,
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '4px 10px',
-              }}
-            >
-              {writingQuestionMarks.map((qm, idx) => (
-                <span key={qm.id || idx}>
-                  <strong>{qm.label || `Q.${idx + 1}`}:</strong> {qm.score}/{qm.maxScore}
-                </span>
-              ))}
-            </div>
-          )}
+            );
+          })}
         </div>
-        {(staff || hasSpeakingScore) && (
-          <div className="perf-metric">
-            <div className="portal-user-sub">Speaking</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: 6 }}>
-              {hasSpeakingScore
-                ? `${speakingData.score} / ${speakingData.maxScore ?? 25}`
-                : 'Pending'}
-            </div>
-            <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className={`perf-status-badge ${hasSpeakingScore ? 'is-evaluated' : 'is-pending'}`}>
-                {hasSpeakingScore ? 'Teacher evaluated' : 'Pending evaluation'}
-              </span>
-              {staff && (
-                <button
-                  type="button"
-                  className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
-                  onClick={() => setTab('speaking')}
-                >
-                  {hasSpeakingScore ? <PenLine size={13} /> : <Mic size={13} />}{' '}
-                  {hasSpeakingScore ? 'Edit' : 'Add speaking mark'}
-                </button>
-              )}
-            </div>
+
+        {loadingBundle && (
+          <div className="perf-section">
+            <p className="perf-chart-note">Loading question-by-question answer breakdown…</p>
           </div>
         )}
-        <div className="perf-metric">
-          <div className="portal-user-sub">Timestamps, Time Taken &amp; Warnings</div>
-          <div style={{ fontSize: '0.82rem', fontWeight: 600, marginTop: 6 }}>
-            Started: {formatDateTime(attempt.started_at)}
-          </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 2 }}>
-            Submitted: {formatDateTime(attempt.submitted_at)}
-          </div>
-          <div
-            style={{
-              fontSize: '0.82rem',
-              color: 'var(--accent-blue)',
-              fontWeight: 600,
-              marginTop: 2,
-            }}
-          >
-            Time taken: {timeTaken}
-          </div>
-          <div
-            style={{
-              fontSize: '0.82rem',
-              color:
-                Number(attempt.warning_count || 0) > 0
-                  ? 'var(--color-danger)'
-                  : 'var(--color-text-secondary)',
-              fontWeight: 600,
-              marginTop: 2,
-            }}
-          >
-            Warnings: {Number(attempt.warning_count || 0)}
-          </div>
-        </div>
-      </div>
 
-      {loadingBundle && (
-        <div
-          className="portal-section-card"
-          style={{ color: 'var(--text-muted)', marginBottom: 16 }}
-        >
-          Loading question-by-question answer breakdown...
-        </div>
-      )}
+        {tab === 'overview' && (
+          <ResultOverview
+            attempt={attempt}
+            moduleBreakdowns={moduleBreakdowns}
+            hasWritingScore={hasWritingScore}
+            hasSpeakingScore={hasSpeakingScore}
+            speakingData={speakingData}
+            timeTaken={timeTaken}
+          />
+        )}
 
-      {moduleBreakdowns.map((mod) => (
-        <div
-          key={mod.key}
-          hidden={tab !== mod.key}
-          className="portal-section-card result-module"
-          style={{ marginBottom: 16 }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12,
-              flexWrap: 'wrap',
-              gap: 8,
-            }}
-          >
-            <h2 className="portal-section-title" style={{ margin: 0 }}>
-              {mod.label} — Attempted Answers
-            </h2>
-            {mod.max !== null && (
-              <span className="portal-pill">
-                Total: {mod.obtained ?? 0} / {mod.max}
-              </span>
-            )}
-          </div>
-
-          {mod.rows.length === 0 ? (
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-              No questions recorded for this module.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <div className="portal-separated-wrap">
-                <table className="portal-separated-table" style={{ fontSize: '0.84rem' }}>
-                  <thead>
-                    <tr>
-                      <th style={{ width: 64 }}>Q#</th>
-                      <th>Question</th>
-                      <th>Given Answer</th>
-                      <th>Correct Answer</th>
-                      <th style={{ width: 110 }}>Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {mod.rows.map((row) => {
-                      const isEmpty = !row.student || String(row.student).trim() === '';
-                      const statusLabel =
-                        row.ok === true
-                          ? 'Correct'
-                          : isEmpty
-                            ? 'Empty'
-                            : row.ok === false
-                              ? 'Incorrect'
-                              : 'Recorded';
-                      const statusTone =
-                        row.ok === true
-                          ? 'green'
-                          : isEmpty
-                            ? 'gray'
-                            : row.ok === false
-                              ? 'red'
-                              : 'indigo';
-                      return (
-                        <tr key={`${mod.key}-${row.q}`}>
-                          <td style={{ fontWeight: 700 }}>Q{row.q}</td>
-                          <td style={{ color: 'var(--text-secondary)', maxWidth: 320 }}>
-                            {row.questionText || '-'}
-                          </td>
-                          <td
-                            style={{
-                              fontWeight: 600,
-                              color: isEmpty ? 'var(--color-text-tertiary)' : 'var(--color-text)',
-                            }}
-                          >
-                            {isEmpty ? <em>Empty</em> : row.student}
-                          </td>
-                          <td style={{ fontWeight: 600, color: 'var(--color-success)' }}>
-                            {row.correct || '-'}
-                          </td>
-                          <td>
-                            <span className={`portal-badge ${statusTone}`}>
-                              <span className="portal-status-dot" />
-                              {statusLabel}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      ))}
-
-      {hasWritingModule && (
-        <div className="portal-section-card result-module" hidden={tab !== 'writing'}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12,
-              flexWrap: 'wrap',
-              gap: 8,
-            }}
-          >
-            <h2 className="portal-section-title" style={{ margin: 0 }}>
-              Writing (Schreiben)
-            </h2>
-            <span className={`portal-badge ${hasWritingScore ? 'green' : 'amber'}`}>
-              <span className="portal-status-dot" />
-              {hasWritingScore
-                ? `${attempt.writing_score} / ${attempt.writing_max ?? 0}`
-                : 'Pending'}
-            </span>
-          </div>
-
-          {writingQuestionMarks.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-              {writingQuestionMarks.map((qm, idx) => (
-                <span key={qm.id || idx} className="portal-pill">
-                  {qm.label || `Q.${idx + 1}`}: {qm.score} / {qm.maxScore}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {writingDetails.formRows.length > 0 && (
-            <div style={{ marginBottom: 14, overflowX: 'auto' }}>
+        {tab === 'speaking' && (
+          <div className="perf-section">
+            <h3 className="perf-section-title">
+              Speaking detail &amp; evaluation
+              <small>
+                {attempt.paper_name || attempt.paper_id} ·{' '}
+                {dateTimeText(attempt.submitted_at || attempt.started_at)}
+              </small>
+            </h3>
+            {staff && attempt?.id ? (
+              <SpeakingMark attempt={attempt} onSaved={handleSavedMark} />
+            ) : null}
+            {!staff && (
               <div
                 style={{
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  color: 'var(--text-secondary)',
-                  textTransform: 'uppercase',
-                  marginBottom: 6,
+                  margin: '12px 0',
+                  padding: 16,
+                  background: 'var(--surface-sunk)',
+                  borderRadius: 12,
+                  border: '1px solid var(--line-soft)',
                 }}
               >
-                Form Answers (Teil 1)
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 15, fontWeight: 700 }}>Speaking Score:</span>
+                  <span
+                    className="perf-score"
+                    style={{ fontSize: 17, fontWeight: 800, color: 'var(--accent)' }}
+                  >
+                    {hasSpeakingScore
+                      ? `${speakingData.score} / ${speakingData.maxScore ?? 25}`
+                      : 'Pending evaluation'}
+                  </span>
+                  <StatusBadge
+                    status={hasSpeakingScore ? 'evaluated' : 'pending'}
+                    evaluatedAt={speakingData?.gradedAt}
+                    showDate
+                  />
+                </div>
+                {speakingData?.feedback && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 12,
+                      background: 'var(--surface)',
+                      borderRadius: 8,
+                      border: '1px solid var(--line-soft)',
+                    }}
+                  >
+                    <strong style={{ fontSize: 13 }}>Examiner Feedback:</strong>
+                    <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-soft)' }}>
+                      {speakingData.feedback}
+                    </p>
+                  </div>
+                )}
               </div>
-              <div className="portal-separated-wrap">
-                <table className="portal-separated-table" style={{ fontSize: '0.84rem' }}>
-                  <thead>
-                    <tr>
-                      <th style={{ width: 64 }}>Q#</th>
-                      <th>Field</th>
-                      <th>Given Answer</th>
-                      <th>Correct Answer</th>
-                      <th style={{ width: 110 }}>Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {writingDetails.formRows.map((row) => {
-                      const isEmpty = !row.given;
-                      const statusLabel =
-                        row.ok === true
-                          ? 'Correct'
-                          : isEmpty
-                            ? 'Empty'
-                            : row.ok === false
-                              ? 'Incorrect'
-                              : 'Recorded';
-                      const statusTone =
-                        row.ok === true
-                          ? 'green'
-                          : isEmpty
-                            ? 'gray'
-                            : row.ok === false
-                              ? 'red'
-                              : 'indigo';
-                      return (
-                        <tr key={`writing-form-${row.q}`}>
-                          <td style={{ fontWeight: 700 }}>Q{row.q}</td>
-                          <td style={{ color: 'var(--text-secondary)' }}>{row.label}</td>
-                          <td style={{ fontWeight: 600, color: isEmpty ? '#9ca3af' : '#111827' }}>
-                            {isEmpty ? <em>Empty</em> : row.given}
-                          </td>
-                          <td style={{ fontWeight: 600, color: 'var(--color-success)' }}>
-                            {row.correct || '-'}
-                          </td>
-                          <td>
-                            <span className={`portal-badge ${statusTone}`}>
-                              <span className="portal-status-dot" />
-                              {statusLabel}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
+        )}
 
-          {writingDetails.freeTextTasks.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
-              {writingDetails.freeTextTasks.map((task) => (
-                <div
-                  key={task.id}
-                  style={{
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: 10,
-                    padding: '12px 14px',
-                  }}
+        {tab === 'writing' && (
+          <>
+            <div className="perf-section">
+              <h3 className="perf-section-title">
+                Writing detail
+                <small>
+                  {attempt.paper_name || attempt.paper_id} ·{' '}
+                  {dateTimeText(attempt.submitted_at || attempt.started_at)}
+                </small>
+              </h3>
+              {staff && attempt?.id && <WritingMark attempt={attempt} onSaved={handleSavedMark} />}
+              <div className="perf-head-actions no-print">
+                <button
+                  type="button"
+                  className="perf-btn perf-btn-ghost"
+                  onClick={() =>
+                    exportModuleJson(
+                      'writing',
+                      {
+                        attemptId: attempt.id,
+                        writingScore: attempt.writing_score,
+                        writingMax: attempt.writing_max,
+                        writingFeedback: attempt.writing_feedback,
+                        responses: responses?.writing || null,
+                      },
+                      attempt.id
+                    )
+                  }
                 >
-                  <div
-                    style={{
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      color: 'var(--text-secondary)',
-                      marginBottom: 6,
-                    }}
-                  >
-                    {task.title}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '0.88rem',
-                      color: task.text ? 'var(--color-text)' : 'var(--color-text-tertiary)',
-                      whiteSpace: 'pre-wrap',
-                      lineHeight: 1.55,
-                    }}
-                  >
-                    {task.text || <em>Empty — no response submitted</em>}
-                  </div>
-                </div>
-              ))}
+                  <Download size={15} /> Export this module (JSON)
+                </button>
+              </div>
             </div>
-          )}
+            <WritingQuestionReview
+              writingDetails={writingDetails}
+              writingQuestionMarks={writingQuestionMarks}
+              feedback={attempt.writing_feedback}
+            />
+          </>
+        )}
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>Teacher Writing Feedback</div>
-            {staff && !editingWriting && (
-              <button
-                type="button"
-                className="perf-btn perf-btn-ghost perf-modcard-edit no-print"
-                onClick={() => setEditingWriting(true)}
-              >
-                <PenLine size={13} /> Edit
-              </button>
-            )}
-          </div>
-          {editingWriting && staff ? (
-            <form onSubmit={handleSaveWriting} className="no-print" style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {writingError && <p role="alert" style={{ color: 'var(--color-danger)', margin: 0 }}>{writingError}</p>}
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
-                  Writing score
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    required
-                    value={writingScoreInput}
-                    onChange={(e) => setWritingScoreInput(e.target.value)}
-                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 120 }}
-                  />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
-                  Max score
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                    value={writingMaxInput}
-                    onChange={(e) => setWritingMaxInput(e.target.value)}
-                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 120 }}
-                  />
-                </label>
-              </div>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
-                Examiner feedback (optional)
-                <textarea
-                  rows={3}
-                  value={writingFeedbackInput}
-                  onChange={(e) => setWritingFeedbackInput(e.target.value)}
-                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)' }}
-                />
-              </label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="submit" className="portal-btn-primary" disabled={writingSaving}>
-                  {writingSaving ? 'Saving…' : 'Save writing mark'}
-                </button>
-                <button type="button" className="portal-btn-outline" onClick={() => setEditingWriting(false)}>
-                  Cancel
+        {activeObjective && (
+          <>
+            <div className="perf-section">
+              <h3 className="perf-section-title">
+                {activeObjective.short} detail
+                <small>
+                  {attempt.paper_name || attempt.paper_id} ·{' '}
+                  {dateTimeText(attempt.submitted_at || attempt.started_at)}
+                </small>
+              </h3>
+              <div className="perf-head-actions no-print">
+                <button
+                  type="button"
+                  className="perf-btn perf-btn-ghost"
+                  onClick={() =>
+                    exportModuleJson(
+                      activeObjective.key,
+                      {
+                        attemptId: attempt.id,
+                        obtained: activeObjective.obtained,
+                        max: activeObjective.max,
+                        rows: activeObjective.rows,
+                      },
+                      attempt.id
+                    )
+                  }
+                >
+                  <Download size={15} /> Export this module (JSON)
                 </button>
               </div>
-            </form>
-          ) : (
-            <p
-              style={{
-                margin: 0,
-                color: attempt.writing_feedback ? '#111827' : '#6b7280',
-                fontSize: '0.9rem',
-              }}
-            >
-              {attempt.writing_feedback ||
-                'Pending — writing evaluation will be updated after teacher review.'}
-            </p>
-          )}
-        </div>
-      )}
-
-      {(staff || hasSpeakingScore) && (
-        <div
-          hidden={tab !== 'speaking'}
-          className="portal-section-card result-module"
-          style={{ marginBottom: 16 }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12,
-              flexWrap: 'wrap',
-              gap: 8,
-            }}
-          >
-            <h2 className="portal-section-title" style={{ margin: 0 }}>
-              Speaking detail &amp; evaluation
-            </h2>
-            {hasSpeakingScore && (
-              <span className="portal-pill">
-                Score: {speakingData.score} / {speakingData.maxScore ?? 25}
-              </span>
-            )}
-          </div>
-
-          {staff ? (
-            <form onSubmit={handleSaveSpeaking} className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Speaking evaluation</div>
-                <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                  Award official speaking marks and optional examiner feedback.
-                </div>
-              </div>
-              {speakingError && <p role="alert" style={{ color: 'var(--color-danger)', margin: 0 }}>{speakingError}</p>}
-              {speakingMsg && <p role="status" style={{ color: 'var(--dark-success, #15803d)', margin: 0 }}>{speakingMsg}</p>}
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
-                  Speaking score
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    required
-                    placeholder="e.g. 18"
-                    value={speakingScoreInput}
-                    onChange={(e) => setSpeakingScoreInput(e.target.value)}
-                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 140 }}
-                  />
-                </label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
-                  Max score
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    required
-                    value={speakingMaxInput}
-                    onChange={(e) => setSpeakingMaxInput(e.target.value)}
-                    style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-color)', width: 140 }}
-                  />
-                </label>
-              </div>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.82rem', fontWeight: 600 }}>
-                Examiner feedback (optional)
-                <textarea
-                  rows={3}
-                  value={speakingFeedbackInput}
-                  onChange={(e) => setSpeakingFeedbackInput(e.target.value)}
-                  placeholder="Optional feedback on pronunciation, fluency, and interaction..."
-                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-color)' }}
-                />
-              </label>
-              <div>
-                <button type="submit" className="portal-btn-primary" disabled={speakingSaving}>
-                  {speakingSaving ? 'Saving…' : hasSpeakingScore ? 'Update speaking mark' : 'Save speaking mark'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div>
-              <div style={{ fontWeight: 600, marginBottom: 4, fontSize: '0.88rem' }}>
-                Teacher Speaking Feedback
-              </div>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                {speakingData?.feedback || 'No examiner feedback recorded.'}
-              </p>
             </div>
-          )}
-        </div>
-      )}
+            <ObjectiveQuestionReview rows={activeObjective.rows} />
+          </>
+        )}
+      </section>
     </div>
   );
 }
