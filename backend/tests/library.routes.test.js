@@ -18,7 +18,7 @@ const { pool } = await import('../src/core/config/db.js');
 const roles = ['admin', 'teacher', 'student'];
 mock.method(pool, 'query', async (sql, params) => {
   if (sql.includes('FROM users WHERE')) {
-    return { rows: [{ id: params[0], role: roles[params[0]], course_level: 'A1' }] };
+    return { rows: [{ id: params[0], role: roles[params[0]], status: 'approved', course_level: 'A1' }] };
   }
   if (sql.includes('FROM test_categories')) return { rows: [] };
   if (sql.includes('COUNT(*)')) return { rows: [{ all: 0 }] };

@@ -1,7 +1,14 @@
 # Development Status — BFF German CBT
 
-Last updated: 2026-12-26
+## Module 1 completed ? 2026-12-27
 
+User approved account approval and route permissions. Added requireApproved to admin, teacher, student, library and notifications route groups, preserving existing sessions/attempts guards and auth account access. Updated approved-user HTTP fixtures and added real HTTP tests with mocked account state for all roles, both prefixes and seven route groups, including approval changes with an unchanged token. npm.cmd --prefix German_Test_Center/backend test passes 42/42. Live database/browser acceptance remains open. No database or IELTS edits. Await approval before Module 2.
+
+
+Last updated: 2026-12-27
+
+- **Categories page UI alignment:** Rebuilt `frontend/src/pages/admin/CategoriesPage.jsx` using the shared `DirectoryUI` (`.ud` card, `DirectoryTabs` per CEFR level, `DirectorySearch`, `.ud-table` with portaled `RowMenu`, `Pagination`, and `Modal` dialogs for Add/Rename/Delete/Assign tests) and added `@media (max-width: 640px)` responsive rules in `frontend/src/shared/styles/directory.css`.
+- **Batch service `payload is not defined` fix:** Removed 6 stray `payload.schedule` blocks from `createNewBatch`, `addBatchSchedule`, `removeBatchSchedule`, `assignMemberInClient`, `updateMemberCourses`, and `removeBatchMemberById` in `backend/src/features/batches/services/batches.service.js` (keeping only the legitimate block in `updateExistingBatch`). Backend tests (`40/40`) pass.
 - **Results detail & reusable components (Admin, Teacher, Student):** Refactored `frontend/src/pages/results/components/ResultDetail.jsx` to match the IELTS `ResultDetail` architecture and UI using reusable components (`frontend/src/pages/results/constants.js`, `ScoreBadges.jsx`, `ResultOverview.jsx` with `recharts` module bar chart, correct/incorrect donut, and weakest sections, `MarkingPanel.jsx` for Writing/Speaking evaluation, `QuestionReview.jsx`, and `utils/resultReports.js` for `Download / Print PDF`, `Text report`, and per-module JSON export). Preserved German raw/percentage scoring (`X/Y` and `%`), `Grammar` module, question-level writing marks, `Review paper`, and existing APIs. Updated `ExamResultsPage.jsx` to pass the session/paper title as `backLabel`. Production build (`50.82s`) and `examFlow.test.mjs` (`5/5`) pass; `grading.test.mjs` remains at the `5/13` content-drift baseline; live multi-role browser checks remain open.
 - **Exam Sessions batches pagination:** Added client-side pagination (default `25` rows per page, editable `25 / 50 / 100` via `Pagination` from `DirectoryUI.jsx`) to `frontend/src/pages/sessions/components/SessionBatches.jsx`, resetting to page 1 on search changes.
 - **Admin Users UI polish:** Updated the `Export CSV` button in `frontend/src/pages/users/UsersPage.jsx` to match the IELTS `Export to Excel` soft-filled button style (`.ud-secondary-btn` in `directory.css` with `FileSpreadsheet` icon, preserving CSV export) and made the `All / Pending / Students / Teachers / Admins` `DirectoryTabs` bar sticky below the 62px topbar (`.ud-tabs.is-sticky` via `sticky` prop on `DirectoryTabs` in `DirectoryUI.jsx`).

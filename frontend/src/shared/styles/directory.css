@@ -796,3 +796,46 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+@media (max-width: 640px) {
+  .ud {
+    border-radius: 14px;
+  }
+
+  .ud-head {
+    padding: 16px 16px 12px;
+  }
+
+  .ud-tabs {
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ud-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ud-tab {
+    flex-shrink: 0;
+  }
+
+  .ud-filters {
+    padding: 12px 16px;
+  }
+
+  .ud-search {
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .ud-table th,
+  .ud-row td {
+    padding: 12px 16px;
+  }
+
+  .ud-pager {
+    padding: 12px 16px;
+  }
+}

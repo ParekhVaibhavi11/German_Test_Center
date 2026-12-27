@@ -1,6 +1,6 @@
 import { asyncHandler } from '../../../core/utils/asyncHandler.js';
 import { Router } from 'express';
-import { requireAuth, requireRole } from '../../../core/middleware/authMiddleware.js';
+import { requireAuth, requireApproved, requireRole } from '../../../core/middleware/authMiddleware.js';
 import {
   listLibrary,
   listLibraryCategories,
@@ -24,7 +24,7 @@ import {
 
 const router = Router();
 
-router.use(requireAuth);
+router.use(requireAuth, requireApproved);
 
 router.get('/categories', asyncHandler(listLibraryCategories));
 router.get('/', asyncHandler(listLibrary));

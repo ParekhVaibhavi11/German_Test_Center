@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
-import { requireAuth, requireRole } from '../../../core/middleware/authMiddleware.js';
+import { requireAuth, requireApproved, requireRole } from '../../../core/middleware/authMiddleware.js';
 import {
   listUsers,
   createUser,
@@ -52,7 +52,7 @@ import { uploadMiddleware, uploadTestPackage } from '../../library/controllers/u
 const router = Router();
 const sheetUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
-router.use(requireAuth, requireRole('admin'));
+router.use(requireAuth, requireApproved, requireRole('admin'));
 
 router.get('/users', listUsers);
 router.post('/users', createUser);

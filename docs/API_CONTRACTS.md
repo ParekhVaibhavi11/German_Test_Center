@@ -1,5 +1,12 @@
 # API Contracts — BFF German CBT
 
+## Module 1 portal access ? 2026-12-27
+
+Both /api and /api/v1 enforce current approved status on admin, teacher, student, library, notifications, sessions and attempts before existing role restrictions. Missing or invalid credentials return 401. An authenticated account without approved status receives 403 with error Account pending admin approval. Approved users still require the endpoint role and resource permissions.
+
+Auth routes retain their existing contracts. Login may issue a token for account status access before approval. GET/PATCH /auth/me and POST /auth/change-password remain authenticated account operations. Verification, reset and staff OTP behavior are preserved.
+
+
 All endpoints are prefixed with `/api` and mounted in `backend/src/app.js`. JSON request/response bodies unless noted (multipart upload, binary asset stream).
 
 Auth, admin, teacher, student, session, attempt, notification and library JSON responses use `Cache-Control: no-store` under both `/api` and `/api/v1`. Reads ignore concrete validators from previously cached JSON. Authenticated library assets use private revalidation and retain ETag and Last-Modified support.

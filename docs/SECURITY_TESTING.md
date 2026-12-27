@@ -1,5 +1,14 @@
 # Security & Testing — BFF German CBT
 
+## Module 1 approval enforcement ? 2026-12-27
+
+All portal route groups require authentication and current database status approved before role checks or feature handlers. This includes admin, teacher, student, library, notifications, sessions and attempts under both /api and /api/v1. requireAuth reloads the role and status on every request, so an existing token reflects subsequent approval changes.
+
+Login and the auth account endpoints remain available for status inspection, profile maintenance, verification and password recovery. A token alone does not grant portal access. Role-specific staff login OTP remains unchanged.
+
+Verification uses approval.routes.test.js with a mocked PostgreSQL pool and real HTTP requests, plus the complete backend suite. All 42 tests pass. Live database and browser journeys remain unverified. The approval error retains the existing message for frontend compatibility.
+
+
 ## Authentication & Authorization
 - Passwords hashed with `bcryptjs`.
 - Stateless JWT auth (`jsonwebtoken`) verified by `requireAuth` in `backend/src/middleware/authMiddleware.js`.

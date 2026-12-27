@@ -47,7 +47,7 @@ Student, Teacher and Admin Profile now use the IELTS centered 960px layout and r
 
 ### Admin Portal (`pages/admin/AdminPortal.jsx`)
 - **PEOPLE:** `Users`, `Teachers`, `Students`, `Batches` (`Teachers` and `Students` reuse `UsersPage` with `initialTab`).
-- **EXAMS:** `Exam sessions` (`ExamSessionsPage`), `Test library` (`TestLibraryPage`), `Categories` (`CategoriesPage`)
+- **EXAMS:** `Exam sessions` (`ExamSessionsPage`), `Test library` (`TestLibraryPage`), `Categories` (`CategoriesPage` — uses shared `DirectoryUI` `.ud` shell, level `DirectoryTabs`, `DirectorySearch`, `.ud-table` with portaled `RowMenu`, `Pagination`, and `Modal` dialogs for create/rename/delete/assign tests)
 - **PERFORMANCE:** `Results` (`ResultsOverviewPage`), `Analysis` (`AnalysisReportPage`)
 - **PRACTICE:** `Practice history` (`PracticeHistoryPage`)
 - **ACCOUNT:** `My profile` (`ProfilePage`)
