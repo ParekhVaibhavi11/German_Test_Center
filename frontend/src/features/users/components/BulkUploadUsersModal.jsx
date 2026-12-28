@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileSpreadsheet, Info, Upload, X, XCircle } from 'lucide-react';
-import { apiRequest } from '../../../shared/api/api.js';
+import { apiRequest } from '../../../shared/api/client.js';
 
 export default function BulkUploadUsersModal({ open, branches = [], onClose, onImported }) {
   const [fileName, setFileName] = useState('');

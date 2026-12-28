@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, Eye, EyeOff, KeyRound, LogOut, Moon, Pencil } from 'lucide-react';
-import { apiClient } from '../../shared/api/apiClient.js';
+import { mutate, request } from '../../shared/api/client.js';
 import Modal from '../../components/common/Modal.jsx';
 import { CompanionSwitch } from '../../components/companion/Companion.jsx';
 import { ThemeSwitch } from '../../components/ThemeToggle.jsx';
@@ -84,7 +84,7 @@ export default function ProfilePage({ user, onUserUpdated, onLogout }) {
     setLoadError('');
     const refreshProfile = async () => {
       try {
-        const res = await apiClient.get('/auth/me');
+        const res = await request('/auth/me');
         if (active && res?.user) onUserUpdated?.(res.user);
       } catch (error) {
         if (active)
@@ -155,7 +155,7 @@ export default function ProfilePage({ user, onUserUpdated, onLogout }) {
       if (isAdmin && form.email.trim()) {
         payload.email = form.email.trim();
       }
-      const res = await apiClient.patch('/auth/me', payload);
+      const res = await mutate('/auth/me', 'PATCH', payload);
       if (res?.user) {
         onUserUpdated?.(res.user);
       }
@@ -195,7 +195,7 @@ export default function ProfilePage({ user, onUserUpdated, onLogout }) {
     passwordPending.current = true;
     setSavingPw(true);
     try {
-      const res = await apiClient.post('/auth/change-password', pwForm);
+      const res = await mutate('/auth/change-password', 'POST', pwForm);
       setPasswordOpen(false);
       setPwMsg(res?.message || 'Password updated successfully.');
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });

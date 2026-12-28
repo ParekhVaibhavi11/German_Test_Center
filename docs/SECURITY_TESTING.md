@@ -1,5 +1,16 @@
 # Security & Testing — BFF German CBT
 
+## Pre-Restructuring Baseline - 2026-12-28
+
+Recorded before structural refactoring, matching `BFF-IELTS-CBT-1` tooling conventions:
+
+- **Backend suite (`npm run test:backend`):** 54 passing tests across 12 files in `backend/tests/*.test.js` (`app.smoke.test.js`, `approval.routes.test.js`, `attempts.schema.test.js`, `auth.schema.test.js`, `batches.schema.test.js`, `library.routes.test.js`, `library.service.test.js`, `notifications.schema.test.js`, `paperValidation.test.js`, `scheduled.integration.test.js`, `serverScoring.test.js`, `sessions.schema.test.js`), plus `backend/tests/integration/*.test.js`. Note: `scheduled.integration.test.js` requires `MIGRATION_TEST_URL` for live PostgreSQL integration checks and skips otherwise.
+- **Frontend suite (`npm run test:frontend`):** 93 passing tests across 10 files (`frontend/scripts/grading.test.mjs`, `examFlow.test.mjs`, `libraryPresentation.test.mjs`, `performancePresentation.test.mjs`, and 6 `frontend/src/components/companion/*.test.js` suites), plus `frontend/src/pages/exam/tests/*.test.js`.
+- **Lint & Production Build:** Root `npm run lint` (`eslint backend frontend eslint.config.mjs`) and `npm --workspace=frontend run lint`, plus `npm run build:frontend` (`vite build`).
+- **Verified Working Functionality:**
+  - Auth & approval gating (`requireAuth`, `requireApproved`, `requireRole` across `/api` and `/api/v1`).
+  - Admin, Teacher, and Student portals, test library catalog & uploads, batch management & course assignments, scheduled exam sessions, objective server-side scoring, manual Writing/Speaking grading, practice revisions & reveals, and role-scoped notifications.
+
 ## Module 5 · Verification
 
 The PostgreSQL HTTP tests exercise fabricated scores and finality, out-of-order submissions, correction changes, attempt ownership, retries and practice reveal locks. A synthetic Chrome session verified retry and submission of only module and responses. Live accounts and full playback remain untested.

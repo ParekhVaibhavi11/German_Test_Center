@@ -9,12 +9,12 @@ const router = Router();
 router.use(requireAuth, requireApproved);
 
 router.get('/', controller.list);
-router.post('/', requireRole('admin', 'teacher'), validate(createNotificationSchema), controller.create);
+router.post('/', requireRole('admin', 'teacher'), validate({ body: createNotificationSchema.shape.body }), controller.create);
 router.post('/read-all', controller.markAllRead);
 router.post('/dismiss-all', controller.dismissAll);
-router.post('/:id/read', validate(notificationIdParamSchema), controller.markOneRead);
-router.post('/:id/dismiss', validate(notificationIdParamSchema), controller.dismissOne);
-router.post('/:id/confirm', validate(notificationIdParamSchema), controller.confirmOne);
-router.delete('/:id', requireRole('admin', 'teacher'), validate(notificationIdParamSchema), controller.remove);
+router.post('/:id/read', validate({ params: notificationIdParamSchema.shape.params }), controller.markOneRead);
+router.post('/:id/dismiss', validate({ params: notificationIdParamSchema.shape.params }), controller.dismissOne);
+router.post('/:id/confirm', validate({ params: notificationIdParamSchema.shape.params }), controller.confirmOne);
+router.delete('/:id', requireRole('admin', 'teacher'), validate({ params: notificationIdParamSchema.shape.params }), controller.remove);
 
 export default router;

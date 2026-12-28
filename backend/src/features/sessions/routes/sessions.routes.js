@@ -19,58 +19,56 @@ router.use(requireAuth, requireApproved);
 router.get(
   '/batches',
   requireRole('admin', 'teacher'),
-  validate(listBatchesQuerySchema, 'query'),
+  validate({ query: listBatchesQuerySchema }),
   controller.listBatches
 );
 
 router.get(
   '/batches/:batchId',
   requireRole('admin', 'teacher'),
-  validate(batchIdParamSchema, 'params'),
-  validate(listSessionsQuerySchema, 'query'),
+  validate({ params: batchIdParamSchema, query: listSessionsQuerySchema }),
   controller.getBatchSessions
 );
 
 router.post(
   '/',
   requireRole('admin', 'teacher'),
-  validate(createSessionSchema, 'body'),
+  validate({ body: createSessionSchema }),
   controller.createSession
 );
 
 router.patch(
   '/:sessionId/cancel',
   requireRole('admin', 'teacher'),
-  validate(sessionIdParamSchema, 'params'),
+  validate({ params: sessionIdParamSchema }),
   controller.cancelSession
 );
 
 router.patch(
   '/:sessionId',
   requireRole('admin', 'teacher'),
-  validate(sessionIdParamSchema, 'params'),
-  validate(updateSessionSchema, 'body'),
+  validate({ params: sessionIdParamSchema, body: updateSessionSchema }),
   controller.updateSession
 );
 
 router.delete(
   '/:sessionId',
   requireRole('admin', 'teacher'),
-  validate(sessionIdParamSchema, 'params'),
+  validate({ params: sessionIdParamSchema }),
   controller.deleteSession
 );
 
 router.get(
   '/:sessionId/participants',
   requireRole('admin', 'teacher'),
-  validate(sessionIdParamSchema, 'params'),
+  validate({ params: sessionIdParamSchema }),
   controller.getSessionParticipants
 );
 
 router.get(
   '/:sessionId/participants/:studentId/result',
   requireRole('admin', 'teacher'),
-  validate(sessionStudentParamSchema, 'params'),
+  validate({ params: sessionStudentParamSchema }),
   controller.getParticipantResult
 );
 

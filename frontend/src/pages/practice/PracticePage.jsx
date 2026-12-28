@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, ChevronDown, Clock } from 'lucide-react';
-import { apiRequest } from '../../shared/api/api.js';
+import { apiRequest } from '../../shared/api/client.js';
 import { DirectorySearch } from '../../components/DirectoryUI.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import { PaperCard } from './components/PaperCard.jsx';

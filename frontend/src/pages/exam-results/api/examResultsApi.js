@@ -4,8 +4,8 @@ import {
   fetchSessionParticipants,
   fetchParticipantResult,
   fetchStudentSessions,
-} from '../../../shared/api/sessions.api.js';
-import { fetchMyAttempts, fetchAttemptDetail } from '../../../shared/api/attempts.api.js';
+} from '../../sessions/api/sessionsApi.js';
+import { fetchMyAttempts, fetchAttemptDetail } from '../../exam/api/attemptsApi.js';
 
 export const normalizeSession = (session, batchName = '') => ({
   ...session,

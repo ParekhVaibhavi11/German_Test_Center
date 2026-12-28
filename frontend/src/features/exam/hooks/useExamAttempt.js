@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { startOrResumeAttempt, recordAttemptWarning } from '../../../shared/api/attempts.api.js';
+import { startOrResumeAttempt, recordAttemptWarning } from '../../../pages/exam/api/attemptsApi.js';
 
 export function useExamAttempt() {
   const [activeAttempt, setActiveAttempt] = useState(null);

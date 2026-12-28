@@ -17,6 +17,7 @@ import attemptsRoutes from './features/attempts/index.js';
 import notificationsRoutes from './features/notifications/index.js';
 
 const app = express();
+export const lifecycle = { isShuttingDown: false };
 
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigin, credentials: true }));
@@ -25,11 +26,18 @@ app.use('/api', apiCacheControl);
 app.use(express.json({ limit: '10mb' }));
 
 const healthHandler = async (_req, res) => {
+  if (lifecycle.isShuttingDown) {
+    return res.status(503).json({
+      status: 'error',
+      db: 'shutting_down',
+      message: 'Server is shutting down',
+    });
+  }
   try {
     const db = await checkDbConnection();
-    res.json({ status: 'ok', db: 'connected', timestamp: db.now });
+    return res.json({ status: 'ok', db: 'connected', timestamp: db.now });
   } catch (err) {
-    res.status(500).json({
+    return res.status(503).json({
       status: 'error',
       db: 'disconnected',
       message: env.isProduction ? 'Database unavailable' : err.message,

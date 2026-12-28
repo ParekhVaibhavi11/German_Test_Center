@@ -1,5 +1,5 @@
 import testsIndex from '../../tests/index.json';
-import { apiRequest, getAuthToken } from '../shared/api/api';
+import { apiRequest, getAuthToken } from '../shared/api/client.js';
 
 const blobUrlCache = new Map();
 export { testsIndex };

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from '../../shared/api/api.js';
+import { apiRequest } from '../../shared/api/client.js';
 import { DirectorySearch, Pagination, countText } from '../../components/DirectoryUI.jsx';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 

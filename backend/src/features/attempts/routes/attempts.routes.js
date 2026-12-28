@@ -28,9 +28,9 @@ router.post(
 router.get('/my', requireRole('student'), controller.listMyAttempts);
 router.get('/:attemptId/paper', validate({ params: attemptIdParamSchema }), controller.getAttemptPaper);
 router.get('/all', requireRole('admin', 'teacher'), controller.listAllAttempts);
-router.get('/history', validate(historyQuerySchema, 'query'), controller.getHistory);
-router.get('/analysis', validate(analysisQuerySchema, 'query'), controller.getAnalysis);
-router.get('/exam-trend', validate(analysisQuerySchema, 'query'), controller.getExamTrend);
+router.get('/history', validate({ query: historyQuerySchema }), controller.getHistory);
+router.get('/analysis', validate({ query: analysisQuerySchema }), controller.getAnalysis);
+router.get('/exam-trend', validate({ query: analysisQuerySchema }), controller.getExamTrend);
 router.get(
   '/review/queue',
   requireRole('teacher', 'admin'),
@@ -38,33 +38,30 @@ router.get(
 );
 router.get(
   '/:attemptId',
-  validate(attemptIdParamSchema, 'params'),
+  validate({ params: attemptIdParamSchema }),
   controller.getAttempt
 );
 router.post(
   '/:attemptId/warning',
-  validate(attemptIdParamSchema, 'params'),
-  validate(recordWarningSchema, 'body'),
+  validate({ params: attemptIdParamSchema, body: recordWarningSchema }),
   controller.recordWarning
 );
 router.patch(
   '/:attemptId/grade-writing',
   requireRole('teacher', 'admin'),
-  validate(attemptIdParamSchema, 'params'),
-  validate(gradeWritingSchema, 'body'),
+  validate({ params: attemptIdParamSchema, body: gradeWritingSchema }),
   controller.gradeWriting
 );
 router.patch(
   '/:attemptId/grade-speaking',
   requireRole('teacher', 'admin'),
-  validate(attemptIdParamSchema, 'params'),
-  validate(gradeSpeakingSchema, 'body'),
+  validate({ params: attemptIdParamSchema, body: gradeSpeakingSchema }),
   controller.gradeSpeaking
 );
 router.get(
   '/:attemptId/revision',
   requireRole('student'),
-  validate(attemptIdParamSchema, 'params'),
+  validate({ params: attemptIdParamSchema }),
   controller.getRevision
 );
 router.post(

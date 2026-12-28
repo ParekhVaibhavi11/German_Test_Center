@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { apiRequest } from '../shared/api/api.js';
-import { fetchAttemptsHistory } from '../shared/api/attempts.api.js';
-import { fetchSessionBatches } from '../shared/api/sessions.api.js';
-import { batchesApi } from '../features/batches/api/batches.api.js';
+import { apiRequest } from '../shared/api/client.js';
+import { fetchAttemptsHistory } from '../pages/exam/api/attemptsApi.js';
+import { fetchSessionBatches } from '../pages/sessions/api/sessionsApi.js';
+import { batchesApi } from '../pages/batches/api/batchesApi.js';
 import { groupPracticeAttempts } from '../pages/practice-history/utils/historyModel.js';
 import { useAsyncResource } from '../hooks/useAsyncResource.js';
 import { BatchPicker, StudentPicker } from './PortalBrowse.jsx';

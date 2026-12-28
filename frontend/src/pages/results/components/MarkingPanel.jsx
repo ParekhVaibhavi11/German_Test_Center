@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { gradeAttemptSpeaking, gradeAttemptWriting } from '../../../shared/api/attempts.api.js';
+import { gradeAttemptSpeaking, gradeAttemptWriting } from '../../exam/api/attemptsApi.js';
 
 export function WritingMark({ attempt, onSaved }) {
   const [score, setScore] = useState(

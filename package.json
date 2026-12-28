@@ -11,9 +11,12 @@
     "dev:backend": "npm --workspace=backend run dev",
     "dev:frontend": "npm --workspace=frontend run dev",
     "build:frontend": "npm --workspace=frontend run build",
+    "test": "npm run test:backend && npm run test:frontend",
     "test:frontend": "npm --workspace=frontend run test",
     "test:backend": "npm --workspace=backend run test",
     "test:migrations": "npm --workspace=backend run test:migrations",
+    "lint": "eslint backend frontend eslint.config.mjs",
+    "format:check": "prettier --check .",
     "seed-admin": "npm --workspace=backend run seed-admin",
     "migrate": "npm --workspace=backend run migrate",
     "seed-tests": "npm --workspace=backend run seed-tests"
@@ -21,5 +24,13 @@
   "dependencies": {
     "express-rate-limit": "^8.7.6",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2"
   }
 }

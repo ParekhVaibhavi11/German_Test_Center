@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Layers, Users2 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/api.js';
+import { apiRequest } from '../../shared/api/client.js';
 import {
   DirectorySearch,
   DirectoryTabs,

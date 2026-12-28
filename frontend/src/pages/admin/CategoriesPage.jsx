@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/api.js';
+import { apiRequest } from '../../shared/api/client.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import Modal from '../../components/common/Modal.jsx';
 import {

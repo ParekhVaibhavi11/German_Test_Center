@@ -14,7 +14,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/api.js';
+import { apiRequest } from '../../shared/api/client.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import SharedModal from '../../components/common/Modal.jsx';
 import { DirectorySearch, DirectoryTabs, Pagination } from '../../components/DirectoryUI.jsx';

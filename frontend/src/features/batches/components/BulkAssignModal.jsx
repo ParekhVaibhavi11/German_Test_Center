@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, CheckCircle2, Search, Users, X, XCircle } from 'lucide-react';
-import { batchesApi } from '../api/batches.api.js';
+import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
 
 export default function BulkAssignModal({
   open,

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Modal from '../../../components/common/Modal.jsx';
-import { apiRequest } from '../../../shared/api/api.js';
+import { apiRequest } from '../../../shared/api/client.js';
 import { ChecksBadge } from './PapersTable.jsx';
 import { audioLabel, checksOf, dateLabel, moduleLabel } from '../utils/libraryPresentation.js';
 

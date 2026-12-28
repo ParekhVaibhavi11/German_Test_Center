@@ -11,7 +11,7 @@ import {
   Pencil,
   Users,
 } from 'lucide-react';
-import { batchesApi } from '../../features/batches/api/batches.api.js';
+import { batchesApi } from './api/batchesApi.js';
 import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
 import BatchMembersTab from '../../features/batches/components/BatchMembersTab.jsx';
 import BatchCoursesTab from '../../features/batches/components/BatchCoursesTab.jsx';

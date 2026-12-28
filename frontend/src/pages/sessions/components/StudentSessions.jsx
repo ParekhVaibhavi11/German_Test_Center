@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ClipboardList, Play } from 'lucide-react';
 import SearchToolbar from '../../../components/common/SearchToolbar.jsx';
-import { fetchStudentSessions } from '../../../shared/api/sessions.api.js';
+import { fetchStudentSessions } from '../api/sessionsApi.js';
 
 function formatDateTime(value) {
   if (!value) return '-';

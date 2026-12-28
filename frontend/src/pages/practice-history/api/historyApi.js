@@ -1,4 +1,4 @@
-import { fetchAttemptDetail, fetchAttemptsHistory } from '../../../shared/api/attempts.api.js';
+import { fetchAttemptDetail, fetchAttemptsHistory } from '../../exam/api/attemptsApi.js';
 
 export function fetchPracticeHistory(studentId) {
   return fetchAttemptsHistory({

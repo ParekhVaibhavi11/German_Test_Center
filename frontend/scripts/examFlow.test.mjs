@@ -14,7 +14,7 @@ const server = await createServer({
     name: 'exam-fixtures',
     enforce: 'pre',
     resolveId(id) {
-      if (id === 'react' || /\/(testService|attempts.api)\.js$/.test(id)) return '\0exam-fixtures';
+      if (id === 'react' || /\/(testService|attemptsApi|attempts\.api)\.js$/.test(id)) return '\0exam-fixtures';
     },
     load(id) {
       if (id === '\0exam-fixtures') return `

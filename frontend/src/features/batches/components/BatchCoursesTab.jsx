@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Layers } from 'lucide-react';
-import { batchesApi } from '../api/batches.api.js';
+import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
 
 export default function BatchCoursesTab({ batch, courseLevels = [], onBatchUpdated }) {
   const [selected, setSelected] = useState(batch.enabled_levels || []);

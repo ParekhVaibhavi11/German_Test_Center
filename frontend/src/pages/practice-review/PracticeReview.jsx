@@ -15,7 +15,7 @@ import {
   fetchAttemptRevision,
   revealRevisionAnswer,
   saveAttemptRevision,
-} from '../../shared/api/attempts.api.js';
+} from '../exam/api/attemptsApi.js';
 import { blockSlots } from '../../utils/paperSlots.js';
 import { BrandMark } from '../../components/common/BrandMark.jsx';
 import { SectionMeta, hasInputBlanks } from '../exam/components/toolbar/SectionMeta.jsx';

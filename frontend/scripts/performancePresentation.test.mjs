@@ -20,7 +20,7 @@ const server = await createServer({
       enforce: 'pre',
     resolveId(id) {
       if (id === 'react') return '\0performance-react';
-        if (/shared\/api\/(sessions|attempts)\.api\.js$/.test(id)) return '\0performance-api';
+        if (/(shared\/api\/(sessions|attempts)\.api|pages\/sessions\/api\/sessionsApi|pages\/exam\/api\/attemptsApi)\.js$/.test(id)) return '\0performance-api';
       },
       load(id) {
       if (id === '\0performance-react') return `

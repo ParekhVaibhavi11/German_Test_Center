@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { batchesApi } from '../api/batches.api.js';
+import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
 import BulkAssignModal from './BulkAssignModal.jsx';
 import ConflictResolutionModal from './ConflictResolutionModal.jsx';
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CalendarClock, Plus, Trash2 } from 'lucide-react';
-import { batchesApi } from '../api/batches.api.js';
+import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
 import { scheduleSlotSchema } from '../schemas/batch.schema.js';
 import ConflictResolutionModal from './ConflictResolutionModal.jsx';
 

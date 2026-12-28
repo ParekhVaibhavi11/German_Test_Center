@@ -9,7 +9,7 @@ import {
   UserCog,
   Users2,
 } from 'lucide-react';
-import { batchesApi } from '../../features/batches/api/batches.api.js';
+import { batchesApi } from './api/batchesApi.js';
 import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
 import TeacherAssignmentsModal from '../../features/batches/components/TeacherAssignmentsModal.jsx';
 import {

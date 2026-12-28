@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { UserCog, X } from 'lucide-react';
-import { batchesApi } from '../api/batches.api.js';
+import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
 
 export default function TeacherAssignmentsModal({ batch, onClose, onChanged }) {
   const [assigned, setAssigned] = useState([]);

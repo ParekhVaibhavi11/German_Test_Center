@@ -1,5 +1,30 @@
 # Development Status — BFF German CBT
 
+## Unified Frontend HTTP Client & Feature APIs - 2026-12-28
+
+- Consolidated frontend HTTP communication into `frontend/src/shared/api/client.js` (`request`, `mutate`, `upload`, `apiFetch`, `notifyExpiredSession`, `getAuthToken`, `setAuthToken`), `frontend/src/shared/api/errorHandler.js`, and `frontend/src/shared/api/queryCache.js`, removing duplicate `api.js`, `apiClient.js` (Axios wrapper), and `requestBuffer.js`.
+- Organized feature-scoped API modules under `frontend/src/pages/` matching `BFF-IELTS-CBT-1` (`users/api/usersApi.js`, `batches/api/batchesApi.js`, `library/api/libraryApi.js`, `sessions/api/sessionsApi.js`, `exam/api/attemptsApi.js`), and updated `analysisApi.js`, `authApi.js`, `examResultsApi.js`, `historyApi.js`, and all UI callers.
+- Added unit tests in `frontend/src/shared/api/client.test.js` covering auth headers, timeouts, cancellation, `401` session expiration, and error normalization.
+
+## Validation Middleware Alignment (`attempts` & `sessions`) - 2026-12-28
+
+- Replaced all 20 positional `validate(schema, 'body'|'params'|'query')` calls in `backend/src/features/attempts/routes/attempts.routes.js` and `backend/src/features/sessions/routes/sessions.routes.js` with `validate({ body, params, query })`.
+- Added a fail-fast guard in `backend/src/core/middleware/validate.js` so calling `validate()` without `{ body, params, query }` throws at route registration time instead of silently passing invalid requests.
+- Added negative HTTP validation tests in `backend/tests/integration/regression.test.js` verifying `400 Validation failed` before any DB write across attempts and sessions endpoints.
+
+## PostgreSQL Pool, Readiness & Graceful Shutdown - 2026-12-28
+
+- Updated `backend/src/core/config/env.js` and `backend/src/core/config/db.js` to configure `max: 20` (`DB_POOL_MAX`), `idleTimeoutMillis: 30000` (`DB_IDLE_TIMEOUT_MS`), `connectionTimeoutMillis: 5000` (`DB_CONNECTION_TIMEOUT_MS`), `statement_timeout: 15000` (`DB_STATEMENT_TIMEOUT`), and `idle_in_transaction_session_timeout: 30000` (`DB_IDLE_TX_TIMEOUT`), plus `pool.on('connect')` checked-out client error listeners and structured `logger` output.
+- Updated `backend/src/app.js` (`lifecycle.isShuttingDown`, `503` readiness status on shutdown or DB unavailability) and `backend/src/server.js` (fail-fast exit on startup DB failure without listening, plus `SIGTERM`/`SIGINT`/`uncaughtException` graceful HTTP & pool drain).
+- Added pool configuration and `503` readiness tests in `backend/tests/integration/regression.test.js`. Pre-production load testing of connection capacity remains to be run against a target PostgreSQL instance.
+
+## Test, ESLint & Baseline Parity with IELTS CBT - 2026-12-28
+
+- Aligned root ESLint setup with `BFF-IELTS-CBT-1` (`eslint.config.mjs`, root `package.json` `devDependencies` for `eslint`, `@eslint/js`, `eslint-plugin-react`, `eslint-plugin-react-hooks`, `globals`, `prettier`, and root `lint` / `format:check` / `test` scripts).
+- Updated `frontend/package.json` `"test"` to run all 93 existing frontend tests (`scripts/*.test.mjs` + `src/components/companion/*.test.js`) alongside new `src/pages/exam/tests/*.test.js` regression tests.
+- Updated `backend/package.json` `"test"` to run `tests/*.test.js` and `tests/integration/*.test.js`.
+- Recorded pre-restructuring baseline in `docs/SECURITY_TESTING.md` and added regression tests in `backend/tests/integration/regression.test.js` and `frontend/src/pages/exam/tests/`.
+
 ## Test Library & Users Selection Highlight + Sticky Bulk Bar - 2026-12-28
 
 - Fixed partial-cell selection highlighting in `frontend/src/pages/library/components/PapersTable.jsx` and `frontend/src/pages/library/LibraryPage.css` by using `is-selected` (matching `UsersTable.jsx` and `directory.css`), wrapping `<div className="ud-cell-user">` inside `<td>`, and keeping `.ud-row.is-selected:hover td` uniform in `frontend/src/shared/styles/directory.css`.

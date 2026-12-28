@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { queryClient } from '../../shared/api/queryCache.js';
 import { Bell, CheckCheck, Plus, Send } from 'lucide-react';
-import { apiRequest } from '../../shared/api/api.js';
-import { clearRequestBuffer } from '../../shared/api/requestBuffer.js';
+import { apiRequest } from '../../shared/api/client.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import RefreshButton from './RefreshButton.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
@@ -108,7 +107,6 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
         <RefreshButton
           onRefresh={() => {
             queryClient.invalidateQueries();
-            clearRequestBuffer();
             onRefresh();
           }}
         />

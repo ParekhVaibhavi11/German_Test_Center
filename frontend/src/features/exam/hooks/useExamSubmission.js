@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { attemptService } from '../../../services/attemptService.js';
-import { submitAttemptModule, fetchAttemptDetail } from '../../../shared/api/attempts.api.js';
+import { submitAttemptModule, fetchAttemptDetail } from '../../../pages/exam/api/attemptsApi.js';
 
 function matchesAttempt(attempt, flow, user) {
   return Boolean(flow.attemptId && attempt?.id === flow.attemptId &&

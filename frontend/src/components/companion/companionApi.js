@@ -1,4 +1,4 @@
-import { fetchMyAttempts } from '../../shared/api/attempts.api.js';
+import { fetchMyAttempts } from '../../pages/exam/api/attemptsApi.js';
 
 // What the student has finished, and their practice bands.
 export async function loadStudy() {

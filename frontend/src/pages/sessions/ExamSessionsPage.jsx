@@ -38,7 +38,7 @@ import {
   fetchParticipantResult,
   fetchSessionBatches,
   fetchSessionParticipants,
-} from '../../shared/api/sessions.api.js';
+} from './api/sessionsApi.js';
 
 function formatDateTime(value) {
   if (!value) return 'Nothing scheduled';

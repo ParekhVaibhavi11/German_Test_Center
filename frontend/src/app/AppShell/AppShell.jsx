@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { fetchStudentSessions } from '../../shared/api/sessions.api.js';
+import { fetchStudentSessions } from '../../pages/sessions/api/sessionsApi.js';
 import Companion from '../../components/companion/Companion.jsx';
 import NotificationsPage from '../../pages/notifications/NotificationsPage.jsx';
 import AdminPortal from '../../pages/admin/AdminPortal.jsx';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { setAuthToken } from '../../../shared/api/api.js';
+import { setAuthToken } from '../../../shared/api/client.js';
 import { signupSchema } from '../../../schemas/auth.schema.js';
 import {
   completeSignupRequest,

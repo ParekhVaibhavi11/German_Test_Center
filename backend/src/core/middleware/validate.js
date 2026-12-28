@@ -1,6 +1,9 @@
 import { BadRequestError } from '../errors/AppError.js';
 
 export function validate({ body, params, query } = {}) {
+  if (!body && !params && !query) {
+    throw new Error('validate() requires an object with at least one of: body, params, query');
+  }
   return (req, _res, next) => {
     const issues = [];
 

@@ -1,6 +1,6 @@
-import { apiClient } from '../../../shared/api/apiClient.js';
+import { request } from '../../../shared/api/client.js';
 
-export function fetchExamTrend(studentId) {
+export function fetchExamTrend(studentId, options = {}) {
   const params = studentId ? { studentId } : undefined;
-  return apiClient.get('/attempts/exam-trend', { params });
+  return request('/attempts/exam-trend', { ...options, params });
 }
