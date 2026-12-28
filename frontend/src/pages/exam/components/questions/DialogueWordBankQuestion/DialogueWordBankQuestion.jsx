@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function DialogueWordBankQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const wordBank = block.wordBank || [];
@@ -84,6 +85,7 @@ export function DialogueWordBankQuestion({ block, answers = {}, setAnswer = () =
           const value = valueFor(line.q);
           return (
             <div className="dialogue-fill-row" key={line.q} id={`q-${line.q}`}>
+              <FlagButton q={line.q} />
               <span className="dialogue-fill-speaker">{line.speaker}:</span>
               <span className="dialogue-fill-sentence">
                 {line.before}

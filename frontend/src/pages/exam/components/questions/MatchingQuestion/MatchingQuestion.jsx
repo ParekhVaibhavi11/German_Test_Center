@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function MatchingQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const [picked, setPicked] = useState(null);
@@ -77,6 +78,7 @@ export function MatchingQuestion({ block, answers = {}, setAnswer = () => {} }) 
               <div className="matching-row" id={`q-${item.q}`} key={item.id}>
                 <p>
                   <strong>{item.q}.</strong> {item.text}
+                  <FlagButton q={item.q} />
                 </p>
                 <div
                   className={`matching-slot ${value ? 'filled' : ''} ${dragTarget === item.q ? 'drag-over' : ''} ${picked ? 'awaiting' : ''}`}

@@ -1,26 +1,25 @@
-import React, { useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { Flag } from 'lucide-react';
+import { ExamFlagContext } from '../questions/shared/FlagButton.jsx';
 
-export function QuestionPalette({ numbers, answers }) {
+export function QuestionPalette({
+  numbers,
+  answers,
+  flags: propFlags,
+  onToggleFlag,
+  sectionKey,
+}) {
   const [current, setCurrent] = useState(null);
-  const [flagged, setFlagged] = useState(new Set());
+  const flagCtx = useContext(ExamFlagContext);
+  const flags = propFlags || flagCtx.flags || {};
+  const toggleFlag = onToggleFlag || flagCtx.toggleFlag;
+
+  useEffect(() => {
+    setCurrent(null);
+  }, [sectionKey]);
+
   return (
     <div className="palette">
-      {current !== null && (
-        <button
-          type="button"
-          aria-pressed={flagged.has(current)}
-          onClick={() =>
-            setFlagged((previous) => {
-              const next = new Set(previous);
-              if (next.has(current)) next.delete(current);
-              else next.add(current);
-              return next;
-            })
-          }
-        >
-          Flag {current}
-        </button>
-      )}
       {numbers.map((num) => {
         const val = answers[num];
         const hasAnswer = Array.isArray(val)
@@ -28,22 +27,18 @@ export function QuestionPalette({ numbers, answers }) {
           : typeof val === 'object' && val !== null
             ? Object.values(val).some((w) => String(w).trim().length > 0)
             : Boolean(val);
+        const isFlagged = Boolean(flags[String(num)]);
         return (
           <button
             key={num}
             type="button"
-            aria-label={`Question ${num}${hasAnswer ? ', answered' : ', unanswered'}${flagged.has(num) ? ', flagged' : ''}`}
+            aria-label={`Question ${num}${hasAnswer ? ', answered' : ', unanswered'}${isFlagged ? ', flagged' : ''}`}
             aria-current={current === num ? 'step' : undefined}
-            title="Click to navigate. Right-click to flag for review."
-            className={`${hasAnswer ? 'answered' : ''} ${flagged.has(num) ? 'flagged' : ''}`}
+            title={`Question ${num}${isFlagged ? ' (Flagged for review)' : ''}${hasAnswer ? ' (Answered)' : ''}. Right-click to flag.`}
+            className={`${hasAnswer ? 'answered' : ''} ${isFlagged ? 'flagged' : ''}`.trim()}
             onContextMenu={(event) => {
               event.preventDefault();
-              setFlagged((previous) => {
-                const next = new Set(previous);
-                if (next.has(num)) next.delete(num);
-                else next.add(num);
-                return next;
-              });
+              toggleFlag?.(String(num));
             }}
             onClick={() => {
               setCurrent(num);
@@ -56,6 +51,15 @@ export function QuestionPalette({ numbers, answers }) {
             }}
           >
             <span>{num}</span>
+            {isFlagged && (
+              <span className="palette-flag-indicator" aria-label="Flagged for review">
+                <Flag
+                  size={10}
+                  color="var(--color-danger, #dc2626)"
+                  fill="var(--color-danger, #dc2626)"
+                />
+              </span>
+            )}
           </button>
         );
       })}

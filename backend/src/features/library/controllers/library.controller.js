@@ -37,9 +37,28 @@ export async function getPaperDetails(req, res) {
   }
 }
 
+// Shared guard: JSON and metadata edits are only permitted on draft papers.
+async function requireDraftPaper(id, db = pool) {
+  const { rows } = await db.query('SELECT id, name, status FROM test_papers WHERE id = $1', [id]);
+  if (rows.length === 0) {
+    return { errorStatus: 404, error: 'Test paper not found' };
+  }
+  if (rows[0].status !== 'draft') {
+    return {
+      errorStatus: 409,
+      error: 'Published and archived tests are immutable. Use question corrections or create a new draft version.',
+    };
+  }
+  return { paper: rows[0] };
+}
+
 export async function updateDraftPaper(req, res) {
   try {
     const { id } = req.params;
+    const guard = await requireDraftPaper(id);
+    if (guard.error) {
+      return res.status(guard.errorStatus).json({ error: guard.error });
+    }
     const { name, level, category_id } = req.body;
     const { rows } = await pool.query(
       `UPDATE test_papers
@@ -51,9 +70,6 @@ export async function updateDraftPaper(req, res) {
        RETURNING *`,
       [name?.trim() || null, level || null, category_id ? Number(category_id) : null, id]
     );
-    if (rows.length === 0) {
-      return res.status(400).json({ error: 'Only draft papers can be edited' });
-    }
     return res.json({ paper: rows[0] });
   } catch (err) {
     console.error('Update draft paper error:', err);
@@ -68,14 +84,11 @@ export async function updatePaperDurations(req, res) {
     if (!durations || typeof durations !== 'object') {
       return res.status(400).json({ error: 'durations object is required' });
     }
-    const { rows } = await pool.query(
-      'SELECT id, name FROM test_papers WHERE id = $1',
-      [id]
-    );
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Test paper not found' });
+    const guard = await requireDraftPaper(id);
+    if (guard.error) {
+      return res.status(guard.errorStatus).json({ error: guard.error });
     }
-    const dirPath = await resolvePaperDir(id, rows[0].name || '');
+    const dirPath = await resolvePaperDir(id, guard.paper.name || '');
     const updated = await updatePackageDurations(dirPath, durations);
     await pool.query('UPDATE test_papers SET updated_at = NOW() WHERE id = $1', [id]);
     return res.json({ durations: updated });
@@ -120,6 +133,7 @@ export async function publishPaper(req, res) {
     const { rows } = await pool.query(
       `UPDATE test_papers
        SET status = 'published',
+           published_at = COALESCE(published_at, NOW()),
            package_hash = $1,
            validation = $2,
            updated_at = NOW()
@@ -137,14 +151,16 @@ export async function publishPaper(req, res) {
 export async function unpublishPaper(req, res) {
   try {
     const { id } = req.params;
-    const { rows } = await pool.query(
-      `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
-      [id]
-    );
-    if (rows.length === 0) {
+    const { rows: existing } = await pool.query('SELECT id, status FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) {
       return res.status(404).json({ error: 'Test paper not found' });
     }
-    return res.json({ paper: rows[0] });
+    if (existing[0].status !== 'draft') {
+      return res.status(409).json({
+        error: 'Published and archived papers cannot be reverted to draft. Archive and create a new version instead.',
+      });
+    }
+    return res.json({ paper: existing[0] });
   } catch (err) {
     console.error('Unpublish paper error:', err);
     return res.status(500).json({ error: 'Failed to unpublish test paper' });
@@ -158,8 +174,13 @@ export async function getModuleQuestions(req, res) {
 export async function updateModuleQuestion(req, res) {
   try {
     const { id, module, questionId } = req.params;
+    const guard = await requireDraftPaper(id);
+    if (guard.error) {
+      return res.status(guard.errorStatus).json({ error: guard.error });
+    }
     const { updatedQuestion, updatedAnswer } = req.body;
-    const modDir = path.join(TESTS_ROOT, id, module);
+    const baseDir = await resolvePaperDir(id, guard.paper.name || '');
+    const modDir = path.join(baseDir, module);
     const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
     const qPath = path.join(modDir, qFile);
     const aPath = path.join(modDir, 'answers.json');
@@ -195,7 +216,7 @@ export async function updateModuleQuestion(req, res) {
 
     const packageHash = await computePackageHash(baseDir);
     await pool.query(
-      `UPDATE test_papers SET package_hash = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE test_papers SET package_hash = $1, updated_at = NOW() WHERE id = $2 AND status = 'draft'`,
       [packageHash, id]
     );
 
@@ -242,7 +263,7 @@ export async function bulkLibraryAction(req, res) {
 
     for (const id of uniqueIds) {
       try {
-        const { rows: existing } = await pool.query('SELECT id, name FROM test_papers WHERE id = $1', [id]);
+        const { rows: existing } = await pool.query('SELECT id, name, status FROM test_papers WHERE id = $1', [id]);
         if (existing.length === 0) {
           failed.push({ id, error: 'Test paper not found' });
           continue;
@@ -259,18 +280,18 @@ export async function bulkLibraryAction(req, res) {
           const packageHash = await computePackageHash(dirPath);
           const { rows } = await pool.query(
             `UPDATE test_papers
-             SET status = 'published', package_hash = $1, validation = $2, updated_at = NOW()
+             SET status = 'published', published_at = COALESCE(published_at, NOW()), package_hash = $1, validation = $2, updated_at = NOW()
              WHERE id = $3
              RETURNING *`,
             [packageHash, JSON.stringify(validation), id]
           );
           succeeded.push(rows[0]);
         } else if (action === 'unpublish') {
-          const { rows } = await pool.query(
-            `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
-            [id]
-          );
-          succeeded.push(rows[0]);
+          if (paper.status !== 'draft') {
+            failed.push({ id, error: 'Published and archived papers cannot be reverted to draft' });
+            continue;
+          }
+          succeeded.push(paper);
         } else if (action === 'archive') {
           const { rows } = await pool.query(
             `UPDATE test_papers SET status = 'archived', updated_at = NOW() WHERE id = $1 RETURNING *`,
@@ -278,10 +299,14 @@ export async function bulkLibraryAction(req, res) {
           );
           succeeded.push(rows[0]);
         } else if (action === 'update_durations') {
+          if (paper.status !== 'draft') {
+            failed.push({ id, error: 'Only draft papers can have durations edited' });
+            continue;
+          }
           const dirPath = await resolvePaperDir(id, paper.name || '');
           await updatePackageDurations(dirPath, durations);
           const { rows } = await pool.query(
-            `UPDATE test_papers SET updated_at = NOW() WHERE id = $1 RETURNING *`,
+            `UPDATE test_papers SET updated_at = NOW() WHERE id = $1 AND status = 'draft' RETURNING *`,
             [id]
           );
           succeeded.push(rows[0]);
@@ -364,9 +389,12 @@ export async function streamPaperAsset(req, res) {
 export async function updateModuleSection(req, res) {
   try {
     const { id, module } = req.params;
+    const guard = await requireDraftPaper(id);
+    if (guard.error) {
+      return res.status(guard.errorStatus).json({ error: guard.error });
+    }
     const { action, sectionIndex, sectionData } = req.body;
-    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
-    const baseDir = await resolvePaperDir(id, existing[0]?.name || '');
+    const baseDir = await resolvePaperDir(id, guard.paper.name || '');
     const modDir = path.join(baseDir, module);
     const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
     const qPath = path.join(modDir, qFile);
@@ -382,7 +410,7 @@ export async function updateModuleSection(req, res) {
     }
 
     const packageHash = await computePackageHash(baseDir);
-    await pool.query('UPDATE test_papers SET package_hash = $1, updated_at = NOW() WHERE id = $2', [
+    await pool.query("UPDATE test_papers SET package_hash = $1, updated_at = NOW() WHERE id = $2 AND status = 'draft'", [
       packageHash,
       id,
     ]);

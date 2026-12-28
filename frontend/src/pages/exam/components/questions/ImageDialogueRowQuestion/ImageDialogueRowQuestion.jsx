@@ -1,4 +1,5 @@
 import React from 'react';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function ImageDialogueRowQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const rows = block.rows || [];
@@ -32,6 +33,7 @@ export function ImageDialogueRowQuestion({ block, answers = {}, setAnswer = () =
               return (
                 <div className="image-dialogue-input-line" key={line.q} id={`q-${line.q}`}>
                   <span className="image-dialogue-qnum">{line.q}.</span>
+                  <FlagButton q={line.q} />
                   {before && <span className="image-dialogue-text-before">{before}</span>}
                   <input
                     type="text"

@@ -154,6 +154,7 @@ export function useUsersList({ refreshKey, initialTab = 'all', initialBatchId = 
 
   return {
     users,
+    setUsers,
     counts,
     onlineCount,
     pagination,

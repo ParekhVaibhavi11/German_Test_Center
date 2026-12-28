@@ -8,6 +8,8 @@ import ModuleDurationsEditor, {
   sumDurations,
 } from '../library/components/ModuleDurationsEditor.jsx';
 
+const MIN_SCHEDULE_LEAD_MS = 15 * 60 * 1000;
+
 function toLocalDateTimeInput(value) {
   if (!value) return '';
   const d = new Date(value);
@@ -116,6 +118,18 @@ export default function ScheduleExamModal({
 
     if (!startTime) {
       setError('Please select a start date and time.');
+      return;
+    }
+
+    const startMs = new Date(startTime).getTime();
+    const initialStartInput = toLocalDateTimeInput(initialSession?.start_time);
+    const startChanged = !isEdit || startTime !== initialStartInput;
+    if (Number.isNaN(startMs)) {
+      setError('Please select a valid start date and time.');
+      return;
+    }
+    if (startChanged && startMs < Date.now() + MIN_SCHEDULE_LEAD_MS) {
+      setError('Start time must be at least 15 minutes from now (cannot schedule in the past).');
       return;
     }
 
@@ -328,10 +342,14 @@ export default function ScheduleExamModal({
             <input
               type="datetime-local"
               className="portal-input"
+              min={toLocalDateTimeInput(Date.now() + MIN_SCHEDULE_LEAD_MS)}
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
               required
             />
+            <span style={{ fontSize: '0.75rem', fontWeight: 400, color: 'var(--text-muted, #64748b)' }}>
+              Must be at least 15 minutes from now.
+            </span>
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600, minWidth: 0 }}>
             Length (minutes)

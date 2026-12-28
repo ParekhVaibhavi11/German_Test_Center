@@ -1,8 +1,19 @@
-import { ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
 import { resolvePaperDir, updatePackageDurations } from '../../library/services/packageUtils.js';
 import * as repo from '../repositories/sessions.repository.js';
+
+const MIN_SCHEDULE_LEAD_MS = 15 * 60 * 1000;
+
+function assertValidScheduleStart(startDate) {
+  if (!(startDate instanceof Date) || Number.isNaN(startDate.getTime())) {
+    throw new BadRequestError('Valid start date and time is required');
+  }
+  if (startDate.getTime() < Date.now() + MIN_SCHEDULE_LEAD_MS) {
+    throw new BadRequestError('Start time must be at least 15 minutes from now');
+  }
+}
 
 export async function listBatchesForUser(user, query = {}) {
   const { search, page, limit, offset, isPaged } = parseListParams(query);
@@ -107,6 +118,7 @@ export async function scheduleExamSession(user, payload) {
   }
 
   const startDate = new Date(payload.startTime);
+  assertValidScheduleStart(startDate);
   const endDate = new Date(startDate.getTime() + payload.durationMinutes * 60 * 1000);
 
   const session = await repo.insertSession({
@@ -164,6 +176,10 @@ export async function updateExamSession(user, sessionId, payload) {
   }
 
   const startDate = new Date(payload.startTime);
+  const existingStartMs = existing.start_time ? new Date(existing.start_time).getTime() : NaN;
+  if (startDate.getTime() !== existingStartMs) {
+    assertValidScheduleStart(startDate);
+  }
   const endDate = new Date(startDate.getTime() + payload.durationMinutes * 60 * 1000);
 
   const session = await repo.updateSessionById(sessionId, {

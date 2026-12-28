@@ -1,6 +1,7 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../../../utils/formatters.js';
 import { NO_INFORMATION_VALUE } from '../../../../../constants/constants.js';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function NoteCompletionQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const raw = answers[block.q];
@@ -11,6 +12,7 @@ export function NoteCompletionQuestion({ block, answers = {}, setAnswer = () => 
     <div className="question-card" id={`q-${block.q}`}>
       <p>
         <strong>{block.q}.</strong> {stripLeadingNumber(block.prompt)}
+        <FlagButton q={block.q} />
       </p>
       <input
         type="text"

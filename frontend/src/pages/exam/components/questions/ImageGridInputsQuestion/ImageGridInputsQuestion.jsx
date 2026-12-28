@@ -1,4 +1,5 @@
 import React from 'react';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function ImageGridInputsQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const items = block.items || [];
@@ -45,6 +46,7 @@ export function ImageGridInputsQuestion({ block, answers = {}, setAnswer = () =>
           const suffix = promptParts[1] || '';
           return (
             <div className="image-grid-input-card" key={item.q} id={`q-${item.q}`}>
+              <FlagButton q={item.q} />
               {item.badge && <span className="image-grid-badge-top">{item.badge}</span>}
               {item.image && (
                 <div className="image-grid-thumb-box">

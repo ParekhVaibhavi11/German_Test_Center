@@ -1,7 +1,7 @@
-import testsIndex from '../../tests/index.json';
 import { apiRequest, getAuthToken } from '../shared/api/client.js';
 
 const blobUrlCache = new Map();
+const testsIndex = [];
 export { testsIndex };
 
 async function backendAssetFor(testId, relativePath) {

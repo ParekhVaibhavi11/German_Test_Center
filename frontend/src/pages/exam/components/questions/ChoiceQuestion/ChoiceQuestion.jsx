@@ -1,5 +1,6 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../../../utils/formatters.js';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function ChoiceQuestion({ block, answers = {}, setAnswer = () => {}, example = false }) {
   const selected = example ? block.answer : answers[block.q] || '';
@@ -10,6 +11,7 @@ export function ChoiceQuestion({ block, answers = {}, setAnswer = () => {}, exam
     >
       <p>
         <strong>{example ? 'Beispiel 0' : `${block.q}.`}</strong> {stripLeadingNumber(block.prompt)}
+        {!example && <FlagButton q={block.q} />}
       </p>
       <div className="choice-grid german-choice-grid">
         {Object.entries(block.options).map(([key, text]) => (

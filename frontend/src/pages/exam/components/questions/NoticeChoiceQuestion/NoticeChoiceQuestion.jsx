@@ -1,4 +1,5 @@
 import React from 'react';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function NoticeChoiceQuestion({
   block,
@@ -14,6 +15,7 @@ export function NoticeChoiceQuestion({
     >
       <p className="notice-location">
         <strong>{example ? 'Beispiel 0' : `${block.q}.`}</strong> {block.location}
+        {!example && <FlagButton q={block.q} />}
       </p>
       <div className="notice-card-german">
         <strong>{block.noticeTitle}</strong>

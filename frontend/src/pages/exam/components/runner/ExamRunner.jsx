@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ArrowLeft, ArrowRight, Clock, RotateCcw, Send } from 'lucide-react';
 import { useCountdownTimer } from '../../../../hooks/useCountdownTimer.js';
 import { formatTime } from '../../../../utils/time.js';
+import { blockSlots } from '../../../../utils/paperSlots.js';
 import { MODULE_META } from '../../../../app/config.js';
 import { attemptService } from '../../../../services/attemptService.js';
 import { useFullscreenWarning } from '../../../../features/exam/hooks/useFullscreenEnforcement.js';
@@ -14,6 +15,7 @@ import { SectionMeta, hasInputBlanks } from '../toolbar/SectionMeta.jsx';
 import { PassagePanel } from './PassagePanel.jsx';
 import { GuidanceBanner } from '../banners/GuidanceBanner.jsx';
 import { QuestionBlock } from '../questions/QuestionBlock.jsx';
+import { ExamFlagContext } from '../questions/shared/FlagButton.jsx';
 import { ListeningStartOverlay } from '../audio/ListeningStartOverlay.jsx';
 import { ReadingTimeBanner } from '../banners/ReadingTimeBanner.jsx';
 import { RestrictedAudioPlayer } from '../audio/RestrictedAudioPlayer.jsx';
@@ -32,6 +34,32 @@ export function ObjectiveExam({
 }) {
   const [active, setActive] = useState(0);
   const [answers, setAnswers] = useState(() => attemptService.getModuleAnswers(test));
+  const flagsStorageKey = `german-cbt-flags-${test.id || test.type}`;
+  const [flags, setFlags] = useState(() => {
+    try {
+      const saved = localStorage.getItem(flagsStorageKey);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const toggleFlag = useCallback(
+    (q) => {
+      const key = String(q);
+      setFlags((prev) => {
+        const next = { ...prev };
+        if (next[key]) delete next[key];
+        else next[key] = true;
+        try {
+          localStorage.setItem(flagsStorageKey, JSON.stringify(next));
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+    },
+    [flagsStorageKey]
+  );
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
@@ -78,6 +106,21 @@ export function ObjectiveExam({
         .sort((a, b) => a - b),
     [test.questionIds, test.answerKey]
   );
+  const sectionQuestionNumbers = useMemo(() => {
+    const ids = [];
+    const seen = new Set();
+    for (const block of section?.blocks || []) {
+      for (const slot of blockSlots(block)) {
+        const n = Number(slot.q);
+        if (Number.isFinite(n) && !seen.has(n)) {
+          seen.add(n);
+          ids.push(n);
+        }
+      }
+    }
+    ids.sort((a, b) => a - b);
+    return ids.length > 0 ? ids : questionNumbers;
+  }, [section, questionNumbers]);
 
   const markAudioEnded = (src) => {
     if (!src) return;
@@ -157,7 +200,8 @@ export function ObjectiveExam({
   };
 
   return (
-    <div className="exam-shell">
+    <ExamFlagContext.Provider value={{ flags, toggleFlag }}>
+      <div className="exam-shell">
       {(fullscreenExited || leaveWarningOpen) && (
         <FullscreenLock
           isLeaveWarning={leaveWarningOpen}
@@ -286,7 +330,13 @@ export function ObjectiveExam({
       </main>
 
       <footer className="exam-footer">
-        <QuestionPalette numbers={questionNumbers} answers={answers} />
+        <QuestionPalette
+          numbers={sectionQuestionNumbers}
+          answers={answers}
+          flags={flags}
+          onToggleFlag={toggleFlag}
+          sectionKey={active}
+        />
         <div className="footer-actions">
           <button type="button" className="secondary-button" onClick={() => setResetOpen(true)}>
             <RotateCcw size={17} />
@@ -317,7 +367,15 @@ export function ObjectiveExam({
         message="All answers in this module will be cleared."
         confirmLabel="Restart"
         onCancel={() => setResetOpen(false)}
-        onConfirm={reset}
+        onConfirm={() => {
+          setFlags({});
+          try {
+            localStorage.removeItem(flagsStorageKey);
+          } catch {
+            // ignore
+          }
+          reset();
+        }}
       />
       <AttemptConfirmDialog
         open={confirmSubmitOpen}
@@ -328,5 +386,6 @@ export function ObjectiveExam({
         onConfirm={handleConfirmSubmit}
       />
     </div>
+    </ExamFlagContext.Provider>
   );
 }

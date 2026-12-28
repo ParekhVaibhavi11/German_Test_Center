@@ -1,5 +1,6 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../../../utils/formatters.js';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function TextInputQuestion({ block, answers = {}, setAnswer = () => {}, example = false }) {
   const value = example ? block.answer : answers[block.q] || '';
@@ -25,6 +26,7 @@ export function TextInputQuestion({ block, answers = {}, setAnswer = () => {}, e
       )}
       <p>
         <strong>{example ? 'Beispiel 0' : `${block.q}.`}</strong> {stripLeadingNumber(block.prompt)}
+        {!example && <FlagButton q={block.q} />}
       </p>
       <input
         type="text"

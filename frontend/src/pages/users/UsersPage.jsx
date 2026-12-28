@@ -58,6 +58,7 @@ export default function UsersView({
 }) {
   const {
     users,
+    setUsers,
     counts,
     onlineCount,
     pagination,
@@ -341,6 +342,7 @@ export default function UsersView({
       ...(res?.user?.role ? { role: res.user.role } : {}),
       ...(res?.user?.course_level !== undefined ? { course_level: res.user.course_level } : {}),
     });
+    loadUsers();
   };
 
   const handleConfirmApprove = async (e) => {
@@ -371,6 +373,7 @@ export default function UsersView({
       body: JSON.stringify({ role }),
     });
     applyRowUpdate(userId, { role, status: 'approved' });
+    loadUsers();
   };
 
   const openManageModal = (u) => {
@@ -544,6 +547,7 @@ export default function UsersView({
       setManageOriginal(null);
       setManageErrors({});
       setManageConfirmStep(false);
+      loadUsers();
     } catch (err) {
       setError(err.message);
       setManageConfirmStep(false);

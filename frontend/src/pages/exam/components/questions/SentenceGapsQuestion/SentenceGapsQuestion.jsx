@@ -1,4 +1,5 @@
 import React from 'react';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function SentenceGapsQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const sentences = block.sentences || [];
@@ -33,6 +34,7 @@ export function SentenceGapsQuestion({ block, answers = {}, setAnswer = () => {}
                       id={seg.q ? `q-${seg.q}` : undefined}
                     >
                       {seg.q !== undefined && <span className="sentence-gap-badge">{seg.q}</span>}
+                      {seg.q !== undefined && !isReadonly && <FlagButton q={seg.q} />}
                       {seg.prefix && <span className="sentence-gap-prefix">{seg.prefix}</span>}
                       <input
                         type="text"

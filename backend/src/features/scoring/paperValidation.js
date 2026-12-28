@@ -7,6 +7,8 @@ const SUPPORTED_BLOCK_TYPES = new Set([
   'sourceChoice',
   'noticeChoice',
   'textInput',
+  'multiTextInput',
+  'imageGridInputs',
   'noteCompletion',
   'sentenceGaps',
   'imageOrderingDrop',
@@ -58,7 +60,7 @@ export function collectQuestions(data) {
   });
 
   (data?.tasks || []).forEach((task) => {
-    if (task?.type === 'structuredWriting') return;
+    if (task?.type === 'structuredWriting' && !task?.autoEvaluate) return;
     const where = task?.title || task?.id || 'writing task';
     (task?.rows || []).forEach((row) => {
       if (row?.q == null) return;

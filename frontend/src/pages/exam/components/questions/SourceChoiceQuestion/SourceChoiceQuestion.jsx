@@ -1,5 +1,6 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../../../utils/formatters.js';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function SourceChoiceQuestion({
   block,
@@ -15,6 +16,7 @@ export function SourceChoiceQuestion({
     >
       <p>
         <strong>{example ? 'Beispiel 0' : `${block.q}.`}</strong> {stripLeadingNumber(block.prompt)}
+        {!example && <FlagButton q={block.q} />}
       </p>
       <div className="source-choice-grid">
         {Object.entries(block.sources).map(([key, source]) => (

@@ -1,5 +1,6 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../../../utils/formatters.js';
+import { FlagButton } from '../shared/FlagButton.jsx';
 
 export function MultiTextInputQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const fields = block.fields || [];
@@ -22,6 +23,7 @@ export function MultiTextInputQuestion({ block, answers = {}, setAnswer = () => 
     <div className="question-card" id={`q-${block.q}`}>
       <p>
         <strong>{block.q}.</strong> {stripLeadingNumber(block.prompt)}
+        <FlagButton q={block.q} />
       </p>
       <div className="multi-text-inputs">
         {fields.map((field, index) => (

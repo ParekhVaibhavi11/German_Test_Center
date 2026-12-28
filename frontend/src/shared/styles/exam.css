@@ -879,6 +879,7 @@ th {
 }
 
 .palette button {
+  position: relative;
   flex: 0 0 auto;
   width: 32px;
   height: 32px;
@@ -887,6 +888,40 @@ th {
   background: var(--color-surface);
   color: var(--color-text);
   font-weight: 800;
+}
+
+.palette button .palette-flag-indicator {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.question-flag-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary, #94a3b8);
+  transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  vertical-align: middle;
+}
+
+.question-flag-btn:hover {
+  background-color: rgba(239, 68, 68, 0.08);
+  color: var(--color-danger, #ef4444);
+  transform: scale(1.1);
+}
+
+.question-flag-btn.active {
+  color: var(--color-danger, #dc2626);
 }
 
 .palette button.answered {
