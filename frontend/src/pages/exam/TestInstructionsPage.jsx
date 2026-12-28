@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { blockSlots } from '../../utils/paperSlots.js';
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,11 +26,7 @@ const MODULE_ORDER = ['listening', 'reading', 'writing', 'grammar'];
 function countSectionQuestions(section) {
   if (!section) return 0;
   if (Array.isArray(section.blocks)) {
-    const numbered = section.blocks.filter((b) => b && b.q !== undefined && b.q !== null);
-    if (numbered.length > 0) return numbered.length;
-    return section.blocks.filter(
-      (b) => b && b.type !== 'exampleChoice' && b.type !== 'sectionLabel'
-    ).length;
+    return section.blocks.reduce((sum, block) => sum + blockSlots(block).length, 0);
   }
   if (Array.isArray(section.questions)) return section.questions.length;
   if (Array.isArray(section.items)) return section.items.length;
@@ -60,6 +57,9 @@ export default function TestInstructionsPage({
   backLabel = 'Back to Assigned Exams',
   onBack,
   onProceed,
+  isStarting = false,
+  startError = null,
+  sequence,
 }) {
   const [accepted, setAccepted] = useState(false);
 
@@ -68,7 +68,7 @@ export default function TestInstructionsPage({
     ? [targetModule]
     : (testBundle?.modules || []).filter((m) => MODULE_INFO[m] && testBundle?.[m]);
 
-  const includedModules = [
+  const includedModules = sequence ?? [
     ...MODULE_ORDER.filter((m) => rawModules.includes(m)),
     ...rawModules.filter((m) => !MODULE_ORDER.includes(m)),
   ];
@@ -358,18 +358,21 @@ export default function TestInstructionsPage({
             I have read and understood the instructions.
           </label>
 
+          {startError && <p role="alert">{startError.message}</p>}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <button type="button" className="portal-btn-outline" onClick={onBack}>
-              Cancel
+              {startError ? backLabel : 'Cancel'}
             </button>
             <button
               type="button"
               className="portal-btn-primary"
-              disabled={!accepted}
+              disabled={!accepted || isStarting || startError?.retryable === false}
+              aria-busy={isStarting}
               style={{ padding: '11px 22px', opacity: accepted ? 1 : 0.55 }}
               onClick={onProceed}
             >
-              <span>{isSingle ? `Start ${MODULE_INFO[targetModule]?.label.split(' ')[0]}` : 'Start Exam'}</span>
+              <span>{isStarting ? 'Starting...' : startError?.retryable ? 'Retry' :
+                isSingle ? `Start ${MODULE_INFO[targetModule]?.label.split(' ')[0]}` : 'Start Exam'}</span>
               <ArrowRight size={16} />
             </button>
           </div>

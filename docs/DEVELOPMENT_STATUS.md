@@ -1,11 +1,56 @@
 # Development Status — BFF German CBT
 
+## Module 5 · Server grading and paper delivery · 28 December 2026
+
+The API freezes the grading data at admission, scores objective submissions and revisions, and confirms completion in paper order. Students receive filtered paper data. Writing stays manual. Migration 018 was verified on disposable PostgreSQL only. Deploy the migration and both services together.
+
+Backend 54/54, frontend 93/93, production build and 18 migrations passed. The local content check admitted 87 complete papers. Seventeen worksheets still need reviewed keys. Server deadlines and autosave remain open.
+
+## Notifications UI & Inbox Parity (Admin, Teacher, Student) - 2026-12-28
+
+- **Database (`017_notification_enhancements.sql`):** Added `severity`, `category`, and `requires_confirmation` to `notifications`, plus nullable `read_at`, `dismissed_at`, and `confirmed_at` on `notification_reads`.
+- **Backend (`backend/src/features/notifications/`):** Updated `GET /api/notifications` to return inbox `notifications` + `unreadCount` for all roles (including Admin) and `sent` for Admin/Teacher; enabled `teacher` + `admin` announcement creation (`POST /api/notifications`) and owner/admin deletion (`DELETE /api/notifications/:id`); added `POST /api/notifications/:id/dismiss`, `POST /api/notifications/dismiss-all`, and `POST /api/notifications/:id/confirm`.
+- **Frontend (`NotificationsPage.jsx`, `NotificationCenter.css`, `PortalNavbarActions.jsx`):** Rebuilt Notifications page across Student, Teacher, and Admin portals to match IELTS CBT layout (`Notifications` header card with `Mark all as read`, `Clear all`, and role-gated `New announcement`; `Inbox` panel with `All`, `Unread`, `Important`, `Needs confirmation`, and `Sent` tabs; relative timestamps, severity/category/confirmation chips, unread left accent bar + dot, per-card `Clear`/`Confirm`/`Delete` actions, and theme-token dark mode support).
+- **Verification:** `npm.cmd --prefix backend test` passed (`50/50`, 1 pre-existing skip) and `npm.cmd --prefix frontend run build` passed. Live database migration (`017_notification_enhancements.sql`) and live multi-role browser checks remain to be run against the target PostgreSQL instance.
+
+## Module 4 implemented with content review pending - 2026-12-28
+
+Shared paper validation and review mapping now cover the indexed German formats.
+Frontend 93/93, backend 47/47 including PostgreSQL and production frontend build passed.
+Catalog validation passes 87 of 104 packages. The 17 remaining worksheets require
+teacher decisions for 113 blank keys. Existing publications were not modified in the
+database. Both private local paper trees were updated. See EXAM_SYSTEM and SECURITY_TESTING.
+
+## Module 3 implemented - 2026-12-28
+
+Scheduled admission and module save receipts are implemented. See [exam behavior](EXAM_SYSTEM.md),
+[API contracts](API_CONTRACTS.md) and [verification](SECURITY_TESTING.md). No application database
+migration, IELTS changes or paper edits. Server scoring, authoritative finality, draft recovery
+after reload and the paired browser baseline remain open. The eight existing grading failures
+remain for paper review.
+
+## Module 2 implemented - 2026-12-27
+
+Repaired migration/test-seed imports, serialized migrations on one client, restored
+six original frontend scripts from c85be38^, added explicit non-overwriting admin
+setup and a disposable PostgreSQL verifier. Dependency resolution now uses the
+root workspace lock only; removed obsolete nested locks. Demo seed dependency
+lookup supports hoisting, but its destructive behavior is unchanged and it was
+not executed. Clean isolated npm ci (lifecycle scripts disabled) and backend
+tests 42/42 pass. PostgreSQL 18 verified 16 migrations, concurrency, repeat run,
+retained data, rollback/retry and administrator setup. Frontend build passes with
+workspace-local TEMP/TMP. Flow 5/5, grading 5/13, presentation 13/13, validation
+1,529 diagnostics. Grading/content failures remain open. No application DB,
+private package or IELTS edits. Await approval for Module 3.
+
 ## Module 1 completed ? 2026-12-27
 
 User approved account approval and route permissions. Added requireApproved to admin, teacher, student, library and notifications route groups, preserving existing sessions/attempts guards and auth account access. Updated approved-user HTTP fixtures and added real HTTP tests with mocked account state for all roles, both prefixes and seven route groups, including approval changes with an unchanged token. npm.cmd --prefix German_Test_Center/backend test passes 42/42. Live database/browser acceptance remains open. No database or IELTS edits. Await approval before Module 2.
 
 
 Last updated: 2026-12-27
+
+- **Test Library preview modal `0 items` hidden:** Updated the Preview Module Picker Modal in `frontend/src/pages/library/LibraryPage.jsx` so the item-count subtitle only renders when `isLoadingThis` is true or `modInfo.count > 0`, hiding `0 items` while preserving `Loading...` and non-zero counts. Frontend production build (`31.18s`) passes.
 
 - **Categories page UI alignment:** Rebuilt `frontend/src/pages/admin/CategoriesPage.jsx` using the shared `DirectoryUI` (`.ud` card, `DirectoryTabs` per CEFR level, `DirectorySearch`, `.ud-table` with portaled `RowMenu`, `Pagination`, and `Modal` dialogs for Add/Rename/Delete/Assign tests) and added `@media (max-width: 640px)` responsive rules in `frontend/src/shared/styles/directory.css`.
 - **Batch service `payload is not defined` fix:** Removed 6 stray `payload.schedule` blocks from `createNewBatch`, `addBatchSchedule`, `removeBatchSchedule`, `assignMemberInClient`, `updateMemberCourses`, and `removeBatchMemberById` in `backend/src/features/batches/services/batches.service.js` (keeping only the legitimate block in `updateExistingBatch`). Backend tests (`40/40`) pass.

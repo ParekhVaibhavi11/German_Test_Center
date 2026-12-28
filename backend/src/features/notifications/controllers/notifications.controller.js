@@ -21,7 +21,22 @@ export const markAllRead = asyncHandler(async (req, res) => {
   res.json({ ok: true });
 });
 
+export const dismissOne = asyncHandler(async (req, res) => {
+  await service.dismissOne(req.user, Number(req.params.id));
+  res.json({ ok: true });
+});
+
+export const dismissAll = asyncHandler(async (req, res) => {
+  await service.dismissAll(req.user);
+  res.json({ ok: true });
+});
+
+export const confirmOne = asyncHandler(async (req, res) => {
+  await service.confirmOne(req.user, Number(req.params.id));
+  res.json({ ok: true });
+});
+
 export const remove = asyncHandler(async (req, res) => {
-  await service.removeNotification(Number(req.params.id));
+  await service.removeNotification(req.user, Number(req.params.id));
   res.json({ ok: true });
 });

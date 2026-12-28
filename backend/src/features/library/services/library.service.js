@@ -1,6 +1,7 @@
 import { ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
 import * as repo from '../repositories/library.repository.js';
 import * as packages from './library.package.js';
+import { candidatePaper } from '../../scoring/paper.js';
 
 const supported = level => ['A1', 'A2', 'B1'].includes(level);
 
@@ -27,6 +28,7 @@ export async function listLibrary(user, query) {
   });
   const papers = await packages.withModules(rows);
   const counts = await repo.getCounts();
+  if (allowedLevels) for (const paper of papers) delete paper.validation;
   return { papers, counts, ...(allowedLevels ? { allowedLevels } : {}) };
 }
 
@@ -46,17 +48,23 @@ export async function getModuleQuestions(id, module) {
   }
 }
 
+export async function accessiblePaper(user, id, practice = false) {
+  const paper = await repo.getPaper(id);
+  if (!paper) throw new NotFoundError('Test paper not found');
+  const levels = await allowedLevelsFor(user);
+  if (levels && (paper.status !== 'published' || !levels.includes(paper.level))) {
+    if (practice || !(await repo.hasAssignment(user.id, id))) {
+      throw new ForbiddenError('This test paper is not available for your assigned course');
+    }
+  }
+  return paper;
+}
+
 export async function getPaperBundle(user, id) {
   try {
-    const paper = await repo.getPaper(id);
-    if (!paper) throw new NotFoundError('Test paper not found');
-    const levels = await allowedLevelsFor(user);
-    if (levels && (paper.status !== 'published' || !levels.includes(paper.level))) {
-      if (!(await repo.hasAssignment(user.id, id))) {
-        throw new ForbiddenError('This test paper is not available for your assigned course');
-      }
-    }
+    const paper = await accessiblePaper(user, id);
     const payload = await packages.readPaperBundle(paper);
+    if (user.role === 'student') return candidatePaper(payload);
     payload.corrections = await repo.getBundleCorrections(id);
     return payload;
   } catch (error) {

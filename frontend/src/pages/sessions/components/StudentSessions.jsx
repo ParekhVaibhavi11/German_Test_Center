@@ -23,8 +23,8 @@ function getStatusBadge(status) {
 }
 
 function getAttendanceBadge(session) {
-  if (session.attended) return { label: 'Attended', tone: 'green' };
   if (session.attempt_status === 'in_progress') return { label: 'In progress', tone: 'amber' };
+  if (session.attended) return { label: 'Attended', tone: 'green' };
   return { label: 'Not attended', tone: 'gray' };
 }
 
@@ -126,9 +126,10 @@ export default function StudentAssignedExamsView({ onStartExam }) {
               filtered.map((session) => {
                 const badge = getStatusBadge(session.status);
                 const attendance = getAttendanceBadge(session);
+                const finished = session.attended && session.attempt_status !== 'in_progress';
                 const canStart =
-                  session.status === 'open' && Boolean(session.paper_id) && !session.attended;
-                const label = session.attended
+                  session.status === 'open' && Boolean(session.paper_id) && !finished;
+                const label = finished
                   ? 'Attended'
                   : session.attempt_status === 'in_progress' && session.status === 'open'
                     ? 'Resume'

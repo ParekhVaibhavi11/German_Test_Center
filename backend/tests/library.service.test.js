@@ -68,13 +68,12 @@ test('staff status filters, validated modules and missing package fallback', asy
   assert.ok(!('allowedLevels' in result));
 });
 
-test('published course bundle includes corrections and optional writing answers', async t => {
-  const corrections = [{ module: 'reading', question_id: '1' }];
-  queries(t, [paper], [{ course_level: 'A2' }], corrections);
+test('published candidate bundle excludes corrections and writing answers', async t => {
+  queries(t, [paper], [{ course_level: 'A2' }]);
   const bundle = await service.getPaperBundle(student, paper.id);
   assert.deepEqual(bundle.modules, ['reading', 'writing']);
-  assert.deepEqual(bundle.writing.answers, {});
-  assert.deepEqual(bundle.corrections, corrections);
+  assert.equal(bundle.writing.answers, undefined);
+  assert.equal(bundle.corrections, undefined);
 });
 
 test('published paper outside the individual course still requires assignment', async t => {
@@ -86,9 +85,9 @@ for (const state of ['assigned', 'cancelled', 'inactive', 'nonmember']) {
   test('draft session access for ' + state, async t => {
     const allowed = state === 'assigned';
     const calls = queries(t, [{ ...paper, status: 'draft' }], [{ course_level: 'A2' }],
-      allowed ? [{}] : [], ...(allowed ? [[]] : []));
+      allowed ? [{}] : []);
     const result = service.getPaperBundle(student, paper.id);
-    if (allowed) assert.deepEqual((await result).config, config);
+    if (allowed) assert.deepEqual((await result).config.durations, config.durations);
     else await assert.rejects(result, { statusCode: 403 });
     assert.match(calls[2].sql, /bm.batch_id = es.batch_id AND bm.user_id = \$1 AND bm.member_role = 'student'/);
     assert.match(calls[2].sql, /es.status <> 'cancelled'\s+AND es.is_active = TRUE/);

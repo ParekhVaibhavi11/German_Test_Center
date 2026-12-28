@@ -8,14 +8,15 @@ export const startAttemptSchema = z.object({
   paperId: z.string().trim().min(1, 'paperId is required').max(120),
   sessionId: z.coerce.number().int().positive().nullable().optional(),
   mode: z.enum(['exam', 'practice']).default('exam'),
-});
+  targetModule: z.enum(['listening', 'reading', 'grammar', 'writing']).nullable().optional(),
+}).refine(data => (data.mode === 'exam') === (data.sessionId != null), {
+  path: ['sessionId'],
+  message: 'A session is required for exams and must be omitted for practice.',
+}).refine(data => data.mode === 'practice' || !data.targetModule, 'Only practice allows module selection.');
 
 export const submitModuleSchema = z.object({
   module: z.enum(['listening', 'reading', 'grammar', 'writing']),
   responses: z.record(z.any()).default({}),
-  score: z.coerce.number().min(0).optional(),
-  maxScore: z.coerce.number().min(0).optional(),
-  isFinal: z.boolean().default(false),
 });
 
 export const gradeWritingSchema = z.object({
@@ -60,8 +61,6 @@ export const revealRevisionSchema = z.object({
 export const saveRevisionSchema = z.object({
   module: z.enum(['listening', 'reading', 'grammar']),
   responses: z.record(z.any()).default({}),
-  revisedScore: z.coerce.number().min(0).optional(),
-  revisedMax: z.coerce.number().min(0).optional(),
 });
 
 export const gradeSpeakingSchema = z.object({

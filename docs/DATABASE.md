@@ -1,6 +1,24 @@
 # Database Schema — BFF German CBT
 
-Raw PostgreSQL managed via sequential SQL migrations in `backend/src/db/migrations/`.
+Raw PostgreSQL managed via sequential SQL migrations in `database/migrations/`.
+
+## Module 2 migration verification
+
+The runner checks out one client for the entire run and holds advisory lock
+`(72841, 2)` while reading the ledger and applying pending files. Each migration
+and its ledger entry share a transaction. Failures roll back before the client
+is released. Imported runners never connect or execute automatically.
+
+Run `npm run test:migrations` from the project root with MIGRATION_TEST_URL set
+to a disposable server with CREATE DATABASE permission. The verifier creates a
+unique database and drops only that database in cleanup. PostgreSQL 18 verified
+all 18 migrations, concurrent runners, repeat execution, retained fixture data,
+DDL/ledger rollback, retry, and non-overwriting administrator setup. No existing
+application database was accessed.
+
+## Attempt paper storage
+
+Migration 018 adds attempt_papers with one private JSONB bundle per attempt. Deleting the attempt cascades to this table. Exclude bundles from ordinary result queries, logs and student exports. Existing completed attempts are not backfilled.
 
 ## Migrations
 
@@ -12,6 +30,9 @@ Raw PostgreSQL managed via sequential SQL migrations in `backend/src/db/migratio
 | `004_batch_timing.sql` | Batch timing/schedule columns |
 | `005_test_papers_hybrid.sql` | `test_papers`, `question_corrections`, plus `paper_id` FKs on `exam_sessions` and `attempts` |
 | `006_flexible_levels.sql` | Flexible level constraints |
+| `007_exam_sessions.sql` | Session status, creator, timestamps and lookup indexes |
+| `008_attempt_warnings.sql` | Attempt warning count and events |
+| `009_attempts_nullable_test_id.sql` | Hybrid-paper attempts without a legacy test ID |
 | `010_user_course_level.sql` | Optional `users.course_level` (`A1` \| `A2`) for individual student course priority |
 | `011_notifications.sql` | `notifications` and `notification_reads` tables for admin-to-student/teacher announcements |
 | `012_add_b1_level.sql` | Expands `users.course_level` check to `('A1', 'A2', 'B1')` and seeds default `B1` categories |
@@ -19,6 +40,8 @@ Raw PostgreSQL managed via sequential SQL migrations in `backend/src/db/migratio
 | `014_user_targeted_notifications.sql` | Nullable `notifications.target_user_id` column + partial index for user-targeted notifications |
 | `015_batch_management_redesign.sql` | `branches`, `teacher_branches`, `batch_courses`, `batch_member_courses`, `batch_schedules`, `batch_audit_logs`, plus `users.branch_id` and `batches.branch_id/capacity/status/archived_at` |
 | `016_attempt_revisions.sql` | `attempt_revisions` table storing non-destructive student revision answers, revealed question locks, and revised scores |
+| `017_notification_enhancements.sql` | Adds `severity`, `category`, and `requires_confirmation` to `notifications`, plus nullable `read_at`, `dismissed_at`, and `confirmed_at` on `notification_reads` |
+| `018_attempt_papers.sql` | Private paper JSON and grading data for each attempt |
 
 ## Core Tables (Verified from `001_init.sql` & `005_test_papers_hybrid.sql`)
 

@@ -1,57 +1,8 @@
 import testsIndex from '../../tests/index.json';
 import { apiRequest, getAuthToken } from '../shared/api/api';
 
-const SUPPORTED_SCHEMA_VERSION = 1;
-const jsonModules = import.meta.glob('../../tests/*/**/*.json');
-const assetModules = import.meta.glob([
-  '../../tests/*/listening/**/*.{mp3,wav,ogg}',
-  '../../tests/*/assets/**/*.{png,jpg,jpeg,webp,gif,svg}'
-], { query: '?url', import: 'default' });
 const blobUrlCache = new Map();
-
 export { testsIndex };
-
-function moduleKey(testId, relativePath) {
-  return `../../tests/${testId}/${String(relativePath).replace(/^\.\//, '').replace(/^\//, '')}`;
-}
-
-function normalizeKey(str) {
-  return String(str).toLowerCase().replace(/[\s_-]+/g, '-');
-}
-
-function findKey(map, targetKey) {
-  if (map[targetKey]) return targetKey;
-  const lower = targetKey.toLowerCase();
-  const exact = Object.keys(map).find((k) => k.toLowerCase() === lower);
-  if (exact) return exact;
-  const norm = normalizeKey(targetKey);
-  return Object.keys(map).find((k) => normalizeKey(k) === norm) || null;
-}
-
-function hasJsonFor(testId, relativePath) {
-  return Boolean(findKey(jsonModules, moduleKey(testId, relativePath)));
-}
-
-async function jsonFor(testId, relativePath) {
-  const key = findKey(jsonModules, moduleKey(testId, relativePath));
-  const importer = key ? jsonModules[key] : null;
-  if (!importer) throw new Error(`Missing test file: tests/${testId}/${relativePath}`);
-  const module = await importer();
-  const data = module.default ?? module;
-  const version = data?.schemaVersion ?? SUPPORTED_SCHEMA_VERSION;
-  if (version !== SUPPORTED_SCHEMA_VERSION) throw new Error(`Unsupported schemaVersion ${version} in ${relativePath}`);
-  return data;
-}
-
-async function assetFor(testId, relativePath) {
-  if (!relativePath || /^(https?:|data:|blob:)/i.test(relativePath)) return relativePath;
-  const normalized = String(relativePath).replace(/^\.\//, '').replace(/^\//, '').replace(/^\.\.\//, '');
-  const key = findKey(assetModules, moduleKey(testId, normalized));
-  const importer = key ? assetModules[key] : null;
-  if (!importer) return relativePath;
-  const value = await importer();
-  return value.default ?? value;
-}
 
 async function backendAssetFor(testId, relativePath) {
   if (!relativePath || /^(https?:|data:|blob:)/i.test(relativePath)) return relativePath;
@@ -73,18 +24,18 @@ async function backendAssetFor(testId, relativePath) {
         return url;
       }
     } catch {
-      // fall through to static asset lookup
+      // Media unavailable. Never fall back to the private source directory.
     }
   }
-  return assetFor(testId, relativePath);
+  return null;
 }
 
-async function resolveAssets(testId, value, resolver = assetFor) {
+async function resolveAssets(testId, value, resolver = backendAssetFor) {
   if (Array.isArray(value)) return Promise.all(value.map((item) => resolveAssets(testId, item, resolver)));
   if (!value || typeof value !== 'object') return value;
   const output = {};
   for (const [key, nested] of Object.entries(value)) {
-    if ((key === 'image' || key === 'audio' || key === 'src') && typeof nested === 'string') {
+    if (['image', 'additionalImage', 'audio', 'src'].includes(key) && typeof nested === 'string') {
       output[key] = await resolver(testId, nested);
     } else {
       output[key] = await resolveAssets(testId, nested, resolver);
@@ -118,7 +69,7 @@ async function buildBundle({
 
   if (modules.includes('listening') && listeningRaw) {
     const listeningResolved = await resolveAssets(testId, listeningRaw, resolver);
-    const hasGlobalAudio = config.audio !== null;
+    const hasGlobalAudio = config.audio !== null && listeningResolved.audioMode !== 'perTask';
     const audio = hasGlobalAudio ? await assetResolver(testId, config.audio || 'listening/audio.mp3') : null;
     const audioMode = listeningResolved.audioMode || (hasGlobalAudio ? 'single' : 'perTask');
 
@@ -192,79 +143,26 @@ export async function buildModulePreviewBundle({ testId, level, name, moduleId, 
   });
 }
 
-export async function loadTest(testId) {
-  if (getAuthToken()) {
-    try {
-      const remote = await apiRequest(`/library/${encodeURIComponent(testId)}/bundle`);
-      const config = {
-        ...remote.config,
-        id: remote.paper?.id || remote.config?.id || testId,
-        name: remote.paper?.name || remote.config?.name || testId,
-        level: remote.paper?.level || remote.config?.level || 'A1',
-      };
-      const modules = KNOWN_MODULES.filter((id) => (remote.modules || []).includes(id));
-      return buildBundle({
-        testId,
-        config,
-        modules,
-        listeningRaw: remote.listening?.data || null,
-        listeningAnswersRaw: remote.listening?.answers || null,
-        readingRaw: remote.reading?.data || null,
-        readingAnswersRaw: remote.reading?.answers || null,
-        writingRaw: remote.writing?.data || null,
-        writingAnswersRaw: remote.writing?.answers || null,
-        grammarRaw: remote.grammar?.data || null,
-        grammarAnswersRaw: remote.grammar?.answers || null,
-        resolver: backendAssetFor,
-        assetResolver: backendAssetFor,
-      });
-    } catch (err) {
-      if (err?.status === 403) {
-        throw err;
-      }
-      // Fall back to static frontend/tests bundle if not found in backend library
-    }
+export async function loadTest(testId, attemptId = null) {
+  const remote = await apiRequest(attemptId
+    ? `/attempts/${attemptId}/paper`
+    : `/library/${encodeURIComponent(testId)}/bundle`);
+  if (remote.paper?.id !== testId) throw new Error('Unexpected paper identity.');
+  const modules = remote.modules.filter(id => KNOWN_MODULES.includes(id));
+  const config = {
+    ...remote.config, id: testId, name: remote.paper.name, level: remote.paper.level,
+    sections: attemptId ? modules : remote.config.sections ?? modules,
+  };
+  const bundle = await buildBundle({
+    testId, config, modules, resolver: backendAssetFor, assetResolver: backendAssetFor,
+    listeningRaw: remote.listening?.data, listeningAnswersRaw: remote.listening?.answers,
+    readingRaw: remote.reading?.data, readingAnswersRaw: remote.reading?.answers,
+    grammarRaw: remote.grammar?.data, grammarAnswersRaw: remote.grammar?.answers,
+    writingRaw: remote.writing?.data, writingAnswersRaw: remote.writing?.answers,
+  });
+  for (const key of modules) {
+    bundle[key].questionIds = remote[key].questionIds;
+    bundle[key].reviewRows = remote[key].reviewRows;
   }
-
-  const config = await jsonFor(testId, 'config.json');
-  const declaredSections = Array.isArray(config.sections) ? config.sections : ['listening', 'reading', 'writing'];
-  const hasGrammar = declaredSections.includes('grammar') && hasJsonFor(testId, 'grammar/questions.json') && hasJsonFor(testId, 'grammar/answers.json');
-  const hasListening = declaredSections.includes('listening') && hasJsonFor(testId, 'listening/questions.json') && hasJsonFor(testId, 'listening/answers.json');
-  const hasReading = declaredSections.includes('reading') && hasJsonFor(testId, 'reading/questions.json') && hasJsonFor(testId, 'reading/answers.json');
-  const hasWriting = declaredSections.includes('writing') && hasJsonFor(testId, 'writing/tasks.json');
-
-  const modules = KNOWN_MODULES.filter((id) => {
-    if (id === 'grammar') return hasGrammar;
-    if (id === 'listening') return hasListening;
-    if (id === 'reading') return hasReading;
-    if (id === 'writing') return hasWriting;
-    return false;
-  });
-
-  const [listeningRaw, listeningAnswersRaw, readingRaw, readingAnswersRaw, writingRaw, writingAnswersRaw, grammarRaw, grammarAnswersRaw] = await Promise.all([
-    hasListening ? jsonFor(testId, 'listening/questions.json') : Promise.resolve(null),
-    hasListening ? jsonFor(testId, 'listening/answers.json') : Promise.resolve(null),
-    hasReading ? jsonFor(testId, 'reading/questions.json') : Promise.resolve(null),
-    hasReading ? jsonFor(testId, 'reading/answers.json') : Promise.resolve(null),
-    hasWriting ? jsonFor(testId, 'writing/tasks.json') : Promise.resolve(null),
-    hasWriting && hasJsonFor(testId, 'writing/answers.json') ? jsonFor(testId, 'writing/answers.json') : Promise.resolve(null),
-    hasGrammar ? jsonFor(testId, 'grammar/questions.json') : Promise.resolve(null),
-    hasGrammar ? jsonFor(testId, 'grammar/answers.json') : Promise.resolve(null)
-  ]);
-
-  return buildBundle({
-    testId,
-    config,
-    modules,
-    listeningRaw,
-    listeningAnswersRaw,
-    readingRaw,
-    readingAnswersRaw,
-    writingRaw,
-    writingAnswersRaw,
-    grammarRaw,
-    grammarAnswersRaw,
-    resolver: assetFor,
-    assetResolver: assetFor,
-  });
+  return bundle;
 }

@@ -4,14 +4,11 @@ import { startOrResumeAttempt, recordAttemptWarning } from '../../../shared/api/
 export function useExamAttempt() {
   const [activeAttempt, setActiveAttempt] = useState(null);
 
-  const startAttempt = async (paperId, sessionId, mode) => {
-    try {
-      const res = await startOrResumeAttempt({ paperId, sessionId, mode });
-      setActiveAttempt(res?.attempt || null);
-    } catch (error) {
-      console.warn('Could not persist attempt start:', error?.message || error);
-      if (mode !== 'exam') setActiveAttempt(null);
-    }
+  const startAttempt = async (paperId, sessionId, mode, targetModule) => {
+    const res = await startOrResumeAttempt({ paperId, sessionId, mode,
+      ...(targetModule ? { targetModule } : {}),
+    });
+    return res?.attempt ?? null;
   };
 
   const handleExamWarning = async (reason) => {
@@ -23,7 +20,7 @@ export function useExamAttempt() {
         const res = await recordAttemptWarning(activeAttempt.id, reason);
         if (res?.attempt) {
           setActiveAttempt((prev) =>
-            prev
+            prev?.id === activeAttempt.id
               ? {
                   ...prev,
                   warning_count: res.attempt.warning_count,

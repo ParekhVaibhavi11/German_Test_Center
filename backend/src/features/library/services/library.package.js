@@ -47,7 +47,10 @@ export async function withModules(rows) {
         if (await fileExists(path.join(dir, 'writing', 'tasks.json'))) {
           modules.push('writing');
         }
-        return { ...paper, modules };
+        const config = await readJsonClean(path.join(dir, 'config.json'));
+        const declared = Array.isArray(config.sections)
+          ? config.sections.filter(mod => modules.includes(mod)) : modules;
+        return { ...paper, modules: declared };
       } catch {
         return { ...paper, modules: [] };
       }

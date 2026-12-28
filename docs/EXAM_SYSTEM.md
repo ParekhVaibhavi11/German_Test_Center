@@ -1,5 +1,37 @@
 # Exam System — BFF German CBT
 
+## Module 5 · Server authority
+
+A private JSON snapshot fixes the module sequence, questions, keys and corrections for each attempt. The last required receipt triggers pending_review. Staff assess writing separately. Media references remain links to current files.
+
+Students see exam solutions after the session ends and no active or upcoming assignment for the same paper remains. Practice solutions require an explicit reveal and are hidden during such assignments. Original results survive revisions. Historical attempts without snapshots keep their stored totals. Active attempts bind on resume.
+
+## Module 4 paper contract - 2026-12-28
+
+Use config.testId when supplied for the catalog identity, otherwise config.id.
+Preserve legacy id values for existing content. Config durations must agree with
+module durationMinutes. The existing runner minutes were retained in 22 reconciliations.
+Only declared modules count. An undeclared empty grammar folder is a placeholder.
+
+Shared modules under shared/ define normalization, slot enumeration and validation.
+The frontend scripts and server both check nested questions, supported types,
+duplicate slots, selectable options and answer coverage. Explicit examples are
+excluded from grading. Structured writing can require manual review. Unknown
+question types show a content error. Publishing fails on unresolved empty keys.
+Manual scoring for open grammar responses still requires a rubric and implementation.
+
+## Module 3 scheduled lifecycle - 2026-12-28
+
+Admission locks the approved student row and checks membership and session eligibility
+inside a transaction. The existing inclusive start/end window applies to new and resumed
+attempts. Historical duplicate scheduled records block entry for staff review.
+
+The runner follows configured section order and resumes the first unsubmitted section.
+Scheduled writing no longer forces finality. The server locks the attempt for each save
+and returns an existing receipt on identical retries. Completion requires matching
+identity, status, submitted module and answers. Draft storage remains local and the
+server deadlines and autosave remain open.
+
 ## Storage Model
 
 UI work on 2026-12-26 adds temporary passage highlights/notes and question flags, themed timer/navigation surfaces and shared reset dialogs. Submitted answers, scoring, timers and attempt schemas are unchanged. Annotations/flags are local to the mounted view and are not restored after reload. Exam-flow tests remain 5/5. Listening, writing, recovery and full visual acceptance remain open in [Module 02](../../02_design_system.md).
@@ -22,7 +54,7 @@ Synthetic browser checks also verify reading answer selection, flagging, reset c
 - Fullscreen enforcement via `components/common/FullscreenLock.jsx` and `features/exam/hooks/useFullscreenEnforcement.js`.
 - Client-side persistence currently handled via `services/attemptService.js` (`storageAdapter.js`).
 - `features/exam/hooks/useExamFlow.js` coordinates selection and returns. `useExamAttempt` starts or resumes practice on selection and scheduled attempts on instruction confirmation. It also synchronizes warnings.
-- **Known persistence risk.** `useExamSubmission` saves local completion before the server responds. A failed submission logs a warning and can still advance or show a result using local responses and available server details. A displayed result does not confirm persistence. Retry or blocking changes require separate approval.
+- The runner waits for a matching server receipt before advancing. Failed saves retain answers for retry.
 
 ## Question Types (`frontend/src/features/questions/components/`)
 Registered in `questionRegistry.js` and rendered by `QuestionBlock.jsx`:

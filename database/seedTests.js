@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool } from '../backend/src/config/db.js';
-import { TESTS_ROOT, computePackageHash, validatePackage } from '../backend/src/modules/library/packageUtils.js';
+import { pool } from '../backend/src/core/config/db.js';
+import { TESTS_ROOT, computePackageHash, validatePackage } from '../backend/src/features/library/services/packageUtils.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_TESTS_DIR = path.resolve(__dirname, '../frontend/tests');

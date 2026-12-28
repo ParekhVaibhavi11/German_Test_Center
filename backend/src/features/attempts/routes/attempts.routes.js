@@ -19,14 +19,14 @@ const router = Router();
 
 router.use(requireAuth, requireApproved);
 
-router.post('/start', validate(startAttemptSchema, 'body'), controller.startAttempt);
+router.post('/start', validate({ body: startAttemptSchema }), controller.startAttempt);
 router.post(
   '/:attemptId/submit-module',
-  validate(attemptIdParamSchema, 'params'),
-  validate(submitModuleSchema, 'body'),
+  validate({ params: attemptIdParamSchema, body: submitModuleSchema }),
   controller.submitModule
 );
 router.get('/my', requireRole('student'), controller.listMyAttempts);
+router.get('/:attemptId/paper', validate({ params: attemptIdParamSchema }), controller.getAttemptPaper);
 router.get('/all', requireRole('admin', 'teacher'), controller.listAllAttempts);
 router.get('/history', validate(historyQuerySchema, 'query'), controller.getHistory);
 router.get('/analysis', validate(analysisQuerySchema, 'query'), controller.getAnalysis);
@@ -70,15 +70,13 @@ router.get(
 router.post(
   '/:attemptId/revision/reveal',
   requireRole('student'),
-  validate(attemptIdParamSchema, 'params'),
-  validate(revealRevisionSchema, 'body'),
+  validate({ params: attemptIdParamSchema, body: revealRevisionSchema }),
   controller.revealRevision
 );
 router.put(
   '/:attemptId/revision',
   requireRole('student'),
-  validate(attemptIdParamSchema, 'params'),
-  validate(saveRevisionSchema, 'body'),
+  validate({ params: attemptIdParamSchema, body: saveRevisionSchema }),
   controller.saveRevision
 );
 

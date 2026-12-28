@@ -1,5 +1,23 @@
 # UI/UX Specification — BFF German CBT
 
+## Module 5 · Student review
+
+The runner uses question IDs from the API. Practice review shows server marks and reveals individual answers on request. Submitted answers remain visible separately from revisions. Both modes require a confirmed attempt and save receipt.
+
+## Module 4 paper rendering — 2026-12-28
+
+Instructions count nested answer slots. Unit 1 uses the dialogue word bank and
+retains the ungraded Paola line. Worked image choices are locked. Sections can
+display a second illustration. Unknown types render an alert. Review rows include
+sentence context, image labels and crossword clues when supplied.
+
+## Module 3 scheduled screens — 2026-12-28
+
+Open sessions with in-progress attempts offer Resume. Instructions show the scheduled
+sequence, disable repeat start clicks and display retryable errors with Retry. Permanent
+denials offer Back to Exam sessions. The runner stays mounted on unconfirmed saves.
+Retry submission reuses the retained answers. Leaving invalidates delayed responses.
+
 ## Test library checkpoint — 2026-12-26
 
 Admin and Teacher share `pages/admin/TestLibraryPage.jsx`. The directory uses the IELTS header/tabs/search/table/pager language with German CEFR/category filters and bulk tools. At most 25 filtered tests appear per page; this page has no 50/100 option. Filtering resets the page, mutations clamp it, and page/filter changes reset the content scroll. Pagination remains client-side over the existing catalog response. Selection controls target the displayed page; selections elsewhere persist with an explicit outside-page count and Clear action.

@@ -45,6 +45,9 @@ export function SectionMeta({ section, showGuidance = true }) {
       {section.image && (
         <figure className="question-media-figure">
           <img src={section.image} alt={section.passageTitle || section.title} draggable="false" />
+          {section.additionalImage && (
+            <img src={section.additionalImage} alt={section.passageTitle || section.title} draggable="false" />
+          )}
         </figure>
       )}
       {displayPassageText && (

@@ -1,40 +1,84 @@
+import { isDeepStrictEqual } from 'node:util';
+import { withTransaction } from '../../../core/config/db.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
 import * as repo from '../repositories/attempts.repository.js';
 
-export async function startOrResumeAttempt(user, { paperId, sessionId, mode }) {
-  // Enforce single attempt per scheduled exam session
-  if (mode === 'exam' && sessionId) {
-    const finalized = await repo.findFinalizedSessionAttempt(user.id, sessionId);
-    if (finalized) {
-      throw new ConflictError('You have already completed this exam session.');
-    }
+import { readPaperBundle } from '../../library/services/library.package.js';
+import { accessiblePaper } from '../../library/services/library.service.js';
+import { candidatePaper, gradeModule, preparePaper, reviewRows } from '../../scoring/paper.js';
+
+async function snapshot(client, attempt, targetModule) {
+  const saved = await repo.attemptPaper(attempt.id, client);
+  if (saved) return saved;
+  // Existing active attempts without a snapshot are bound once on first resume.
+  const { rows: [paper] } = await client.query(
+    'SELECT id, name, level, status FROM test_papers WHERE id=$1 FOR SHARE', [attempt.paper_id]);
+  if (!paper) throw new NotFoundError('Paper unavailable.');
+  const raw = await readPaperBundle(paper).catch(() => null);
+  if (!raw) throw new ConflictError('Paper content is unavailable.');
+  raw.corrections = await repo.correctionRows(client, paper.id);
+  const frozen = preparePaper(raw, targetModule);
+  frozen.targetModule = targetModule ?? null;
+  await repo.storePaper(client, attempt.id, frozen);
+  return frozen;
+}
+
+export async function startOrResumeAttempt(user, { paperId, sessionId, mode, targetModule }) {
+  if (user.role !== 'student') throw new ForbiddenError('Only students may start attempts.');
+  if (mode === 'exam') {
+    if (!sessionId) throw new BadRequestError('Select an exam session.');
+    return withTransaction(async client => {
+      const session = await repo.lockAdmission(client, user.id, sessionId);
+      if (!session || session.paper_id !== paperId) {
+        throw new ForbiddenError('This paper is not assigned to you for this session.');
+      }
+      if (!session.is_active || session.status === 'cancelled' || !session.is_open) {
+        throw new ConflictError('This exam session is not open.');
+      }
+      const attempts = await repo.lockSessionAttempts(client, user.id, sessionId);
+      const [existing] = attempts;
+      if (attempts.length > 1 || (existing && existing.paper_id !== paperId)) {
+        throw new ConflictError('Conflicting exam records. Please contact your teacher.');
+      }
+      if (existing) {
+        if (existing.status !== 'in_progress') {
+          throw new ConflictError('You have already completed this exam session.');
+        }
+        await snapshot(client, existing);
+        return { attempt: existing, resumed: true };
+      }
+      const attempt = await repo.insertAttempt({ userId: user.id, paperId, sessionId, mode }, client);
+      await snapshot(client, attempt);
+      return { attempt, resumed: false };
+    });
   }
 
-  const existing = await repo.findActiveAttempt({
-    userId: user.id,
-    paperId,
-    sessionId: sessionId || null,
-    mode,
+  await accessiblePaper(user, paperId, true);
+  return withTransaction(async client => {
+    const previous = await repo.findPractice(client, user.id, paperId, targetModule);
+    const attempt = previous || await repo.insertAttempt({ userId: user.id, paperId, mode }, client);
+    await snapshot(client, attempt, targetModule);
+    return { attempt, resumed: Boolean(previous) };
   });
-  if (existing) {
-    return { attempt: existing, resumed: true };
-  }
-  const attempt = await repo.insertAttempt({
-    userId: user.id,
-    paperId,
-    sessionId: sessionId || null,
-    mode,
-  });
-  return { attempt, resumed: false };
 }
 
 export async function submitModuleForAttempt(user, attemptId, payload) {
-  const existing = await repo.findAttemptById(attemptId);
+  return withTransaction(client => saveModule(client, user, attemptId, payload));
+}
+
+async function saveModule(client, user, attemptId, payload) {
+  const existing = await repo.lockAttempt(client, attemptId);
   if (!existing) {
     throw new NotFoundError('Attempt not found');
   }
-  if (existing.user_id !== user.id && user.role !== 'admin') {
-    throw new ForbiddenError('You do not own this attempt');
+  if (user.role !== 'student' || existing.user_id !== user.id) {
+    throw new ForbiddenError('Only the owner may submit this attempt.');
+  }
+  // A lost response can be retried after the final transaction committed.
+  const saved = existing.responses_json?.[payload.module];
+  if (saved?.submittedAt &&
+      isDeepStrictEqual(saved.answers, payload.responses)) {
+    return { attempt: existing };
   }
   if (existing.status !== 'in_progress') {
     throw new ConflictError('This attempt has already been submitted.');
@@ -44,30 +88,26 @@ export async function submitModuleForAttempt(user, attemptId, payload) {
   if (prevResponses[payload.module]?.submittedAt) {
     throw new ConflictError(`The ${payload.module} module has already been submitted.`);
   }
+  const frozen = await repo.attemptPaper(attemptId, client);
+  if (!frozen) throw new ConflictError('Resume this attempt before submitting.');
+  const expected = frozen.modules.find(key => !prevResponses[key]?.submittedAt);
+  if (expected !== payload.module) throw new ConflictError('Submit the next assigned module.');
   const nextResponses = {
     ...prevResponses,
-    [payload.module]: {
-      answers: payload.responses,
-      score: payload.score ?? null,
-      maxScore: payload.maxScore ?? null,
-      submittedAt: new Date().toISOString(),
-    },
+    [expected]: { answers: payload.responses, submittedAt: new Date().toISOString() },
   };
-
-  let objectiveScore = existing.objective_score;
-  let objectiveMax = existing.objective_max;
-  if (['listening', 'reading', 'grammar'].includes(payload.module)) {
-    const lScore = Number(nextResponses.listening?.score || 0);
-    const rScore = Number(nextResponses.reading?.score || 0);
-    const gScore = Number(nextResponses.grammar?.score || 0);
-    const lMax = Number(nextResponses.listening?.maxScore || 0);
-    const rMax = Number(nextResponses.reading?.maxScore || 0);
-    const gMax = Number(nextResponses.grammar?.maxScore || 0);
-    objectiveScore = lScore + rScore + gScore;
-    objectiveMax = lMax + rMax + gMax;
+  // Recompute prior modules too, including responses from pre-migration starts.
+  let objectiveScore = 0;
+  let objectiveMax = 0;
+  for (const key of frozen.modules) {
+    const response = nextResponses[key];
+    if (!response?.submittedAt || key === 'writing') continue;
+    const marks = gradeModule(frozen[key], response.answers);
+    Object.assign(response, marks);
+    objectiveScore += marks.score;
+    objectiveMax += marks.maxScore;
   }
-
-  const markSubmitted = Boolean(payload.isFinal || payload.module === 'writing');
+  const markSubmitted = frozen.modules.every(key => nextResponses[key]?.submittedAt);
   const nextStatus = markSubmitted ? 'pending_review' : 'in_progress';
 
   const updated = await repo.updateAttemptModule({
@@ -77,7 +117,7 @@ export async function submitModuleForAttempt(user, attemptId, payload) {
     objectiveMax,
     nextStatus,
     markSubmitted,
-  });
+  }, client);
 
   return { attempt: updated };
 }
@@ -126,6 +166,7 @@ export async function gradeWritingSubmission(user, attemptId, payload) {
     }
   }
 
+  if (attempt.status === 'in_progress') throw new ConflictError('Attempt is not complete.');
   const hasQuestionMarks = Array.isArray(payload.questionMarks) && payload.questionMarks.length > 0;
   const computedScore = hasQuestionMarks
     ? payload.questionMarks.reduce((sum, q) => sum + Number(q.score || 0), 0)
@@ -321,95 +362,113 @@ export async function getAttemptsAnalysis(user, query) {
   };
 }
 
-async function loadOwnedFinalizedAttempt(user, attemptId) {
-  const attempt = await repo.findAttemptById(attemptId);
-  if (!attempt) {
-    throw new NotFoundError('Attempt not found');
+export async function getAttemptPaper(user, attemptId) {
+  const { attempt } = await getAttemptDetail(user, attemptId);
+  const frozen = await repo.attemptPaper(attemptId);
+  if (!frozen) throw new NotFoundError('No historical paper snapshot available.');
+  const result = candidatePaper(frozen);
+  if (attempt.status === 'in_progress') return result;
+  const staff = user.role !== 'student';
+  const released = staff || (attempt.mode === 'exam' && attempt.session_end_time &&
+    new Date(attempt.session_end_time) < new Date() && !(await repo.pendingExam(user.id, attempt.paper_id)));
+  const revision = !staff && attempt.mode === 'practice' && !(await repo.pendingExam(user.id, attempt.paper_id))
+    ? await repo.findRevisionByAttemptId(attemptId) : null;
+  for (const key of frozen.modules) {
+    const answers = attempt.responses_json[key]?.answers || {};
+    const visible = released ? true : revision?.revealed_questions_json?.[key] || [];
+    result[key].reviewRows = reviewRows(frozen[key], key === 'writing' ? answers.part1 || {} : answers, visible);
+    if (staff) result[key].answers = frozen[key].answers;
   }
-  if (attempt.user_id !== user.id) {
-    throw new ForbiddenError('Access denied');
+  return result;
+}
+
+function requirePractice(user, attempt) {
+  if (!attempt || user.id !== attempt.user_id) throw new ForbiddenError('Access denied');
+  if (attempt.mode !== 'practice' || attempt.status === 'in_progress') {
+    throw new BadRequestError('Only completed practice attempts can be revised.');
   }
-  if (attempt.status === 'in_progress') {
-    throw new BadRequestError('Finish submitting your attempt before reviewing it.');
-  }
-  return attempt;
 }
 
 function buildInitialRevision(attempt) {
   return {
     attempt_id: attempt.id,
     user_id: attempt.user_id,
-    revised_responses_json: attempt.responses_json || {},
+    revised_responses_json: structuredClone(attempt.responses_json || {}),
     revealed_questions_json: {},
     revised_score: Number(attempt.objective_score ?? 0),
     revised_max: Number(attempt.objective_max ?? 0),
   };
 }
 
+function revisionResult(attempt, revision, frozen, pending) {
+  const rows = {};
+  for (const key of frozen.modules) {
+    if (key === 'writing') continue;
+    rows[key] = reviewRows(frozen[key], revision.revised_responses_json[key]?.answers || {},
+      pending ? [] : revision.revealed_questions_json[key] || []);
+  }
+  return { attempt, revision, rows };
+}
+
 export async function getAttemptRevision(user, attemptId) {
-  const attempt = await loadOwnedFinalizedAttempt(user, attemptId);
-  const existing = await repo.findRevisionByAttemptId(attemptId);
-  return {
-    attempt,
-    revision: existing || buildInitialRevision(attempt),
-  };
+  const attempt = await repo.findAttemptById(attemptId);
+  requirePractice(user, attempt);
+  const frozen = await repo.attemptPaper(attemptId);
+  if (!frozen) throw new NotFoundError('No historical paper snapshot available.');
+  const revision = await repo.findRevisionByAttemptId(attemptId) || buildInitialRevision(attempt);
+  return revisionResult(attempt, revision, frozen, await repo.pendingExam(user.id, attempt.paper_id));
 }
 
-export async function revealRevisionQuestion(user, attemptId, { module, questionId }) {
-  const attempt = await loadOwnedFinalizedAttempt(user, attemptId);
-  const base = (await repo.findRevisionByAttemptId(attemptId)) || buildInitialRevision(attempt);
-
-  const revealedMap = { ...(base.revealed_questions_json || {}) };
-  const currentList = Array.isArray(revealedMap[module]) ? revealedMap[module] : [];
-  if (!currentList.includes(questionId)) {
-    revealedMap[module] = [...currentList, questionId];
-  }
-
-  const revision = await repo.upsertRevisionRecord({
-    attemptId,
-    userId: user.id,
-    revisedResponsesJson: base.revised_responses_json || attempt.responses_json || {},
-    revealedQuestionsJson: revealedMap,
-    revisedScore: base.revised_score ?? attempt.objective_score ?? 0,
-    revisedMax: base.revised_max ?? attempt.objective_max ?? 0,
-  });
-
-  return { revision };
-}
-
-export async function saveAttemptRevision(user, attemptId, { module, responses, revisedScore, revisedMax }) {
-  const attempt = await loadOwnedFinalizedAttempt(user, attemptId);
-  const base = (await repo.findRevisionByAttemptId(attemptId)) || buildInitialRevision(attempt);
-
-  const revealedIds = new Set(
-    Array.isArray(base.revealed_questions_json?.[module]) ? base.revealed_questions_json[module] : []
-  );
-
-  const prevModuleResponses = { ...(base.revised_responses_json?.[module] || attempt.responses_json?.[module] || {}) };
-  const nextModuleResponses = { ...prevModuleResponses };
-
-  for (const [qId, val] of Object.entries(responses || {})) {
-    if (revealedIds.has(qId) && JSON.stringify(val) !== JSON.stringify(prevModuleResponses[qId])) {
-      throw new BadRequestError(`Cannot revise question "${qId}" after revealing its answer.`);
+async function revise(user, attemptId, { module, questionId, responses }) {
+  return withTransaction(async client => {
+    const attempt = await repo.lockAttempt(client, attemptId);
+    requirePractice(user, attempt);
+    const frozen = await repo.attemptPaper(attemptId, client);
+    if (!frozen?.modules.includes(module)) throw new BadRequestError('Module unavailable.');
+    const base = await repo.findRevisionByAttemptId(attemptId, client) || buildInitialRevision(attempt);
+    const revealed = base.revealed_questions_json;
+    const locked = new Set(revealed[module] || []);
+    const revised = base.revised_responses_json;
+    const answers = revised[module].answers;
+    const original = reviewRows(frozen[module], attempt.responses_json[module].answers, false);
+    const pending = await repo.pendingExam(user.id, attempt.paper_id, client);
+    if (questionId) {
+      if (!original.some(row => row.q === questionId)) throw new BadRequestError('Unknown question.');
+      if (pending) {
+        throw new ConflictError('Answers are unavailable while this paper is assigned for an exam.');
+      }
+      locked.add(questionId);
+      revealed[module] = [...locked];
+    } else {
+      const changes = responses.answers ?? responses;
+      if (!changes || Array.isArray(changes) || typeof changes !== 'object') {
+        throw new BadRequestError('Expected an answer map.');
+      }
+      for (const [key, value] of Object.entries(changes)) {
+        const row = original.find(item => item.q === key);
+        if (!row) throw new BadRequestError('Unknown question.');
+        if ((row.ok || locked.has(key)) && !isDeepStrictEqual(value, answers[key])) {
+          throw new ConflictError('This question is locked.');
+        }
+        answers[key] = value;
+      }
     }
-    if (!revealedIds.has(qId)) {
-      nextModuleResponses[qId] = val;
+    let revisedScore = 0;
+    let revisedMax = 0;
+    for (const key of frozen.modules) {
+      if (key === 'writing') continue;
+      const marks = gradeModule(frozen[key], revised[key].answers);
+      Object.assign(revised[key], marks);
+      revisedScore += marks.score;
+      revisedMax += marks.maxScore;
     }
-  }
-
-  const nextResponsesJson = {
-    ...(base.revised_responses_json || attempt.responses_json || {}),
-    [module]: nextModuleResponses,
-  };
-
-  const revision = await repo.upsertRevisionRecord({
-    attemptId,
-    userId: user.id,
-    revisedResponsesJson: nextResponsesJson,
-    revealedQuestionsJson: base.revealed_questions_json || {},
-    revisedScore: revisedScore ?? base.revised_score ?? attempt.objective_score ?? 0,
-    revisedMax: revisedMax ?? base.revised_max ?? attempt.objective_max ?? 0,
+    const revision = await repo.upsertRevisionRecord({
+      attemptId, userId: user.id, revisedResponsesJson: revised, revealedQuestionsJson: revealed,
+      revisedScore, revisedMax,
+    }, client);
+    return revisionResult(attempt, revision, frozen, pending);
   });
-
-  return { revision };
 }
+
+export const revealRevisionQuestion = revise;
+export const saveAttemptRevision = revise;

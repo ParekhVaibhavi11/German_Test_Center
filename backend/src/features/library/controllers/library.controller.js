@@ -94,7 +94,7 @@ export async function validatePaper(req, res) {
     const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
-    const validation = await validatePackage(dirPath);
+    const validation = await validatePackage(dirPath, id);
     const { rows } = await pool.query(
       `UPDATE test_papers SET validation = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
       [JSON.stringify(validation), id]
@@ -112,7 +112,7 @@ export async function publishPaper(req, res) {
     const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
-    const validation = await validatePackage(dirPath);
+    const validation = await validatePackage(dirPath, id);
     if (!validation.passed) {
       return res.status(400).json({ error: 'Package validation failed', validation });
     }
@@ -251,7 +251,7 @@ export async function bulkLibraryAction(req, res) {
 
         if (action === 'publish') {
           const dirPath = await resolvePaperDir(id, paper.name || '');
-          const validation = await validatePackage(dirPath);
+          const validation = await validatePackage(dirPath, id);
           if (!validation.passed) {
             failed.push({ id, name: paper.name, error: 'Package validation failed' });
             continue;
@@ -347,10 +347,12 @@ export async function streamPaperAsset(req, res) {
   try {
     const { id } = req.params;
     const relPath = req.params[0] || '';
-    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
-    const baseDir = path.resolve(await resolvePaperDir(id, existing[0]?.name || ''));
-    const targetPath = path.resolve(baseDir, relPath);
-    if (!targetPath.startsWith(baseDir)) {
+    const paper = await library.accessiblePaper(req.user, id);
+    if (!/^(?:assets|listening)\/[^\\]+\.(?:png|jpe?g|webp|gif|mp3|wav|ogg|m4a)$/i.test(relPath)
+        || relPath.split('/').includes('..')) return res.status(403).json({ error: 'Forbidden' });
+    const baseDir = await fs.realpath(await resolvePaperDir(id, paper.name));
+    const targetPath = await fs.realpath(path.resolve(baseDir, relPath));
+    if (!targetPath.startsWith(baseDir + path.sep)) {
       return res.status(403).json({ error: 'Forbidden' });
     }
     return res.sendFile(targetPath, { headers: { 'Cache-Control': 'private, max-age=0' } });

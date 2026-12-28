@@ -96,6 +96,9 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
         backLabel="Back to Exam sessions"
         onBack={exitToLibrary}
         onProceed={proceed}
+        isStarting={flow.isStarting}
+        startError={flow.startError}
+        sequence={examFlow?.sequence}
       />
     );
   }
@@ -124,7 +127,6 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
         <div style={{ maxWidth: 960, margin: '0 auto' }}>
           <AttemptResultPage
             attempt={completedAttempt}
-            testBundle={currentTest}
             onBack={returnFromResult}
           />
         </div>

@@ -1,0 +1,78 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - '8080:80'
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - german-cbt-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        APP_UID: ${APP_UID:-10001}
+        APP_GID: ${APP_GID:-10001}
+    expose:
+      - '5000'
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      TESTS_ROOT: /tests
+      DB_USER: ${DB_USER:?Set DB_USER in your .env file before starting}
+      DB_HOST: ${DB_HOST:-db}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in your .env file before starting}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file before starting}
+      DB_PORT: ${DB_PORT:-5432}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file before starting}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-German CBT <no-reply@germancbt.local>}
+    volumes:
+      - ./backend/data/tests:/tests
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:5000/health']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - german-cbt-network
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in your .env file before starting}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file before starting}
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in your .env file before starting}
+    volumes:
+      - german_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - german-cbt-network
+
+volumes:
+  german_postgres_data:
+
+networks:
+  german-cbt-network:
+    driver: bridge

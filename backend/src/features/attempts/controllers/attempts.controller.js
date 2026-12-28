@@ -77,6 +77,10 @@ export const gradeSpeaking = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+export const getAttemptPaper = asyncHandler(async (req, res) => {
+  res.json(await service.getAttemptPaper(req.user, req.params.attemptId));
+});
+
 export const getRevision = asyncHandler(async (req, res) => {
   const result = await service.getAttemptRevision(req.user, Number(req.params.attemptId));
   res.json(result);

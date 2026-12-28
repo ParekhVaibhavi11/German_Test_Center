@@ -76,7 +76,7 @@ export default function ResultDetail({
     let active = true;
     setLoadingBundle(true);
     testService
-      .getTestById(attempt.paper_id)
+      .getTestById(attempt.paper_id, attempt.attempt_id ?? attempt.id)
       .then((loaded) => {
         if (active) setBundle(loaded);
       })
@@ -89,7 +89,7 @@ export default function ResultDetail({
     return () => {
       active = false;
     };
-  }, [attempt?.paper_id, initialBundle]);
+  }, [attempt?.paper_id, attempt?.id, attempt?.attempt_id, initialBundle]);
 
   const responses = attempt?.responses_json || {};
 
@@ -101,7 +101,7 @@ export default function ResultDetail({
 
       const answers = normalizeAnswersMap(modResp?.answers);
       if (modTest) {
-        const rows = objectiveRows(modTest, answers);
+        const rows = modTest.reviewRows ?? objectiveRows(modTest, answers);
         const obtained = rows.reduce((sum, r) => sum + Number(r.marksObtained || 0), 0);
         const max = rows.reduce((sum, r) => sum + Number(r.maxMarks || 0), 0);
         return { key, label: fullLabel, short: label, rows, obtained, max };
@@ -149,12 +149,13 @@ export default function ResultDetail({
             const qKey = String(r.q);
             const given = String(part1Answers[qKey] ?? '').trim();
             const accepted = acceptedAnswersFor(writingTest?.answerKey?.[qKey]);
-            const ok = given ? isCorrect(given, accepted) : false;
+            const assessed = writingTest?.reviewRows?.find(row => row.q === qKey);
+            const ok = assessed?.ok ?? (given ? isCorrect(given, accepted) : false);
             formRows.push({
               q: qKey,
               label: r.label || `Field ${qKey}`,
               given,
-              correct: accepted.join(' / '),
+              correct: assessed?.correct ?? accepted.join(' / '),
               ok,
             });
           });

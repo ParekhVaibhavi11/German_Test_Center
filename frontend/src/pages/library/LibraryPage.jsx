@@ -1231,9 +1231,11 @@ export default function TestLibraryView() {
                         >
                           <Icon size={16} color="var(--accent-blue)" style={{ marginBottom: 6 }} />
                           <div style={{ fontWeight: 600 }}>{label}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {isLoadingThis ? 'Loading...' : `${modInfo.count} items`}
-                          </div>
+                          {(isLoadingThis || modInfo.count > 0) && (
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              {isLoadingThis ? 'Loading...' : `${modInfo.count} items`}
+                            </div>
+                          )}
                         </button>
                       );
                     })}

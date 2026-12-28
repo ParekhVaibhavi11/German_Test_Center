@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { queryClient } from '../../shared/api/queryCache.js';
-import { Bell, CheckCheck, Plus, Send, Trash2 } from 'lucide-react';
+import { Bell, CheckCheck, Plus, Send } from 'lucide-react';
 import { apiRequest } from '../../shared/api/api.js';
 import { clearRequestBuffer } from '../../shared/api/requestBuffer.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
@@ -8,7 +8,7 @@ import RefreshButton from './RefreshButton.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
 
 export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
-  const isAdmin = user?.role === 'admin';
+  const canSend = user?.role === 'admin' || user?.role === 'teacher';
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -52,7 +52,7 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
   }, [loadNotifications]);
 
   const handleMarkRead = async (n) => {
-    if (isAdmin || n.is_read) return;
+    if (n.is_read) return;
     try {
       await apiRequest(`/notifications/${n.id}/read`, { method: 'POST' });
       setNotifications((prev) =>
@@ -66,7 +66,7 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
   };
 
   const handleMarkAllRead = async () => {
-    if (isAdmin || unreadCount === 0) return;
+    if (unreadCount === 0) return;
     try {
       await apiRequest('/notifications/read-all', { method: 'POST' });
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
@@ -102,18 +102,6 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
     }
   };
 
-  const handleDelete = async (id) => {
-    try {
-      await apiRequest(`/notifications/${id}`, { method: 'DELETE' });
-      setNotifications((prev) => prev.filter((item) => item.id !== id));
-    } catch {
-      // ignore
-    }
-  };
-
-  const audienceLabel = (role) =>
-    role === 'all' ? 'Students & Teachers' : role === 'teacher' ? 'Teachers' : 'Students';
-
   return (
     <>
       {onRefresh && (
@@ -139,7 +127,7 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
           aria-label="Notifications"
         >
           <Bell size={16} />
-          {!isAdmin && unreadCount > 0 && (
+          {unreadCount > 0 && (
             <span className="portal-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
           )}
         </button>
@@ -161,29 +149,11 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
               <div>
                 <div className="portal-notif-title">Notifications</div>
                 <div className="portal-notif-sub">
-                  {isAdmin
-                    ? `${notifications.length} sent`
-                    : unreadCount > 0
-                      ? `${unreadCount} unread`
-                      : 'All caught up'}
+                  {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
                 </div>
               </div>
-              {isAdmin ? (
-                <button
-                  type="button"
-                  className="portal-btn-primary"
-                  style={{ padding: '5px 10px', fontSize: '0.76rem' }}
-                  onClick={() => {
-                    setOpen(false);
-                    setError('');
-                    setShowSendModal(true);
-                  }}
-                >
-                  <Plus size={13} />
-                  Send
-                </button>
-              ) : (
-                unreadCount > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {unreadCount > 0 && (
                   <button
                     type="button"
                     className="portal-btn-outline"
@@ -193,48 +163,42 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
                     <CheckCheck size={13} />
                     Mark all read
                   </button>
-                )
-              )}
+                )}
+                {canSend && (
+                  <button
+                    type="button"
+                    className="portal-btn-primary"
+                    style={{ padding: '5px 10px', fontSize: '0.76rem' }}
+                    onClick={() => {
+                      setOpen(false);
+                      setError('');
+                      setShowSendModal(true);
+                    }}
+                  >
+                    <Plus size={13} />
+                    Send
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="portal-notif-list">
               {notifications.length === 0 ? (
-                <div className="portal-notif-empty">
-                  {isAdmin ? 'No notifications sent yet.' : 'No notifications yet.'}
-                </div>
+                <div className="portal-notif-empty">No notifications yet.</div>
               ) : (
                 notifications.map((n) => (
                   <div
                     key={n.id}
-                    className={`portal-notif-item ${!isAdmin && !n.is_read ? 'unread' : ''}`}
+                    className={`portal-notif-item ${!n.is_read ? 'unread' : ''}`}
                     onClick={() => handleMarkRead(n)}
                   >
                     <div className="portal-notif-item-top">
                       <span className="portal-notif-item-title">{n.title}</span>
-                      {isAdmin ? (
-                        <button
-                          type="button"
-                          className="portal-notif-del"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(n.id);
-                          }}
-                          title="Delete notification"
-                          aria-label="Delete notification"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      ) : (
-                        !n.is_read && <span className="portal-notif-dot" />
-                      )}
+                      {!n.is_read && <span className="portal-notif-dot" />}
                     </div>
                     <div className="portal-notif-item-msg">{n.message}</div>
                     <div className="portal-notif-item-meta">
-                      {isAdmin ? (
-                        <span>To: {audienceLabel(n.target_role)}</span>
-                      ) : (
-                        <span>From: {n.sender_name || 'Admin'}</span>
-                      )}
+                      <span>From: {n.sender_name || 'Admin'}</span>
                       <span>{new Date(n.created_at).toLocaleString()}</span>
                     </div>
                   </div>

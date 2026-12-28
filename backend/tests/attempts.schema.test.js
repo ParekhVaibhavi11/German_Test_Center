@@ -19,6 +19,12 @@ test('startAttemptSchema accepts valid exam and practice payloads', () => {
   );
 });
 
+test('only exams require a session and practice cannot claim one', () => {
+  for (const body of [{}, { mode: 'exam', sessionId: null }, { mode: 'practice', sessionId: 1 }]) {
+    assert.equal(startAttemptSchema.safeParse({ paperId: 'sample', ...body }).success, false);
+  }
+});
+
 test('submitModuleSchema validates module name', () => {
   assert.equal(
     submitModuleSchema.safeParse({ module: 'listening', responses: { q1: 'a' } }).success,

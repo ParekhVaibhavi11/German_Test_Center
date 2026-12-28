@@ -12,6 +12,9 @@
     "dev:frontend": "npm --workspace=frontend run dev",
     "build:frontend": "npm --workspace=frontend run build",
     "test:frontend": "npm --workspace=frontend run test",
+    "test:backend": "npm --workspace=backend run test",
+    "test:migrations": "npm --workspace=backend run test:migrations",
+    "seed-admin": "npm --workspace=backend run seed-admin",
     "migrate": "npm --workspace=backend run migrate",
     "seed-tests": "npm --workspace=backend run seed-tests"
   },

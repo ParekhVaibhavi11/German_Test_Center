@@ -1,5 +1,9 @@
 # Architecture — BFF German CBT
 
+## Module 5 · Paper boundary
+
+The library reads private packages. Attempts persist corrected snapshots in PostgreSQL. The scoring service uses shared/objectiveRows.mjs and returns filtered paper data and marks through the attempts API. The frontend imports only catalog metadata from the local tests tree.
+
 ## Technology Stack (PERN, JavaScript ESM)
 
 - **PostgreSQL** — Primary relational store, raw SQL via `pg` (no ORM).
@@ -74,6 +78,6 @@ The six category, list, details, question and bundle GET handlers delegate to `l
 
 ## Key Architectural Decisions
 
-- **Raw SQL over ORM:** Explicit migrations (`001`–`006`) and parameterized `pg` queries.
+- **Raw SQL over ORM:** Explicit migrations (`database/migrations/001` through `018`) and parameterized `pg` queries. The migration runner uses a dedicated client, advisory lock and per-file transactions.
 - **Hybrid test storage:** Metadata/corrections in PostgreSQL (`test_papers`, `question_corrections`); full paper JSON and media assets on disk under `backend/data/tests/`.
 - **Shared portal shell:** Admin, Teacher, and Student all reuse `portal.css` (`.portal-shell`, `.portal-topbar`, `.portal-sidebar`, `.portal-main`, KPI/progress utilities).

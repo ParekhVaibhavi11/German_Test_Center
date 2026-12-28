@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { answerKeyProblems, collectAssets, collectQuestions } from '../../scoring/paperValidation.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,79 +49,68 @@ export async function readJsonClean(filePath) {
   return JSON.parse(raw.replace(/^\uFEFF/, ''));
 }
 
-export async function validatePackage(dirPath) {
+export async function validatePackage(dirPath, catalogId = path.basename(dirPath)) {
   const errors = [];
   const modules = {};
-
-  const configPath = path.join(dirPath, 'config.json');
-  if (!(await exists(configPath))) {
-    errors.push('Missing config.json');
-  } else {
-    try {
-      await readJsonClean(configPath);
-    } catch {
-      errors.push('Invalid JSON in config.json');
-    }
-  }
-
-  for (const mod of ['listening', 'reading', 'grammar']) {
-    const modDir = path.join(dirPath, mod);
-    if (await exists(modDir)) {
-      const qPath = path.join(modDir, 'questions.json');
-      const aPath = path.join(modDir, 'answers.json');
-      let qCount = 0;
-      if (!(await exists(qPath))) {
-        errors.push(`Missing ${mod}/questions.json`);
-      } else {
-        try {
-          const qData = await readJsonClean(qPath);
-          if (Array.isArray(qData)) {
-            qCount = qData.length;
-          } else if (Array.isArray(qData.sections)) {
-            qCount = qData.sections.reduce(
-              (sum, s) => sum + (s.questions?.length || s.items?.length || 0),
-              0
-            );
-          } else {
-            qCount = qData.questions?.length || 0;
-          }
-        } catch {
-          errors.push(`Invalid JSON in ${mod}/questions.json`);
-        }
-      }
-      if (!(await exists(aPath))) {
-        errors.push(`Missing ${mod}/answers.json`);
-      }
-      modules[mod] = { present: true, count: qCount };
-    }
-  }
-
-  const writingDir = path.join(dirPath, 'writing');
-  if (await exists(writingDir)) {
-    const tPath = path.join(writingDir, 'tasks.json');
-    let tCount = 0;
-    if (!(await exists(tPath))) {
-      errors.push('Missing writing/tasks.json');
-    } else {
-      try {
-        const tData = await readJsonClean(tPath);
-        tCount = Array.isArray(tData) ? tData.length : (tData.tasks?.length || 1);
-      } catch {
-        errors.push('Invalid JSON in writing/tasks.json');
-      }
-    }
-    modules.writing = { present: true, count: tCount };
-  }
-
-  if (Object.keys(modules).length === 0) {
-    errors.push('No valid module folders found (listening, reading, grammar, writing)');
-  }
-
-  return {
-    passed: errors.length === 0,
-    errors,
-    modules,
+  const read = async relative => {
+    const data = await readJsonClean(path.join(dirPath, relative));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('expected an object');
+    if (data.schemaVersion != null && data.schemaVersion !== 1) throw new Error('unsupported schema version');
+    return data;
   };
+  let config;
+  try {
+    config = await read('config.json');
+  } catch {
+    return { passed: false, errors: ['Missing or invalid config.json'], modules };
+  }
+  const identity = config.testId ?? config.id;
+  if (identity !== catalogId) errors.push('config.json testId or id must match ' + catalogId);
+  const declared = config.sections ?? ['listening', 'reading', 'writing'];
+  if (!Array.isArray(declared) || !declared.length || new Set(declared).size !== declared.length ||
+      declared.some(mod => !VALID_TIMED_MODULES.includes(mod))) {
+    return { passed: false, errors: ['Invalid or duplicate config sections'], modules };
+  }
+  for (const mod of declared) {
+    const writing = mod === 'writing';
+    const bodyPath = mod + (writing ? '/tasks.json' : '/questions.json');
+    const answersPath = mod + '/answers.json';
+    let file = bodyPath;
+    try {
+      const body = await read(bodyPath);
+      file = answersPath;
+      const keys = writing && !(await exists(path.join(dirPath, file))) ? {} : await read(file);
+      const answers = { ...keys.answers };
+      if (keys.wordSearch?.question && keys.wordSearch.acceptedAnswers) {
+        answers[keys.wordSearch.question] = keys.wordSearch.acceptedAnswers;
+      }
+      file = bodyPath;
+      const count = writing ? (Array.isArray(body.tasks) && body.tasks.length)
+        : collectQuestions(body).questions.size;
+      modules[mod] = { present: true, count: count || 0 };
+      if (!count) errors.push(mod + ': no questions or tasks');
+      const minutes = Number(body.durationMinutes ?? config.durations?.[mod]);
+      if (!Number.isFinite(minutes) || minutes <= 0) errors.push(mod + ': invalid duration');
+      if (config.durations?.[mod] != null && minutes !== Number(config.durations[mod])) {
+        errors.push(mod + ': config and body duration disagree');
+      }
+      errors.push(...answerKeyProblems(body, answers).map(issue => mod + ': ' + issue));
+      const assets = collectAssets(body);
+      if (mod === 'listening' && body.audioMode !== 'perTask' && config.audio !== null) {
+        assets.push(config.audio || 'listening/audio.mp3');
+      }
+      for (const ref of new Set(assets)) {
+        if (/^(https?:|data:|blob:)/i.test(ref)) continue;
+        const relative = path.relative(dirPath, path.resolve(dirPath, ref));
+        const valid = !relative.startsWith('..') && !path.isAbsolute(relative);
+        const stat = valid && await fs.stat(path.join(dirPath, relative)).catch(() => null);
+        if (!stat || !stat.isFile() || !stat.size) errors.push(mod + ': missing asset ' + ref);
+      }
+    } catch {
+      errors.push('Missing or invalid ' + file);
+    }
+  }
+  return { passed: errors.length === 0, errors, modules };
 }
 
 export async function computePackageHash(dirPath) {
@@ -162,6 +152,7 @@ export async function readModuleDurations(dirPath) {
   }
 
   for (const mod of VALID_TIMED_MODULES) {
+    if (Array.isArray(config?.sections) && !config.sections.includes(mod)) continue;
     const jsonFile = moduleJsonPath(dirPath, mod);
     const hasMod = await exists(jsonFile);
     if (!hasMod) continue;

@@ -16,7 +16,7 @@ import {
   revealRevisionAnswer,
   saveAttemptRevision,
 } from '../../shared/api/attempts.api.js';
-import { objectiveRows } from '../../utils/report.js';
+import { blockSlots } from '../../utils/paperSlots.js';
 import { BrandMark } from '../../components/common/BrandMark.jsx';
 import { SectionMeta, hasInputBlanks } from '../exam/components/toolbar/SectionMeta.jsx';
 import { PassagePanel } from '../exam/components/runner/PassagePanel.jsx';
@@ -42,38 +42,8 @@ function normalizeAnswersMap(raw) {
   return out;
 }
 
-function getBlockQuestionIds(block, modTest) {
-  if (!block || String(block.type || '').startsWith('example')) return [];
-  const ids = [];
-  const add = (q) => {
-    if (q !== undefined && q !== null && String(q).trim() !== '') {
-      ids.push(String(q));
-    }
-  };
-  add(block.q);
-  const collectFrom = (arr) => {
-    if (!Array.isArray(arr)) return;
-    arr.forEach((item) => {
-      if (item && !item.example) add(item.q);
-    });
-  };
-  collectFrom(block.items);
-  collectFrom(block.questions);
-  collectFrom(block.lines);
-  collectFrom(block.leftItems);
-  collectFrom(block.rows);
-  collectFrom(block.fields);
-  collectFrom(block.slots);
-  collectFrom(block.clues);
-  collectFrom(block.blanks);
-  collectFrom(block.gaps);
-  if (Array.isArray(block.sentences)) {
-    block.sentences.forEach((sent) => collectFrom(sent?.segments));
-  }
-  if (block.type === 'wordSearch' && modTest?.wordSearchConfig?.question != null) {
-    add(modTest.wordSearchConfig.question);
-  }
-  return Array.from(new Set(ids));
+function getBlockQuestionIds(block) {
+  return blockSlots(block).map(item => String(item.q));
 }
 
 function ReviewAudioPlayer({ src }) {
@@ -95,6 +65,7 @@ function formatOriginalAnswer(row) {
 
 export default function StudentPaperReviewPage({ attemptId, onBack }) {
   const [attempt, setAttempt] = useState(null);
+  const [assessment, setAssessment] = useState(null);
   const [bundle, setBundle] = useState(null);
   const [activeModule, setActiveModule] = useState('reading');
   const [activeSectionIdx, setActiveSectionIdx] = useState(0);
@@ -138,8 +109,9 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
         const att = res.attempt;
         const rev = res.revision;
         setAttempt(att);
+        setAssessment(res);
 
-        const loadedBundle = await testService.getTestById(att.paper_id);
+        const loadedBundle = await testService.getTestById(att.paper_id, att.id);
         if (!active) return;
         setBundle(loadedBundle);
 
@@ -184,7 +156,7 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
     for (const { key } of MODULES) {
       if (key === 'writing' || !bundle[key]) continue;
       const origAns = normalizeAnswersMap(attempt.responses_json?.[key]?.answers);
-      const rows = objectiveRows(bundle[key], origAns);
+      const rows = bundle[key].reviewRows || [];
       const byQ = {};
       rows.forEach((r) => {
         byQ[String(r.q)] = r;
@@ -194,34 +166,12 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
     return maps;
   }, [bundle, attempt]);
 
-  const liveScores = useMemo(() => {
-    let originalScore = Number(attempt?.objective_score ?? 0);
-    let originalMax = Number(attempt?.objective_max ?? 0);
-    let revisedScore = 0;
-    let revisedMax = 0;
-
-    if (bundle) {
-      let computedOrig = 0;
-      let computedMax = 0;
-      for (const { key } of MODULES) {
-        if (key === 'writing' || !bundle[key]) continue;
-        const origRows = originalRowMaps[key]?.rows || [];
-        computedOrig += origRows.reduce((s, r) => s + Number(r.marksObtained || 0), 0);
-        computedMax += origRows.reduce((s, r) => s + Number(r.maxMarks || 0), 0);
-
-        const revAns = revisedByModule[key] || {};
-        const revRows = objectiveRows(bundle[key], revAns);
-        revisedScore += revRows.reduce((s, r) => s + Number(r.marksObtained || 0), 0);
-        revisedMax += revRows.reduce((s, r) => s + Number(r.maxMarks || 0), 0);
-      }
-      if (computedMax > 0) {
-        originalScore = computedOrig;
-        originalMax = computedMax;
-      }
-    }
-
-    return { originalScore, originalMax, revisedScore, revisedMax };
-  }, [attempt, bundle, originalRowMaps, revisedByModule]);
+  const liveScores = {
+    originalScore: attempt?.objective_score ?? 0,
+    originalMax: attempt?.objective_max ?? 0,
+    revisedScore: assessment?.revision?.revised_score ?? 0,
+    revisedMax: assessment?.revision?.revised_max ?? 0,
+  };
 
   const availableModules = useMemo(
     () => MODULES.filter(({ key }) => Boolean(bundle?.[key])),
@@ -238,8 +188,7 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
     versionMode === 'original' ? currentOriginalAnswers : currentRevisedAnswers;
 
   const questionNumbers = useMemo(() => {
-    if (!currentModTest?.answerKey) return [];
-    return Object.keys(currentModTest.answerKey)
+    return (currentModTest?.questionIds || [])
       .map(Number)
       .filter((n) => !Number.isNaN(n))
       .sort((a, b) => a - b);
@@ -247,13 +196,13 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
 
   const revisedRowByQ = useMemo(() => {
     if (!currentModTest || activeModule === 'writing') return {};
-    const rows = objectiveRows(currentModTest, currentRevisedAnswers);
+    const rows = assessment?.rows?.[activeModule] || [];
     const map = {};
     rows.forEach((r) => {
       map[String(r.q)] = r;
     });
     return map;
-  }, [currentModTest, activeModule, currentRevisedAnswers]);
+  }, [currentModTest, activeModule, assessment]);
 
   const handleSetAnswer = (qId, value) => {
     if (versionMode === 'original') return;
@@ -278,10 +227,15 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
     setRevealingId(qIds[0]);
     try {
       for (const qId of qIds) {
-        await revealRevisionAnswer(attempt.id, {
+        const updated = await revealRevisionAnswer(attempt.id, {
           module: activeModule,
           questionId: String(qId),
         });
+        setAssessment(updated);
+        setRevisedByModule(previous => ({ ...previous,
+          [activeModule]: { ...previous[activeModule],
+            [qId]: updated.revision.revised_responses_json[activeModule].answers[qId] },
+        }));
       }
       setRevealedByModule((prev) => {
         const nextSet = new Set(prev[activeModule] || []);
@@ -309,15 +263,14 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
     setError('');
     setSaveNotice('');
     try {
-      await saveAttemptRevision(attempt.id, {
+      const updated = await saveAttemptRevision(attempt.id, {
         module: activeModule,
         responses: { answers: currentRevisedAnswers },
-        revisedScore: liveScores.revisedScore,
-        revisedMax: liveScores.revisedMax,
       });
+      setAssessment(updated);
       setSaveNotice(
         isCheck
-          ? `Revision checked & saved! Revised score: ${liveScores.revisedScore}/${liveScores.revisedMax} (Original: ${liveScores.originalScore}/${liveScores.originalMax})`
+          ? `Revision checked & saved! Revised score: ${updated.revision.revised_score}/${updated.revision.revised_max} (Original: ${liveScores.originalScore}/${liveScores.originalMax})`
           : 'Revision draft saved. Original attempt remains unchanged.'
       );
     } catch (err) {
@@ -719,7 +672,7 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
                         {origRows.map((r) => (
                           <span key={r.q} className="review-accepted-chip">
                             {origRows.length > 1 ? `Q${r.q}: ` : ''}
-                            {r.correct || '—'}
+                            {revisedRowByQ[r.q]?.correct || r.correct || '—'}
                           </span>
                         ))}
                       </div>

@@ -1,20 +1,30 @@
 import { pool } from '../../../core/config/db.js';
 
-export async function listAllNotifications() {
+export async function listSentNotifications(userId, role) {
+  const isAdmin = role === 'admin';
+  const whereClause = isAdmin ? 'n.target_user_id IS NULL' : 'n.created_by = $1';
+  const params = isAdmin ? [] : [userId];
+
   const { rows } = await pool.query(
     `SELECT n.id,
             n.title,
             n.message,
             n.target_role,
+            n.severity,
+            n.category,
+            n.requires_confirmation,
+            n.created_by,
             n.created_at,
             u.name AS sender_name,
-            COUNT(nr.user_id)::int AS read_count
+            COUNT(nr.user_id) FILTER (WHERE nr.read_at IS NOT NULL)::int AS read_count
      FROM notifications n
      LEFT JOIN users u ON u.id = n.created_by
      LEFT JOIN notification_reads nr ON nr.notification_id = n.id
+     WHERE ${whereClause}
      GROUP BY n.id, u.name
      ORDER BY n.created_at DESC
-     LIMIT 50`
+     LIMIT 50`,
+    params
   );
   return rows;
 }
@@ -26,16 +36,25 @@ export async function listNotificationsForUser(userId, role) {
             n.message,
             n.target_role,
             n.target_user_id,
+            n.severity,
+            n.category,
+            n.requires_confirmation,
+            n.created_by,
             n.created_at,
             u.name AS sender_name,
-            (nr.user_id IS NOT NULL) AS is_read
+            (nr.read_at IS NOT NULL) AS is_read,
+            (nr.confirmed_at IS NOT NULL) AS is_confirmed,
+            nr.confirmed_at
      FROM notifications n
      LEFT JOIN users u ON u.id = n.created_by
      LEFT JOIN notification_reads nr
        ON nr.notification_id = n.id
       AND nr.user_id = $1
-     WHERE n.target_user_id = $1
-        OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
+     WHERE (
+         n.target_user_id = $1
+         OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
+       )
+       AND nr.dismissed_at IS NULL
      ORDER BY n.created_at DESC
      LIMIT 50`,
     [userId, role]
@@ -43,12 +62,20 @@ export async function listNotificationsForUser(userId, role) {
   return rows;
 }
 
-export async function createNotification({ title, message, targetRole, createdBy }) {
+export async function createNotification({
+  title,
+  message,
+  targetRole,
+  severity = 'info',
+  category = null,
+  requiresConfirmation = false,
+  createdBy,
+}) {
   const { rows } = await pool.query(
-    `INSERT INTO notifications (title, message, target_role, created_by)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, title, message, target_role, created_by, created_at`,
-    [title, message, targetRole, createdBy]
+    `INSERT INTO notifications (title, message, target_role, severity, category, requires_confirmation, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, title, message, target_role, severity, category, requires_confirmation, created_by, created_at`,
+    [title, message, targetRole, severity, category || null, Boolean(requiresConfirmation), createdBy]
   );
   return rows[0];
 }
@@ -60,22 +87,59 @@ export async function findNotificationById(id) {
 
 export async function markNotificationRead(notificationId, userId) {
   await pool.query(
-    `INSERT INTO notification_reads (notification_id, user_id)
-     VALUES ($1, $2)
-     ON CONFLICT (notification_id, user_id) DO NOTHING`,
+    `INSERT INTO notification_reads (notification_id, user_id, read_at)
+     VALUES ($1, $2, NOW())
+     ON CONFLICT (notification_id, user_id)
+     DO UPDATE SET read_at = COALESCE(notification_reads.read_at, NOW())`,
     [notificationId, userId]
   );
 }
 
 export async function markAllNotificationsRead(userId, role) {
   await pool.query(
-    `INSERT INTO notification_reads (notification_id, user_id)
-     SELECT n.id, $1
+    `INSERT INTO notification_reads (notification_id, user_id, read_at)
+     SELECT n.id, $1, NOW()
      FROM notifications n
      WHERE n.target_user_id = $1
         OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
-     ON CONFLICT (notification_id, user_id) DO NOTHING`,
+     ON CONFLICT (notification_id, user_id)
+     DO UPDATE SET read_at = COALESCE(notification_reads.read_at, NOW())`,
     [userId, role]
+  );
+}
+
+export async function dismissNotification(notificationId, userId) {
+  await pool.query(
+    `INSERT INTO notification_reads (notification_id, user_id, dismissed_at)
+     VALUES ($1, $2, NOW())
+     ON CONFLICT (notification_id, user_id)
+     DO UPDATE SET dismissed_at = COALESCE(notification_reads.dismissed_at, NOW())`,
+    [notificationId, userId]
+  );
+}
+
+export async function dismissAllNotifications(userId, role) {
+  await pool.query(
+    `INSERT INTO notification_reads (notification_id, user_id, dismissed_at)
+     SELECT n.id, $1, NOW()
+     FROM notifications n
+     WHERE n.target_user_id = $1
+        OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
+     ON CONFLICT (notification_id, user_id)
+     DO UPDATE SET dismissed_at = COALESCE(notification_reads.dismissed_at, NOW())`,
+    [userId, role]
+  );
+}
+
+export async function confirmNotification(notificationId, userId) {
+  await pool.query(
+    `INSERT INTO notification_reads (notification_id, user_id, read_at, confirmed_at)
+     VALUES ($1, $2, NOW(), NOW())
+     ON CONFLICT (notification_id, user_id)
+     DO UPDATE SET
+       read_at = COALESCE(notification_reads.read_at, NOW()),
+       confirmed_at = COALESCE(notification_reads.confirmed_at, NOW())`,
+    [notificationId, userId]
   );
 }
 

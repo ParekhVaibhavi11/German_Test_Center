@@ -93,7 +93,7 @@ export async function uploadTestPackage(req, res) {
       await updatePackageDurations(stagingDir, parsedDurations);
     }
 
-    const validation = await validatePackage(stagingDir);
+    const validation = await validatePackage(stagingDir, cleanId);
 
     const { rows } = await client.query(
       `INSERT INTO test_papers (id, name, level, category_id, status, validation, replaces_test_id, created_by)

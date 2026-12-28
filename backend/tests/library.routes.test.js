@@ -8,8 +8,9 @@ import path from 'node:path';
 import jwt from 'jsonwebtoken';
 
 const root = await mkdtemp(path.join(tmpdir(), 'cbt-routes-'));
-await mkdir(path.join(root, 'fixture'));
-await writeFile(path.join(root, 'fixture', 'sample.txt'), 'asset fixture');
+await mkdir(path.join(root, 'fixture', 'assets'), { recursive: true });
+await writeFile(path.join(root, 'fixture', 'assets', 'sample.png'), 'asset fixture');
+await writeFile(path.join(root, 'fixture', 'assets', 'answers.json'), '{}');
 process.env.TESTS_ROOT = root;
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'isolated-library-test';
@@ -24,6 +25,7 @@ mock.method(pool, 'query', async (sql, params) => {
   if (sql.includes('COUNT(*)')) return { rows: [{ all: 0 }] };
   if (sql.includes('FROM exam_sessions')) return { rows: [] };
   if (sql.includes('FROM test_papers')) {
+    if (params?.[0] === 'fixture') return { rows: [{ id: 'fixture', level: 'A1', status: 'published' }] };
     if (params?.[0] === 'draft') return { rows: [{ id: 'draft', status: 'draft', level: 'A1' }] };
     if (params?.[0] === 'error') throw new Error('fixture failure');
     return { rows: [] };
@@ -59,7 +61,8 @@ for (const prefix of ['/api', '/api/v1']) {
     const fresh = await getWithValidators('/library/categories', { 'If-None-Match': original.headers.etag });
     assert.equal(fresh.statusCode, 200);
 
-    const assetPath = '/library/fixture/assets/sample.txt';
+    const assetPath = '/library/fixture/assets/assets/sample.png';
+    assert.equal((await getWithValidators('/library/fixture/assets/assets/answers.json')).statusCode, 403);
     const asset = await getWithValidators(assetPath);
     assert.equal(asset.statusCode, 200);
     assert.ok(asset.headers.etag);

@@ -12,7 +12,7 @@ export function QuestionBlock({
   GuidanceBannerComponent = null,
 }) {
   const entry = QUESTION_REGISTRY[block.type];
-  if (!entry) return null;
+  if (!entry?.component) return <p role="alert">Unsupported question type: {block.type}</p>;
 
   const Component = entry.component;
 

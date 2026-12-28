@@ -24,7 +24,7 @@ app.use(requestId);
 app.use('/api', apiCacheControl);
 app.use(express.json({ limit: '10mb' }));
 
-app.get('/api/health', async (_req, res) => {
+const healthHandler = async (_req, res) => {
   try {
     const db = await checkDbConnection();
     res.json({ status: 'ok', db: 'connected', timestamp: db.now });
@@ -35,6 +35,13 @@ app.get('/api/health', async (_req, res) => {
       message: env.isProduction ? 'Database unavailable' : err.message,
     });
   }
+};
+
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
+
+app.use('/tests', (_req, res) => {
+  res.status(404).json({ message: 'Use the authorized test library.' });
 });
 
 const apiRouter = express.Router();

@@ -1,23 +1,39 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { attemptService } from '../../../services/attemptService.js';
 import { submitAttemptModule, fetchAttemptDetail } from '../../../shared/api/attempts.api.js';
-import { objectiveRows } from '../../../utils/report.js';
+
+function matchesAttempt(attempt, flow, user) {
+  return Boolean(flow.attemptId && attempt?.id === flow.attemptId &&
+    attempt.mode === flow.mode && attempt.user_id === user.id &&
+    attempt.session_id === flow.sessionId && attempt.paper_id === flow.paperId);
+}
+
+// PostgreSQL JSONB may reorder object keys. Preserve array order and value types.
+function answerSnapshot(value) {
+  return JSON.stringify(value, (_, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+      : item);
+}
 
 export function useExamSubmission({
-  currentTest, examFlow, studentProfile, authUser, activeAttempt, setActiveAttempt,
+  currentTest, examFlow, authUser, activeAttempt, setActiveAttempt,
   setModuleStatuses, setExamFlow, setNextModule, setScreen,
 }) {
-  const [submittedResponses, setSubmittedResponses] = useState({});
   const [completedAttempt, setCompletedAttempt] = useState(null);
   const [submissionError, setSubmissionError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const pending = useRef(null);
 
   const completeModule = async (moduleId, reason, directAnswers = null) => {
-    if (!currentTest || isSubmitting) return { ok: false, error: 'Submission already in progress.' };
+    if (!currentTest || pending.current) return { ok: false, error: 'Submission already in progress.' };
+    if (!examFlow) return { ok: false };
 
     const seq = examFlow?.sequence || [];
     const currentIndex = seq.indexOf(moduleId);
-    const hasNext = currentIndex >= 0 && currentIndex + 1 < seq.length;
+    const nextIndex = seq.findIndex((key, index) => index > currentIndex &&
+      !activeAttempt?.responses_json?.[key]?.submittedAt);
+    const hasNext = currentIndex >= 0 && nextIndex >= 0;
     const isFinal = !hasNext;
 
     const answers =
@@ -26,37 +42,49 @@ export function useExamSubmission({
         ? attemptService.getWritingResponses(currentTest.writing) || {}
         : attemptService.getModuleAnswers(currentTest[moduleId]) || {});
 
-    let score;
-    let maxScore;
-    if (moduleId !== 'writing' && currentTest[moduleId]) {
-      const rows = objectiveRows(currentTest[moduleId], answers);
-      score = rows.reduce((sum, r) => sum + Number(r.marksObtained || 0), 0);
-      maxScore = rows.reduce((sum, r) => sum + Number(r.maxMarks || 0), 0);
-    }
-
     let latestAttempt = activeAttempt;
-    if (activeAttempt?.id) {
+    const request = {};
+    pending.current = request;
+    {
       setIsSubmitting(true);
       try {
-        const subRes = await submitAttemptModule(activeAttempt.id, {
+        if (!latestAttempt?.id && examFlow.attemptId) {
+          latestAttempt = (await fetchAttemptDetail(examFlow.attemptId))?.attempt;
+          if (pending.current !== request) return { ok: false };
+        }
+        if (!matchesAttempt(latestAttempt, examFlow, authUser) ||
+            currentIndex !== examFlow.index || currentIndex < 0) {
+          throw new Error('Could not verify this exam attempt. Your answers have been retained.');
+        }
+        const subRes = await submitAttemptModule(latestAttempt.id, {
           module: moduleId,
           responses: answers,
-          score,
-          maxScore,
-          isFinal,
         });
+        if (pending.current !== request) return { ok: false };
+        {
+          const receipt = subRes?.attempt;
+          const saved = receipt?.responses_json?.[moduleId];
+          const expectedStatus = isFinal
+            ? ['pending_review', 'submitted', 'graded'].includes(receipt?.status)
+            : receipt?.status === 'in_progress';
+          if (!matchesAttempt(receipt, examFlow, authUser) || !expectedStatus ||
+              !saved?.submittedAt || answerSnapshot(saved.answers) !== answerSnapshot(answers)) {
+            throw new Error('The server did not confirm these answers. Retry to verify the save.');
+          }
+        }
         if (subRes?.attempt) {
           latestAttempt = subRes.attempt;
           setActiveAttempt(subRes.attempt);
         }
         setSubmissionError(null);
       } catch (err) {
+        if (pending.current !== request) return { ok: false };
+        pending.current = null;
+        setIsSubmitting(false);
         const message = err?.message || 'Could not save your module submission. Please check your connection and retry.';
         console.warn('Could not persist module submission:', message);
         setSubmissionError({ moduleId, reason, answers, message });
         return { ok: false, error: message };
-      } finally {
-        setIsSubmitting(false);
       }
     }
 
@@ -69,70 +97,26 @@ export function useExamSubmission({
       return next;
     });
 
-    const nextSubmittedMap = {
-      ...submittedResponses,
-      [moduleId]: {
-        answers,
-        score: score ?? null,
-        maxScore: maxScore ?? null,
-        submittedAt: new Date().toISOString(),
-      },
-    };
-    setSubmittedResponses(nextSubmittedMap);
-
     if (hasNext) {
-      const upcoming = seq[currentIndex + 1];
-      setExamFlow((prev) => (prev ? { ...prev, index: currentIndex + 1 } : prev));
+      pending.current = null;
+      setIsSubmitting(false);
+      const upcoming = seq[nextIndex];
+      setExamFlow((prev) => (prev ? { ...prev, index: nextIndex } : prev));
       setNextModule(upcoming);
       setScreen('transition');
       return { ok: true };
     }
 
-    if (latestAttempt?.id) {
-      try {
-        const detail = await fetchAttemptDetail(latestAttempt.id);
-        const fetched = detail?.attempt || latestAttempt;
-        setCompletedAttempt({
-          ...fetched,
-          responses_json: {
-            ...nextSubmittedMap,
-            ...(fetched.responses_json || {}),
-          },
-        });
-      } catch {
-        setCompletedAttempt({
-          ...latestAttempt,
-          responses_json: {
-            ...nextSubmittedMap,
-            ...(latestAttempt.responses_json || {}),
-          },
-        });
-      }
-    } else {
-      const totalObjScore = Object.entries(nextSubmittedMap)
-        .filter(([k]) => k !== 'writing')
-        .reduce((s, [, v]) => s + Number(v?.score || 0), 0);
-      const totalObjMax = Object.entries(nextSubmittedMap)
-        .filter(([k]) => k !== 'writing')
-        .reduce((s, [, v]) => s + Number(v?.maxScore || 0), 0);
-
-      setCompletedAttempt({
-        paper_id: currentTest.id,
-        paper_name: currentTest.name || currentTest.title || currentTest.id,
-        paper_level: currentTest.level || '',
-        student_name: studentProfile?.name || authUser?.name || '',
-        mode: examFlow?.mode || 'practice',
-        status: 'pending_review',
-        objective_score: totalObjScore,
-        objective_max: totalObjMax,
-        writing_score: null,
-        writing_max: null,
-        writing_feedback: null,
-        responses_json: nextSubmittedMap,
-        started_at: new Date().toISOString(),
-        submitted_at: new Date().toISOString(),
-      });
+    try {
+      const detail = await fetchAttemptDetail(latestAttempt.id);
+      if (pending.current !== request) return { ok: false };
+      setCompletedAttempt(matchesAttempt(detail?.attempt, examFlow, authUser) ? detail.attempt : latestAttempt);
+    } catch {
+      if (pending.current !== request) return { ok: false };
+      setCompletedAttempt(latestAttempt);
     }
+    pending.current = null;
+    setIsSubmitting(false);
     setScreen('result');
     return { ok: true };
   };
@@ -146,7 +130,7 @@ export function useExamSubmission({
   const clearSubmissionError = () => setSubmissionError(null);
 
   const resetSubmission = () => {
-    setSubmittedResponses({});
+    pending.current = null;
     setCompletedAttempt(null);
     setSubmissionError(null);
     setIsSubmitting(false);

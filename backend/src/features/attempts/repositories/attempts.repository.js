@@ -1,17 +1,68 @@
 import { pool } from '../../../core/config/db.js';
 
-export async function findFinalizedSessionAttempt(userId, sessionId) {
-  const { rows } = await pool.query(
-    `SELECT *
-     FROM attempts
-     WHERE user_id = $1
-       AND session_id = $2
-       AND status IN ('submitted', 'pending_review', 'graded')
-     ORDER BY submitted_at DESC NULLS LAST, started_at DESC
-     LIMIT 1`,
+export async function attemptPaper(id, client = pool) {
+  const { rows } = await client.query('SELECT bundle FROM attempt_papers WHERE attempt_id=$1', [id]);
+  return rows[0]?.bundle;
+}
+
+export async function storePaper(client, id, bundle) {
+  await client.query('INSERT INTO attempt_papers(attempt_id,bundle) VALUES($1,$2)', [id, bundle]);
+}
+
+export async function findPractice(client, userId, paperId, target) {
+  await client.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE', [userId]);
+  const { rows } = await client.query(
+    `SELECT a.* FROM attempts a LEFT JOIN attempt_papers p ON p.attempt_id=a.id
+     WHERE a.user_id=$1 AND a.paper_id=$2 AND a.status='in_progress' AND a.mode='practice'
+       AND (p.bundle->>'targetModule') IS NOT DISTINCT FROM $3::text
+     ORDER BY a.id DESC LIMIT 1 FOR UPDATE OF a`, [userId, paperId, target ?? null]);
+  return rows[0];
+}
+
+export async function correctionRows(client, paperId) {
+  const { rows } = await client.query(
+    'SELECT module, question_id, correction_json FROM question_corrections WHERE test_id=$1', [paperId]);
+  return rows;
+}
+
+export async function pendingExam(userId, paperId, client = pool) {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM exam_sessions es JOIN batch_members bm ON bm.batch_id=es.batch_id
+     WHERE bm.user_id=$1 AND es.paper_id=$2 AND es.is_active AND es.status <> 'cancelled'
+       AND es.end_time >= NOW() LIMIT 1`, [userId, paperId]);
+  return rowCount > 0;
+}
+
+export async function lockAdmission(client, userId, sessionId) {
+  // Serialize this student's starts before reading attempts in a fresh statement.
+  const student = await client.query(
+    `SELECT id FROM users WHERE id = $1 AND role = 'student' AND status = 'approved'
+     FOR NO KEY UPDATE`, [userId]
+  );
+  if (!student.rowCount) return null;
+  const { rows } = await client.query(
+    `SELECT es.paper_id, es.is_active, es.status,
+            clock_timestamp() BETWEEN es.start_time AND es.end_time AS is_open
+     FROM exam_sessions es
+     JOIN batch_members bm ON bm.batch_id = es.batch_id
+     WHERE bm.user_id = $1 AND bm.member_role = 'student' AND es.id = $2
+     FOR SHARE OF es, bm`,
     [userId, sessionId]
   );
   return rows[0] || null;
+}
+
+export async function lockSessionAttempts(client, userId, sessionId) {
+  const { rows } = await client.query(
+    `SELECT * FROM attempts WHERE user_id = $1 AND session_id = $2 AND mode = 'exam'
+     ORDER BY id LIMIT 2 FOR UPDATE`, [userId, sessionId]
+  );
+  return rows;
+}
+
+export async function lockAttempt(client, id) {
+  const { rows } = await client.query('SELECT * FROM attempts WHERE id = $1 FOR UPDATE', [id]);
+  return rows[0];
 }
 
 export async function findActiveAttempt({ userId, paperId, sessionId, mode }) {
@@ -36,8 +87,8 @@ export async function findActiveAttempt({ userId, paperId, sessionId, mode }) {
   return rows[0] || null;
 }
 
-export async function insertAttempt({ userId, paperId, sessionId, mode }) {
-  const { rows } = await pool.query(
+export async function insertAttempt({ userId, paperId, sessionId, mode }, client = pool) {
+  const { rows } = await client.query(
     `INSERT INTO attempts (user_id, paper_id, session_id, mode, status, responses_json)
      VALUES ($1, $2, $3, $4, 'in_progress', '{}'::jsonb)
      RETURNING *`,
@@ -78,8 +129,8 @@ export async function updateAttemptModule({
   objectiveMax,
   nextStatus,
   markSubmitted,
-}) {
-  const { rows } = await pool.query(
+}, client) {
+  const { rows } = await client.query(
     `UPDATE attempts
      SET
        responses_json = $2::jsonb,
@@ -682,8 +733,8 @@ export async function isTeacherForAttempt(teacherId, attempt) {
   return rows.length > 0;
 }
 
-export async function findRevisionByAttemptId(attemptId) {
-  const { rows } = await pool.query(
+export async function findRevisionByAttemptId(attemptId, client = pool) {
+  const { rows } = await client.query(
     `SELECT id, attempt_id, user_id, revised_responses_json, revealed_questions_json,
             revised_score, revised_max, created_at, updated_at
      FROM attempt_revisions
@@ -700,8 +751,8 @@ export async function upsertRevisionRecord({
   revealedQuestionsJson,
   revisedScore,
   revisedMax,
-}) {
-  const { rows } = await pool.query(
+}, client = pool) {
+  const { rows } = await client.query(
     `INSERT INTO attempt_revisions (
        attempt_id, user_id, revised_responses_json, revealed_questions_json, revised_score, revised_max
      )

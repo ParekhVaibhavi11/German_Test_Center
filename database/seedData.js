@@ -2,10 +2,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const require = createRequire(import.meta.url);
-const dotenv = require('../backend/node_modules/dotenv');
-const bcrypt = require('../backend/node_modules/bcryptjs');
-const pg = require('../backend/node_modules/pg');
+const require = createRequire(new URL('../backend/package.json', import.meta.url));
+const dotenv = require('dotenv');
+const bcrypt = require('bcryptjs');
+const pg = require('pg');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../backend/.env') });

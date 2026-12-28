@@ -73,10 +73,10 @@ export function ObjectiveExam({
   const singleColumn = test.type === 'listening' || (test.type === 'grammar' && !hasDocuments);
   const questionNumbers = useMemo(
     () =>
-      Object.keys(test.answerKey || {})
+      (test.questionIds ?? Object.keys(test.answerKey || {}))
         .map(Number)
         .sort((a, b) => a - b),
-    [test.answerKey]
+    [test.questionIds, test.answerKey]
   );
 
   const markAudioEnded = (src) => {

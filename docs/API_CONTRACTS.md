@@ -1,5 +1,33 @@
 # API Contracts — BFF German CBT
 
+## Module 5 · Attempt papers and scoring
+
+Approved students may supply targetModule for single-module practice. Full practice and exams use the configured order. GET /attempts/{attemptId}/paper returns authorized paper data and questionIds. Completed attempts add reviewRows with correct answers filtered by role and release conditions. Missing historical snapshots return 404.
+
+POST /attempts/{attemptId}/submit-module accepts module and responses. The API ignores supplied score, maxScore and isFinal. An unknown objective question returns 400. A submission out of sequence returns 409. PUT /attempts/{attemptId}/revision accepts module and responses. Revision reads and writes return attempt, revision and rows. Revealed and originally correct questions are locked.
+
+## Module 4 library validation - 2026-12-28
+
+Validation retains passed, errors and modules. Module count now reports numbered
+objective inputs or writing tasks from declared modules. Catalog IDs, module files,
+durations, local media and keys are checked before publication. Draft uploads use
+the assigned catalog ID instead of the temporary staging folder. Validation failure
+prevents single or bulk publication. Existing routes and database schema are unchanged.
+
+## Module 3 scheduled attempts - 2026-12-28
+
+Both API prefixes validate POST /attempts/start. Supply paperId and mode. Exam mode
+(default) requires a positive sessionId. Practice accepts an omitted or null sessionId.
+Invalid payloads return 400. Only approved student members of the assigned batch can
+start or resume the matching scheduled paper. An access mismatch returns 403 and a
+closed, cancelled, completed or conflicting session returns 409. A new start returns
+201 and a resume returns 200 with attempt and resumed.
+
+POST /attempts/{attemptId}/submit-module validates parameters and body. Only the
+owning student may submit a scheduled module. Repeating the same module and answers
+returns the stored attempt without changing scores or timestamps. Different answers
+for an already submitted module return 409.
+
 ## Module 1 portal access ? 2026-12-27
 
 Both /api and /api/v1 enforce current approved status on admin, teacher, student, library, notifications, sessions and attempts before existing role restrictions. Missing or invalid credentials return 401. An authenticated account without approved status receives 403 with error Account pending admin approval. Approved users still require the endpoint role and resource permissions.
@@ -84,12 +112,15 @@ Auth, admin, teacher, student, session, attempt, notification and library JSON r
 ## Socket.IO Events
 - Not implemented yet. Real-time sync currently planned as fetch-on-mount / window focus refresh until push updates are approved.
 
-## Notifications (`/api/notifications` — `requireAuth`)
-- `GET /api/notifications` — Returns role-scoped notifications (`is_read`, `unreadCount`) for students/teachers, or all sent notifications for admin.
-- `POST /api/notifications` *(admin)* — Creates a notification (`title`, `message`, `targetRole`: `'student' | 'teacher' | 'all'`).
+## Notifications (`/api/notifications` — `requireAuth`, `requireApproved`)
+- `GET /api/notifications` — Returns role-scoped inbox `notifications` (`is_read`, `is_confirmed`, `severity`, `category`, `requires_confirmation`, `unreadCount`) for all roles, plus `sent` announcements for `admin` and `teacher`.
+- `POST /api/notifications` *(admin, teacher)* — Creates an announcement (`title`, `message`, `targetRole`: `'student' | 'teacher' | 'all'`, optional `severity`: `'info' | 'warning' | 'critical' | 'success'`, optional `category`, optional `requiresConfirmation`).
 - `POST /api/notifications/:id/read` — Marks a notification as read for the current user.
-- `POST /api/notifications/read-all` — Marks all notifications for the current user's role as read.
-- `DELETE /api/notifications/:id` *(admin)* — Deletes a notification.
+- `POST /api/notifications/read-all` — Marks all inbox notifications for the current user as read.
+- `POST /api/notifications/:id/dismiss` — Dismisses (`Clear`) a notification for the current user only.
+- `POST /api/notifications/dismiss-all` — Dismisses (`Clear all`) all inbox notifications for the current user.
+- `POST /api/notifications/:id/confirm` — Confirms and marks read a notification requiring confirmation.
+- `DELETE /api/notifications/:id` *(admin, or sender teacher)* — Permanently deletes an announcement.
 
 ## Attempt Revisions (`/api/attempts/:attemptId/revision` — `requireAuth` + `requireRole('student')`)
 - `GET /api/attempts/:attemptId/revision` — Returns original `attempt` and non-destructive `revision` copy (`revised_responses_json`, `revealed_questions_json`, `revised_score`, `revised_max`).

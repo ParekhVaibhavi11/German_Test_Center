@@ -5,5 +5,5 @@ import { loadTest, testsIndex } from './loadTest';
  */
 export const testService = {
   getAvailableTests: () => testsIndex,
-  getTestById: async (testId) => loadTest(testId)
+  getTestById: (testId, attemptId) => loadTest(testId, attemptId)
 };

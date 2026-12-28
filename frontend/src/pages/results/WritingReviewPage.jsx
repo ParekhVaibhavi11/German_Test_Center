@@ -213,7 +213,7 @@ export default function WritingReviewView() {
     setError('');
     setLoadingPaper(true);
     try {
-      const bundle = await testService.getTestById(item.paper_id);
+      const bundle = await testService.getTestById(item.paper_id, item.attempt_id ?? item.id);
       setQuestionItems(buildQuestionItems(item, bundle?.writing || null));
     } catch {
       setQuestionItems(buildQuestionItems(item, null));
