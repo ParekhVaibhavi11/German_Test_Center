@@ -190,11 +190,30 @@ export async function updateExistingBatch(batchId, payload, actorId) {
       }
     }
 
+    let deactivatedStudentCount = 0;
+    const isDeactivating =
+      (current.is_active !== false && current.status !== 'archived') && !nextIsActive;
+    if (isDeactivating) {
+      const deactivatedRes = await client.query(
+        `UPDATE users u
+         SET status = 'rejected', updated_at = NOW()
+         FROM batch_members bm
+         WHERE bm.user_id = u.id
+           AND bm.batch_id = $1
+           AND bm.member_role = 'student'
+           AND u.role = 'student'
+           AND u.status <> 'rejected'
+         RETURNING u.id`,
+        [batchId]
+      );
+      deactivatedStudentCount = deactivatedRes.rowCount || 0;
+    }
+
     await insertAuditLog(client, {
       batchId,
       actorId,
       action: nextStatus !== current.status ? (nextStatus === 'archived' ? 'BATCH_ARCHIVED' : 'BATCH_RESTORED') : 'BATCH_UPDATED',
-      details: payload,
+      details: isDeactivating ? { ...payload, deactivatedStudentCount } : payload,
     });
   });
 

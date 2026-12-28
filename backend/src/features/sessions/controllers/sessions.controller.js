@@ -25,6 +25,16 @@ export const cancelSession = asyncHandler(async (req, res) => {
   res.json(result);
 });
 
+export const updateSession = asyncHandler(async (req, res) => {
+  const result = await service.updateExamSession(req.user, Number(req.params.sessionId), req.body);
+  res.json(result);
+});
+
+export const deleteSession = asyncHandler(async (req, res) => {
+  const result = await service.deleteExamSessionPermanently(req.user, Number(req.params.sessionId));
+  res.json(result);
+});
+
 export const listStudentSessions = asyncHandler(async (req, res) => {
   const result = await service.listStudentAssignedSessions(req.user);
   res.json(result);

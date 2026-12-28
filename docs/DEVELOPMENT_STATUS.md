@@ -1,5 +1,32 @@
 # Development Status — BFF German CBT
 
+## Test Library & Users Selection Highlight + Sticky Bulk Bar - 2026-12-28
+
+- Fixed partial-cell selection highlighting in `frontend/src/pages/library/components/PapersTable.jsx` and `frontend/src/pages/library/LibraryPage.css` by using `is-selected` (matching `UsersTable.jsx` and `directory.css`), wrapping `<div className="ud-cell-user">` inside `<td>`, and keeping `.ud-row.is-selected:hover td` uniform in `frontend/src/shared/styles/directory.css`.
+- Made `.ud-bulk-bar` (Users) and `.library-page .portal-bulk-bar` (Test Library) sticky at `top: 0` inside `.portal-main` (`z-index: 15`) with opaque tinted backgrounds for light and dark themes. Verification left to user.
+
+## Exam Sessions: Edit Exam & Delete Permanently - 2026-12-28
+
+- Added `PATCH /api/sessions/:sessionId` and `DELETE /api/sessions/:sessionId` in `backend/src/features/sessions/` (`sessions.schema.js`, `sessions.routes.js`, `sessions.controller.js`, `sessions.service.js`, `sessions.repository.js`) to support editing exam paper/title/timings/module durations and permanently deleting an exam session and its attempts inside a transaction.
+- Reused `ScheduleExamModal.jsx` (via `initialSession` edit mode) and `Modal.jsx` (permanent delete confirmation warning) from `BatchSessions.jsx` and `ExamSessionsPage.jsx`, adding **Edit exam** and **Delete permanently** to the 3-dot `RowMenu`. Verification left to user.
+
+## Edit Batch Active/Inactive Toggle & Student Deactivation - 2026-12-28
+
+- Added an `isActive` (`Batch is active`) checkbox to the Edit Batch modal in `frontend/src/features/batches/components/BatchFormModal.jsx`, with a confirmation warning pop-up when deactivating a batch that still has enrolled students (prompting to move students to another batch first or proceed to mark both the batch and its students inactive).
+- Updated `updateExistingBatch` in `backend/src/features/batches/services/batches.service.js` to automatically mark enrolled students (`member_role = 'student'`, `role = 'student'`) as `status = 'rejected'` (inactive) within the same transaction when a batch transitions from active to inactive. Verification left to user.
+
+## Create User Modal UI Redesign - 2026-12-28
+
+- Redesigned the Create User modal in `frontend/src/pages/users/UsersPage.jsx` with scoped `.cu-modal*` styles in `frontend/src/shared/styles/directory.css` to match the IELTS modal layout (clean `Create user` + `Close` header, live summary card with avatar/role/approved pills, borderless uppercase sections, red required field labels, rounded inputs, and `Cancel` / `Create user` footer), preserving all existing fields and autofill protections. Verification left to user.
+
+## Create User Modal Autofill Fix - 2026-12-28
+
+- Added `autoComplete="off"` to the Create New User `<form>` and identity/contact inputs, `autoComplete="new-password"` to the password input, and distinct `create-user-*` `name` attributes in `frontend/src/pages/users/UsersPage.jsx` so browsers do not autofill the logged-in admin's saved email/credentials. Verification left to user.
+
+## DirectoryTabs Sticky Bar Removal - 2026-12-28
+
+- Removed `sticky` prop from `DirectoryTabs` in `frontend/src/pages/users/UsersPage.jsx` and `frontend/src/components/DirectoryUI.jsx`, and removed `.ud-tabs.is-sticky` from `frontend/src/shared/styles/directory.css` so directory tabs no longer stick on Admin or Teacher views. Verification left to user.
+
 ## Module 5 · Server grading and paper delivery · 28 December 2026
 
 The API freezes the grading data at admission, scores objective submissions and revisions, and confirms completion in paper order. Students receive filtered paper data. Writing stays manual. Migration 018 was verified on disposable PostgreSQL only. Deploy the migration and both services together.

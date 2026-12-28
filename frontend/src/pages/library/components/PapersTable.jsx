@@ -114,7 +114,7 @@ export default function LibraryPapersTable({
             rows.map((paper) => (
               <tr
                 key={paper.id}
-                className={`ud-row${selectedSet.has(paper.id) ? ' row-selected' : ''}`}
+                className={`ud-row${selectedSet.has(paper.id) ? ' is-selected' : ''}`}
                 data-paper-id={paper.id}
               >
                 <td>
@@ -126,17 +126,19 @@ export default function LibraryPapersTable({
                     aria-label={`Select ${paper.name}`}
                   />
                 </td>
-                <td className="ud-cell-user">
-                  <span className="ud-avatar" aria-hidden="true">
-                    <BookOpen size={16} />
-                  </span>
-                  <span className="ud-identity">
-                    <span className="ud-name">{paper.name || paper.id}</span>
-                    <span className="ud-email">
-                      {paper.level || 'Level unavailable'} · {paper.id}
-                      {paper.replaces_test_id ? ` · corrects ${paper.replaces_test_id}` : ''}
+                <td>
+                  <div className="ud-cell-user">
+                    <span className="ud-avatar" aria-hidden="true">
+                      <BookOpen size={16} />
                     </span>
-                  </span>
+                    <span className="ud-identity">
+                      <span className="ud-name">{paper.name || paper.id}</span>
+                      <span className="ud-email">
+                        {paper.level || 'Level unavailable'} · {paper.id}
+                        {paper.replaces_test_id ? ` · corrects ${paper.replaces_test_id}` : ''}
+                      </span>
+                    </span>
+                  </div>
                 </td>
                 <td className="ud-cell-batch">{paper.category_name || 'Uncategorized'}</td>
                 <td className="ud-cell-status">

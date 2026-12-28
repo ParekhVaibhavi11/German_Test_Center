@@ -9,6 +9,7 @@ import {
   listSessionsQuerySchema,
   sessionIdParamSchema,
   sessionStudentParamSchema,
+  updateSessionSchema,
 } from '../schemas/sessions.schema.js';
 
 const router = Router();
@@ -42,6 +43,21 @@ router.patch(
   requireRole('admin', 'teacher'),
   validate(sessionIdParamSchema, 'params'),
   controller.cancelSession
+);
+
+router.patch(
+  '/:sessionId',
+  requireRole('admin', 'teacher'),
+  validate(sessionIdParamSchema, 'params'),
+  validate(updateSessionSchema, 'body'),
+  controller.updateSession
+);
+
+router.delete(
+  '/:sessionId',
+  requireRole('admin', 'teacher'),
+  validate(sessionIdParamSchema, 'params'),
+  controller.deleteSession
 );
 
 router.get(

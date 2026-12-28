@@ -2,22 +2,37 @@ import React, { useEffect, useState } from 'react';
 import { CalendarClock, Upload } from 'lucide-react';
 import Modal from '../../components/common/Modal.jsx';
 import { apiRequest } from '../../shared/api/api.js';
-import { createExamSession, fetchLibraryPapers } from '../../shared/api/sessions.api.js';
+import { createExamSession, fetchLibraryPapers, updateExamSession } from '../../shared/api/sessions.api.js';
 import ModuleDurationsEditor, {
   extractDurationsFromFiles,
   sumDurations,
 } from '../library/components/ModuleDurationsEditor.jsx';
 
-export default function ScheduleExamModal({ batch, batches = [], onClose, onScheduled }) {
+function toLocalDateTimeInput(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export default function ScheduleExamModal({
+  batch,
+  batches = [],
+  initialSession = null,
+  onClose,
+  onScheduled,
+}) {
+  const isEdit = Boolean(initialSession);
   const [selectedBatchId, setSelectedBatchId] = useState(batch?.id ? String(batch.id) : String(batches[0]?.id || ''));
   const activeBatch = batch || batches.find((b) => String(b.id) === String(selectedBatchId)) || null;
 
   const [source, setSource] = useState('existing'); // 'existing' | 'upload'
   const [papers, setPapers] = useState([]);
-  const [paperId, setPaperId] = useState('');
-  const [title, setTitle] = useState('');
-  const [startTime, setStartTime] = useState('');
-  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [paperId, setPaperId] = useState(initialSession?.paper_id || '');
+  const [title, setTitle] = useState(initialSession?.title || '');
+  const [startTime, setStartTime] = useState(toLocalDateTimeInput(initialSession?.start_time));
+  const [durationMinutes, setDurationMinutes] = useState(initialSession?.duration_minutes || 60);
 
   // Upload fields for new ZIP / folder
   const [uploadId, setUploadId] = useState('');
@@ -36,12 +51,12 @@ export default function ScheduleExamModal({ batch, batches = [], onClose, onSche
       .then((res) => {
         const list = res.papers || [];
         setPapers(list);
-        if (list.length > 0) setPaperId(list[0].id);
+        if (!initialSession?.paper_id && list.length > 0) setPaperId(list[0].id);
       })
       .catch(() => {
         setPapers([]);
       });
-  }, []);
+  }, [initialSession?.paper_id]);
 
   useEffect(() => {
     if (source !== 'existing' || !paperId) return;
@@ -54,7 +69,9 @@ export default function ScheduleExamModal({ batch, batches = [], onClose, onSche
         setModuleDurations(durs);
         setDetectedModules(mods);
         const total = sumDurations(durs, mods);
-        if (total > 0) setDurationMinutes(total);
+        if (total > 0 && (!isEdit || paperId !== initialSession?.paper_id)) {
+          setDurationMinutes(total);
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -139,14 +156,24 @@ export default function ScheduleExamModal({ batch, batches = [], onClose, onSche
         throw new Error('Please select a batch.');
       }
 
-      await createExamSession({
-        batchId: activeBatch.id,
-        paperId: targetPaperId,
-        title: title.trim() || undefined,
-        startTime: new Date(startTime).toISOString(),
-        durationMinutes: Number(durationMinutes),
-        ...(Object.keys(moduleDurations).length > 0 ? { moduleDurations } : {}),
-      });
+      if (isEdit) {
+        await updateExamSession(initialSession.id, {
+          paperId: targetPaperId,
+          title: title.trim() || undefined,
+          startTime: new Date(startTime).toISOString(),
+          durationMinutes: Number(durationMinutes),
+          ...(Object.keys(moduleDurations).length > 0 ? { moduleDurations } : {}),
+        });
+      } else {
+        await createExamSession({
+          batchId: activeBatch.id,
+          paperId: targetPaperId,
+          title: title.trim() || undefined,
+          startTime: new Date(startTime).toISOString(),
+          durationMinutes: Number(durationMinutes),
+          ...(Object.keys(moduleDurations).length > 0 ? { moduleDurations } : {}),
+        });
+      }
 
       onScheduled?.(activeBatch);
       onClose();
@@ -157,8 +184,16 @@ export default function ScheduleExamModal({ batch, batches = [], onClose, onSche
     }
   };
 
+  const modalTitle = isEdit
+    ? activeBatch
+      ? `Edit exam — ${activeBatch.name}`
+      : 'Edit exam'
+    : activeBatch
+      ? `Schedule exam — ${activeBatch.name}`
+      : 'Schedule exam';
+
   return (
-    <Modal open onClose={onClose} title={activeBatch ? `Schedule exam — ${activeBatch.name}` : 'Schedule exam'}>
+    <Modal open onClose={onClose} title={modalTitle}>
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {error && <div className="auth-alert error">{error}</div>}
 
@@ -318,7 +353,13 @@ export default function ScheduleExamModal({ batch, batches = [], onClose, onSche
           </button>
           <button type="submit" className="portal-btn-primary" disabled={submitting}>
             <CalendarClock size={15} />
-            {submitting ? 'Scheduling...' : 'Schedule exam'}
+            {submitting
+              ? isEdit
+                ? 'Saving...'
+                : 'Scheduling...'
+              : isEdit
+                ? 'Save changes'
+                : 'Schedule exam'}
           </button>
         </div>
       </form>

@@ -722,7 +722,6 @@ export default function UsersView({
         counts={tabCounts}
         onPick={setTab}
         ariaLabel="Filter users by role"
-        sticky
       />
 
       <div className="ud-filters">
@@ -1520,48 +1519,64 @@ export default function UsersView({
 
       {showCreate && (
         <div className="portal-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <div
-            className="portal-modal manage-modal"
-            style={{ maxWidth: 620 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="manage-modal-header">
-              <div className="manage-modal-user">
-                <div className="manage-modal-avatar">
-                  <UserPlus size={18} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.06rem', color: 'var(--text-primary)' }}>
-                    Create New User
-                  </h3>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Account is created as Approved &amp; Verified immediately
-                  </div>
-                </div>
-              </div>
+          <div className="portal-modal cu-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="cu-modal-header">
+              <h3 className="cu-modal-title">Create user</h3>
               <button
                 type="button"
-                className="manage-modal-close"
+                className="cu-modal-close"
                 onClick={() => setShowCreate(false)}
-                aria-label="Close"
               >
-                <X size={16} />
+                Close
               </button>
             </div>
 
-            <form onSubmit={handleCreateUser} className="manage-modal-form">
-              <div className="manage-modal-body">
+            <form onSubmit={handleCreateUser} className="cu-modal-form" autoComplete="off">
+              <div className="cu-modal-body">
                 {createErrors._form && (
                   <div className="portal-alert-error">{createErrors._form}</div>
                 )}
 
-                <div className="manage-modal-section">
-                  <div className="manage-modal-section-title">Identity &amp; Contact</div>
-                  <div className="manage-modal-grid">
-                    <div className="auth-field">
-                      <label>Full Name *</label>
+                <div className="cu-summary-card">
+                  <div className="cu-summary-left">
+                    <div className="cu-summary-avatar">
+                      {(createForm.name || '').trim() ? (
+                        (createForm.name || '')
+                          .trim()
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((part) => part[0]?.toUpperCase() || '')
+                          .join('')
+                      ) : (
+                        <UserPlus size={18} />
+                      )}
+                    </div>
+                    <div className="cu-summary-info">
+                      <div className="cu-summary-name">
+                        {(createForm.name || '').trim() || 'New user'}
+                      </div>
+                      <div className="cu-summary-sub">
+                        {createForm.username || createForm.email
+                          ? `@${(createForm.username || createForm.email.split('@')[0] || 'username').trim()}${createForm.email ? ` · ${createForm.email.trim()}` : ''}`
+                          : 'Account is created as Approved & Verified immediately'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="cu-summary-badges">
+                    <span className="cu-pill cu-pill--role">{createForm.role}</span>
+                    <span className="cu-pill cu-pill--status">Approved</span>
+                  </div>
+                </div>
+
+                <div className="cu-section">
+                  <div className="cu-section-title">Personal Details</div>
+                  <div className="cu-grid">
+                    <div className="cu-field">
+                      <label className="cu-label is-required">Full name</label>
                       <input
-                        className="auth-input"
+                        className="cu-input"
+                        name="create-user-name"
+                        autoComplete="off"
                         required
                         placeholder="e.g. Aarav Patel"
                         value={createForm.name}
@@ -1570,52 +1585,14 @@ export default function UsersView({
                           setCreateErrors((p) => ({ ...p, name: '', _form: '' }));
                         }}
                       />
-                      {createErrors.name && (
-                        <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>
-                          {createErrors.name}
-                        </div>
-                      )}
+                      {createErrors.name && <div className="cu-error">{createErrors.name}</div>}
                     </div>
-                    <div className="auth-field">
-                      <label>Username</label>
+                    <div className="cu-field">
+                      <label className="cu-label">Mobile</label>
                       <input
-                        className="auth-input"
-                        placeholder="Auto-generated from email if blank"
-                        value={createForm.username}
-                        onChange={(e) => {
-                          setCreateForm({ ...createForm, username: e.target.value });
-                          setCreateErrors((p) => ({ ...p, username: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.username && (
-                        <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>
-                          {createErrors.username}
-                        </div>
-                      )}
-                    </div>
-                    <div className="auth-field">
-                      <label>Email *</label>
-                      <input
-                        className="auth-input"
-                        type="email"
-                        required
-                        placeholder="user@example.com"
-                        value={createForm.email}
-                        onChange={(e) => {
-                          setCreateForm({ ...createForm, email: e.target.value });
-                          setCreateErrors((p) => ({ ...p, email: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.email && (
-                        <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>
-                          {createErrors.email}
-                        </div>
-                      )}
-                    </div>
-                    <div className="auth-field">
-                      <label>Mobile Number (10 digits)</label>
-                      <input
-                        className="auth-input"
+                        className="cu-input"
+                        name="create-user-mobile"
+                        autoComplete="off"
                         inputMode="numeric"
                         maxLength={10}
                         placeholder="e.g. 9876543210"
@@ -1627,21 +1604,53 @@ export default function UsersView({
                         }}
                       />
                       {createErrors.mobile && (
-                        <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>
-                          {createErrors.mobile}
-                        </div>
+                        <div className="cu-error">{createErrors.mobile}</div>
                       )}
+                    </div>
+                    <div className="cu-field">
+                      <label className="cu-label">Username</label>
+                      <input
+                        className="cu-input"
+                        name="create-user-username"
+                        autoComplete="off"
+                        placeholder="Auto-generated from email if blank"
+                        value={createForm.username}
+                        onChange={(e) => {
+                          setCreateForm({ ...createForm, username: e.target.value });
+                          setCreateErrors((p) => ({ ...p, username: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.username && (
+                        <div className="cu-error">{createErrors.username}</div>
+                      )}
+                    </div>
+                    <div className="cu-field">
+                      <label className="cu-label is-required">Email</label>
+                      <input
+                        className="cu-input"
+                        type="email"
+                        name="create-user-email"
+                        autoComplete="off"
+                        required
+                        placeholder="user@example.com"
+                        value={createForm.email}
+                        onChange={(e) => {
+                          setCreateForm({ ...createForm, email: e.target.value });
+                          setCreateErrors((p) => ({ ...p, email: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.email && <div className="cu-error">{createErrors.email}</div>}
                     </div>
                   </div>
                 </div>
 
-                <div className="manage-modal-section">
-                  <div className="manage-modal-section-title">Role, Branch &amp; Course</div>
-                  <div className="manage-modal-grid">
-                    <div className="auth-field">
-                      <label>Role *</label>
+                <div className="cu-section">
+                  <div className="cu-section-title">Role &amp; Access</div>
+                  <div className="cu-grid">
+                    <div className="cu-field">
+                      <label className="cu-label is-required">Role</label>
                       <select
-                        className="auth-input"
+                        className="cu-input"
                         value={createForm.role}
                         onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
                       >
@@ -1650,10 +1659,10 @@ export default function UsersView({
                         <option value="admin">Admin</option>
                       </select>
                     </div>
-                    <div className="auth-field">
-                      <label>Branch</label>
+                    <div className="cu-field">
+                      <label className="cu-label">Branch</label>
                       <select
-                        className="auth-input"
+                        className="cu-input"
                         value={createForm.branchId}
                         onChange={(e) => setCreateForm({ ...createForm, branchId: e.target.value })}
                       >
@@ -1665,10 +1674,10 @@ export default function UsersView({
                       </select>
                     </div>
                     {createForm.role === 'student' && (
-                      <div className="auth-field">
-                        <label>Student Course</label>
+                      <div className="cu-field">
+                        <label className="cu-label">Student course</label>
                         <select
-                          className="auth-input"
+                          className="cu-input"
                           value={createForm.courseLevel}
                           onChange={(e) =>
                             setCreateForm({ ...createForm, courseLevel: e.target.value })
@@ -1681,10 +1690,12 @@ export default function UsersView({
                         </select>
                       </div>
                     )}
-                    <div className="auth-field">
-                      <label>Qualification</label>
+                    <div className="cu-field">
+                      <label className="cu-label">Qualification</label>
                       <input
-                        className="auth-input"
+                        className="cu-input"
+                        name="create-user-qualification"
+                        autoComplete="off"
                         placeholder="e.g. MA German / Graduate"
                         value={createForm.qualification}
                         onChange={(e) =>
@@ -1695,40 +1706,42 @@ export default function UsersView({
                   </div>
                 </div>
 
-                <div className="manage-modal-section">
-                  <div className="manage-modal-section-title">Credentials</div>
-                  <div className="auth-field" style={{ marginBottom: 0 }}>
-                    <label>Password * (min 8 characters)</label>
-                    <input
-                      className="auth-input"
-                      type="password"
-                      required
-                      placeholder="Minimum 8 characters"
-                      value={createForm.password}
-                      onChange={(e) => {
-                        setCreateForm({ ...createForm, password: e.target.value });
-                        setCreateErrors((p) => ({ ...p, password: '', _form: '' }));
-                      }}
-                    />
-                    {createErrors.password && (
-                      <div style={{ color: '#b91c1c', fontSize: '0.75rem', marginTop: 4 }}>
-                        {createErrors.password}
-                      </div>
-                    )}
+                <div className="cu-section">
+                  <div className="cu-section-title">Credentials</div>
+                  <div className="cu-grid">
+                    <div className="cu-field cu-field-full">
+                      <label className="cu-label is-required">Password (min 8 characters)</label>
+                      <input
+                        className="cu-input"
+                        type="password"
+                        name="create-user-password"
+                        autoComplete="new-password"
+                        required
+                        placeholder="Minimum 8 characters"
+                        value={createForm.password}
+                        onChange={(e) => {
+                          setCreateForm({ ...createForm, password: e.target.value });
+                          setCreateErrors((p) => ({ ...p, password: '', _form: '' }));
+                        }}
+                      />
+                      {createErrors.password && (
+                        <div className="cu-error">{createErrors.password}</div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="manage-modal-footer">
+              <div className="cu-modal-footer">
                 <button
                   type="button"
-                  className="portal-btn-outline"
+                  className="cu-btn-cancel"
                   onClick={() => setShowCreate(false)}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="portal-btn-primary">
-                  Create User
+                <button type="submit" className="cu-btn-submit">
+                  Create user
                 </button>
               </div>
             </form>

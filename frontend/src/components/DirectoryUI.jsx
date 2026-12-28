@@ -51,10 +51,9 @@ export function DirectoryTabs({
   counts = {},
   onPick,
   ariaLabel = 'Filter tabs',
-  sticky = false,
 }) {
   return (
-    <div className={`ud-tabs${sticky ? ' is-sticky' : ''}`} role="tablist" aria-label={ariaLabel}>
+    <div className="ud-tabs" role="tablist" aria-label={ariaLabel}>
       {tabs.map((tab) => {
         const key = tab.key ?? tab.id;
         const countValue =

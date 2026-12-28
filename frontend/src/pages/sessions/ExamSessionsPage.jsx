@@ -24,6 +24,7 @@ import {
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
+import Modal from '../../components/common/Modal.jsx';
 import ScheduleExamModal from '../../features/sessions/ScheduleExamModal.jsx';
 import SessionBatches from './components/SessionBatches.jsx';
 import BatchSessions from './components/BatchSessions.jsx';
@@ -32,6 +33,7 @@ import './components/session-roster.css';
 import AttemptResultPage from '../results/components/ResultDetail.jsx';
 import {
   cancelExamSession,
+  deleteExamSession,
   fetchBatchSessions,
   fetchParticipantResult,
   fetchSessionBatches,
@@ -102,6 +104,9 @@ export default function ExamSessionsView() {
   const [loadingResult, setLoadingResult] = useState(false);
 
   const [showSchedule, setShowSchedule] = useState(false);
+  const [editingSession, setEditingSession] = useState(null);
+  const [deletingSession, setDeletingSession] = useState(null);
+  const [deletingSaving, setDeletingSaving] = useState(false);
   const [showTopSchedule, setShowTopSchedule] = useState(false);
   const [scheduleBatchTarget, setScheduleBatchTarget] = useState(null);
   const [viewMode, setViewMode] = useState('list');
@@ -222,6 +227,21 @@ export default function ExamSessionsView() {
       if (selectedBatch) loadBatchSessions(selectedBatch.id);
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Failed to cancel exam session.');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingSession) return;
+    setDeletingSaving(true);
+    setError('');
+    try {
+      await deleteExamSession(deletingSession.id);
+      setDeletingSession(null);
+      if (selectedBatch) loadBatchSessions(selectedBatch.id);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Failed to delete exam session.');
+    } finally {
+      setDeletingSaving(false);
     }
   };
 
@@ -374,15 +394,54 @@ export default function ExamSessionsView() {
           onSchedule={() => setShowSchedule(true)}
           onOpenParticipants={openParticipantsModal}
           onOpenAttempts={openAttemptsView}
+          onEdit={(s) => setEditingSession(s)}
           onCancel={handleCancel}
+          onDelete={(s) => setDeletingSession(s)}
         />
-        {showSchedule && (
+        {(showSchedule || editingSession) && (
           <ScheduleExamModal
             batch={selectedBatch}
-            onClose={() => setShowSchedule(false)}
+            initialSession={editingSession}
+            onClose={() => {
+              setShowSchedule(false);
+              setEditingSession(null);
+            }}
             onScheduled={() => loadBatchSessions(selectedBatch.id)}
           />
         )}
+        <Modal
+          open={Boolean(deletingSession)}
+          onClose={() => !deletingSaving && setDeletingSession(null)}
+          title="Delete exam permanently?"
+          maxWidth={460}
+        >
+          <p style={{ margin: '0 0 10px', fontSize: '0.9rem', color: 'var(--color-text-secondary)' }}>
+            Are you sure you want to permanently delete{' '}
+            <strong style={{ color: 'var(--color-text)' }}>{deletingSession?.title}</strong>?
+          </p>
+          <p style={{ margin: '0 0 18px', fontSize: '0.86rem', color: 'var(--brand-red, #b91c1c)' }}>
+            This entire test and all associated student attempt data will be deleted permanently and cannot be recovered.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              disabled={deletingSaving}
+              onClick={() => setDeletingSession(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="portal-btn-primary"
+              style={{ background: 'var(--brand-red, #b91c1c)' }}
+              disabled={deletingSaving}
+              onClick={handleConfirmDelete}
+            >
+              {deletingSaving ? 'Deleting...' : 'Delete permanently'}
+            </button>
+          </div>
+        </Modal>
         {participantsModal && (
           <div
             className="sr-participants-backdrop"

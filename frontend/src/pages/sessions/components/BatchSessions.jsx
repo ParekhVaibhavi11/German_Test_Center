@@ -3,6 +3,8 @@ import {
   CalendarPlus,
   ChevronLeft,
   ClipboardList,
+  Pencil,
+  Trash2,
   Users2,
   XCircle,
 } from 'lucide-react';
@@ -30,7 +32,9 @@ export default function BatchSessions({
   onSchedule,
   onOpenParticipants,
   onOpenAttempts,
+  onEdit,
   onCancel,
+  onDelete,
 }) {
   const tabs = [
     { id: 'all', label: 'All', count: counts?.all ?? 0 },
@@ -160,12 +164,25 @@ export default function BatchSessions({
                           icon: <ClipboardList size={15} />,
                           onPick: () => onOpenAttempts(s),
                         },
+                        {
+                          key: 'edit',
+                          label: 'Edit exam',
+                          icon: <Pencil size={15} />,
+                          onPick: () => onEdit(s),
+                        },
                         canCancel && {
                           key: 'cancel',
                           label: 'Cancel exam',
                           icon: <XCircle size={15} />,
                           danger: true,
                           onPick: () => onCancel(s.id),
+                        },
+                        {
+                          key: 'delete',
+                          label: 'Delete permanently',
+                          icon: <Trash2 size={15} />,
+                          danger: true,
+                          onPick: () => onDelete(s),
                         },
                       ]}
                     />

@@ -87,6 +87,61 @@ export async function cancelExamSession(user, sessionId) {
   return { session };
 }
 
+export async function updateExamSession(user, sessionId, payload) {
+  const existing = await repo.findSessionById(sessionId);
+  if (!existing) {
+    throw new NotFoundError('Exam session not found');
+  }
+
+  if (user.role === 'teacher') {
+    const allowed = await repo.isTeacherInBatch(user.id, existing.batch_id);
+    if (!allowed) {
+      throw new ForbiddenError('You can only edit exams for your own batches');
+    }
+  }
+
+  const targetPaperId = payload.paperId || existing.paper_id;
+  const paper = await repo.findPaperById(targetPaperId);
+  if (!paper) {
+    throw new NotFoundError('Selected test paper not found');
+  }
+
+  if (payload.moduleDurations && Object.keys(payload.moduleDurations).length > 0) {
+    const dirPath = await resolvePaperDir(paper.id, paper.name || '');
+    await updatePackageDurations(dirPath, payload.moduleDurations);
+  }
+
+  const startDate = new Date(payload.startTime);
+  const endDate = new Date(startDate.getTime() + payload.durationMinutes * 60 * 1000);
+
+  const session = await repo.updateSessionById(sessionId, {
+    paperId: targetPaperId,
+    title: payload.title !== undefined ? payload.title || paper.name : existing.title,
+    startTime: startDate.toISOString(),
+    endTime: endDate.toISOString(),
+    durationMinutes: payload.durationMinutes,
+  });
+
+  return { session };
+}
+
+export async function deleteExamSessionPermanently(user, sessionId) {
+  const existing = await repo.findSessionById(sessionId);
+  if (!existing) {
+    throw new NotFoundError('Exam session not found');
+  }
+
+  if (user.role === 'teacher') {
+    const allowed = await repo.isTeacherInBatch(user.id, existing.batch_id);
+    if (!allowed) {
+      throw new ForbiddenError('You can only delete exams for your own batches');
+    }
+  }
+
+  const deleted = await repo.deleteSessionPermanentlyById(sessionId);
+  return { deleted };
+}
+
 export async function listStudentAssignedSessions(user) {
   const sessions = await repo.findStudentSessions(user.id);
   return { sessions };

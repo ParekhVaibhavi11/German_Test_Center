@@ -19,8 +19,16 @@ export function createExamSession(payload) {
   return apiClient.post('/sessions', payload);
 }
 
+export function updateExamSession(sessionId, payload) {
+  return apiClient.patch(`/sessions/${sessionId}`, payload);
+}
+
 export function cancelExamSession(sessionId) {
   return apiClient.patch(`/sessions/${sessionId}/cancel`);
+}
+
+export function deleteExamSession(sessionId) {
+  return apiClient.delete(`/sessions/${sessionId}`);
 }
 
 export function fetchStudentSessions() {

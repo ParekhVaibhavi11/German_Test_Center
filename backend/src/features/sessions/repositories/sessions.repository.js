@@ -1,4 +1,4 @@
-import { pool } from '../../../core/config/db.js';
+import { pool, withTransaction } from '../../../core/config/db.js';
 
 export async function findBatchesSummary({ userId, role, search }) {
   const params = [];
@@ -246,6 +246,33 @@ export async function cancelSessionById(sessionId) {
     [sessionId]
   );
   return rows[0] || null;
+}
+
+export async function updateSessionById(sessionId, { paperId, title, startTime, endTime, durationMinutes }) {
+  const { rows } = await pool.query(
+    `UPDATE exam_sessions
+     SET paper_id = COALESCE($2, paper_id),
+         title = $3,
+         start_time = $4,
+         end_time = $5,
+         duration_minutes = $6,
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING id, batch_id, paper_id, title, start_time, end_time, duration_minutes, status, is_active, updated_at`,
+    [sessionId, paperId || null, title || null, startTime, endTime, durationMinutes]
+  );
+  return rows[0] || null;
+}
+
+export async function deleteSessionPermanentlyById(sessionId) {
+  return withTransaction(async (client) => {
+    await client.query(`DELETE FROM attempts WHERE session_id = $1`, [sessionId]);
+    const { rows } = await client.query(
+      `DELETE FROM exam_sessions WHERE id = $1 RETURNING id, batch_id, paper_id`,
+      [sessionId]
+    );
+    return rows[0] || null;
+  });
 }
 
 export async function findStudentSessions(studentId) {

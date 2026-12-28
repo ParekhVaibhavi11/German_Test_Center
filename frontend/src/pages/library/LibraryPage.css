@@ -38,16 +38,22 @@
   flex: none;
 }
 .library-page .portal-bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
   margin: 0 22px 14px;
+  background: color-mix(in srgb, var(--color-accent, #4338ca) 8%, var(--color-surface, #ffffff));
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+[data-theme='dark'] .library-page .portal-bulk-bar {
+  background: color-mix(in srgb, var(--color-accent, #6366f1) 16%, var(--color-surface, #18181b));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .library-page .ud-error {
   display: flex;
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-}
-.library-page .row-selected {
-  background: var(--color-accent-soft);
 }
 .library-page .ud-status.lib-is-draft {
   background: var(--color-warning-soft);

@@ -29,6 +29,21 @@ export const createSessionSchema = z.object({
     .optional(),
 });
 
+export const updateSessionSchema = z.object({
+  paperId: z.string().trim().min(1, 'Please select or upload a test paper').max(120).optional(),
+  title: z.string().trim().max(200).optional().or(z.literal('')),
+  startTime: z.string().refine((v) => !Number.isNaN(Date.parse(v)), {
+    message: 'Valid start date/time is required',
+  }),
+  durationMinutes: z.coerce.number().int().min(5).max(480),
+  moduleDurations: z
+    .record(
+      z.enum(['listening', 'reading', 'grammar', 'writing']),
+      z.coerce.number().int().min(1).max(240)
+    )
+    .optional(),
+});
+
 export const listBatchesQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
 });

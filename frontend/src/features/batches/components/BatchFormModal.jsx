@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Check, Layers, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Check, Layers, X } from 'lucide-react';
 import { batchFormSchema } from '../schemas/batch.schema.js';
 
 const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -82,6 +82,8 @@ export default function BatchFormModal({
   const [days, setDays] = useState(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('11:00');
+  const [isActive, setIsActive] = useState(true);
+  const [confirmDeactivatePayload, setConfirmDeactivatePayload] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -105,6 +107,7 @@ export default function BatchFormModal({
       setDays(parsedTiming.days);
       setStartTime(parsedTiming.startTime || '09:00');
       setEndTime(parsedTiming.endTime || '11:00');
+      setIsActive(initialBatch.is_active !== false && initialBatch.status !== 'archived');
     } else {
       setForm({
         name: '',
@@ -116,7 +119,9 @@ export default function BatchFormModal({
       setDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
       setStartTime('09:00');
       setEndTime('11:00');
+      setIsActive(true);
     }
+    setConfirmDeactivatePayload(null);
     setError('');
   }, [open, mode, initialBatch, branches, courseLevels]);
 
@@ -146,6 +151,17 @@ export default function BatchFormModal({
         ? formatDaysLabel(days)
         : '';
 
+  const submitBatchPayload = async (payload) => {
+    setSaving(true);
+    try {
+      await onSubmit(payload);
+    } catch (err) {
+      setError(err.message || 'Failed to save batch');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -164,25 +180,34 @@ export default function BatchFormModal({
       return;
     }
 
-    setSaving(true);
-    try {
-      await onSubmit({
-        name: parsed.data.name,
-        branchId: parsed.data.branchId,
-        levels: parsed.data.levels,
-        capacity: parsed.data.capacity || null,
-        timing: timingPreview,
-        description: parsed.data.description,
-        schedule:
-          days.length > 0 && startTime && endTime
-            ? { daysOfWeek: days, startTime, endTime }
-            : undefined,
-      });
-    } catch (err) {
-      setError(err.message || 'Failed to save batch');
-    } finally {
-      setSaving(false);
+    const payload = {
+      name: parsed.data.name,
+      branchId: parsed.data.branchId,
+      levels: parsed.data.levels,
+      capacity: parsed.data.capacity || null,
+      timing: timingPreview,
+      description: parsed.data.description,
+      schedule:
+        days.length > 0 && startTime && endTime
+          ? { daysOfWeek: days, startTime, endTime }
+          : undefined,
+      ...(mode === 'edit'
+        ? {
+            is_active: isActive,
+            status: isActive ? 'active' : 'archived',
+          }
+        : {}),
+    };
+
+    const wasActive =
+      initialBatch?.is_active !== false && initialBatch?.status !== 'archived';
+    const studentCount = Number(initialBatch?.student_count || 0);
+    if (mode === 'edit' && wasActive && !isActive && studentCount > 0) {
+      setConfirmDeactivatePayload(payload);
+      return;
     }
+
+    await submitBatchPayload(payload);
   };
 
   return (
@@ -363,6 +388,34 @@ export default function BatchFormModal({
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
             </div>
+
+            {mode === 'edit' && (
+              <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isActive}
+                    onChange={(e) => setIsActive(e.target.checked)}
+                    style={{ marginTop: 3, width: 16, height: 16, accentColor: 'var(--color-accent, #4338ca)' }}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                      Batch is active
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+                      Uncheck to mark this batch as inactive. Inactive batches automatically mark their enrolled students as inactive unless moved first.
+                    </div>
+                  </div>
+                </label>
+              </div>
+            )}
           </div>
 
           <div className="manage-modal-footer">
@@ -375,6 +428,71 @@ export default function BatchFormModal({
           </div>
         </form>
       </div>
+
+      {confirmDeactivatePayload && (
+        <div
+          className="portal-modal-backdrop"
+          style={{ zIndex: 1100 }}
+          onClick={() => !saving && setConfirmDeactivatePayload(null)}
+        >
+          <div
+            className="portal-modal manage-modal"
+            style={{ maxWidth: 460 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="manage-modal-header">
+              <div className="manage-modal-user">
+                <div
+                  className="manage-modal-avatar"
+                  style={{ background: 'rgba(185, 28, 28, 0.12)', color: '#b91c1c' }}
+                >
+                  <AlertTriangle size={18} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                    Move students before making batch inactive?
+                  </h3>
+                </div>
+              </div>
+            </div>
+            <div className="manage-modal-body" style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              <p style={{ margin: 0 }}>
+                This batch currently has{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>
+                  {Number(initialBatch?.student_count || 0)}
+                </strong>{' '}
+                {Number(initialBatch?.student_count || 0) === 1 ? 'student' : 'students'}.
+              </p>
+              <p style={{ margin: '10px 0 0' }}>
+                Please move all students from this batch to another batch before making it inactive — otherwise, all students in this batch will automatically become inactive.
+              </p>
+            </div>
+            <div className="manage-modal-footer">
+              <button
+                type="button"
+                className="portal-btn-outline"
+                disabled={saving}
+                onClick={() => setConfirmDeactivatePayload(null)}
+              >
+                Cancel (Move students first)
+              </button>
+              <button
+                type="button"
+                className="portal-btn-primary"
+                style={{ background: '#b91c1c' }}
+                disabled={saving}
+                onClick={async () => {
+                  const payload = confirmDeactivatePayload;
+                  setConfirmDeactivatePayload(null);
+                  await submitBatchPayload(payload);
+                }}
+              >
+                {saving ? 'Saving...' : 'Make batch & students inactive'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
