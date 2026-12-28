@@ -2,3 +2,42 @@
 .admin-card.practice-card {
   overflow: visible;
 }
+
+.practice-category-group {
+  padding: 0 22px;
+  margin-top: 20px;
+  margin-bottom: 24px;
+}
+
+.practice-category-group:last-of-type {
+  padding-bottom: 24px;
+  margin-bottom: 0;
+}
+
+.practice-category-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ud-line, rgba(226, 232, 240, 0.8));
+}
+
+.practice-category-heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ud-ink, #0f172a);
+  letter-spacing: -0.02em;
+}
+
+.practice-category-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ud-ink-soft, #64748b);
+  background: var(--ud-surface-alt, #f1f5f9);
+  padding: 2px 10px;
+  border-radius: 999px;
+}

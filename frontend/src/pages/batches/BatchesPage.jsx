@@ -1,8 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
-  ChevronLeft,
-  ChevronRight,
   Layers,
   Layers3,
   Pencil,
@@ -10,6 +8,7 @@ import {
   Users2,
 } from 'lucide-react';
 import { batchesApi } from './api/batchesApi.js';
+import { useBatchesList } from './hooks/useBatchesList.js';
 import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
 import TeacherAssignmentsModal from '../../features/batches/components/TeacherAssignmentsModal.jsx';
 import {
@@ -19,28 +18,28 @@ import {
   Pagination,
   countText,
 } from '../../components/DirectoryUI.jsx';
-import { useDebounce } from '../../hooks/useDebounce.js';
 
 export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate }) {
-  const [batches, setBatches] = useState([]);
-  const [summary, setSummary] = useState({ totalBatches: 0, activeBatches: 0 });
-  const [pageSize, setPageSize] = useState(25);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: pageSize,
-    total: 0,
-    totalPages: 1,
-  });
+  const {
+    batches,
+    summary,
+    pagination,
+    search,
+    setSearch,
+    debouncedSearch,
+    clearSearch,
+    statusFilter,
+    setStatusFilter,
+    setPage,
+    pageSize,
+    setPageSize,
+    loading,
+    error,
+    reload,
+  } = useBatchesList();
+
   const [branches, setBranches] = useState([]);
   const [courseLevels, setCourseLevels] = useState([]);
-
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 250);
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'archived'
-  const [page, setPage] = useState(1);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [modalMode, setModalMode] = useState(null); // null | 'create' | 'edit'
   const [editingBatch, setEditingBatch] = useState(null);
   const [assignmentBatch, setAssignmentBatch] = useState(null);
@@ -54,30 +53,6 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
       .catch(() => {});
   }, []);
 
-  const loadBatches = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await batchesApi.listBatches({
-        search: debouncedSearch,
-        status: statusFilter,
-        page,
-        limit: pageSize,
-      });
-      setBatches(data.batches || []);
-      setSummary(data.summary || { totalBatches: 0, activeBatches: 0 });
-      setPagination(data.pagination || { page: 1, limit: pageSize, total: 0, totalPages: 1 });
-    } catch (err) {
-      setError(err.message || 'Failed to load batches');
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedSearch, statusFilter, page, pageSize]);
-
-  useEffect(() => {
-    loadBatches();
-  }, [loadBatches]);
-
   const handleSaveBatch = async (payload) => {
     if (modalMode === 'edit' && editingBatch) {
       await batchesApi.updateBatch(editingBatch.id, payload);
@@ -86,7 +61,7 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
     }
     setModalMode(null);
     setEditingBatch(null);
-    loadBatches();
+    reload();
   };
 
   const totalCount = Number(summary.totalBatches || 0);
@@ -139,20 +114,14 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
       <div className="ud-filters">
         <DirectorySearch
           value={search}
-          onChange={(next) => {
-            setSearch(next);
-            setPage(1);
-          }}
+          onChange={setSearch}
           placeholder="Search batches"
         />
         {search && (
           <button
             type="button"
             className="ud-clear"
-            onClick={() => {
-              setSearch('');
-              setPage(1);
-            }}
+            onClick={clearSearch}
           >
             Clear search
           </button>
@@ -313,7 +282,7 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
         <TeacherAssignmentsModal
           batch={assignmentBatch}
           onClose={() => setAssignmentBatch(null)}
-          onChanged={loadBatches}
+          onChanged={reload}
         />
       )}
     </section>

@@ -46,9 +46,20 @@ export const updateSessionSchema = z.object({
 
 export const listBatchesQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
+  q: z.string().trim().max(120).optional(),
+  branch: z.string().trim().max(120).optional(),
+  level: z.string().trim().max(20).optional(),
+  status: z.enum(['all', 'active', 'archived']).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const listSessionsQuerySchema = z.object({
   status: z.enum(['all', 'upcoming', 'open', 'ended', 'cancelled']).optional(),
   search: z.string().trim().max(120).optional(),
+  q: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });

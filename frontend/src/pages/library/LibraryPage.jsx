@@ -15,12 +15,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
-import { useDebounce } from '../../hooks/useDebounce.js';
 import SharedModal from '../../components/common/Modal.jsx';
 import { DirectorySearch, DirectoryTabs, Pagination } from '../../components/DirectoryUI.jsx';
 import LibraryPapersTable from './components/PapersTable.jsx';
 import LibraryDetailsDialog from './components/PaperDetails.jsx';
-import { LIBRARY_PAGE_SIZE, pageOfTests } from './utils/libraryPresentation.js';
+import { useLibraryList } from './hooks/useLibraryList.js';
 import './LibraryPage.css';
 import ModuleDurationsEditor, {
   extractDurationsFromFiles,
@@ -41,31 +40,33 @@ function Modal(props) {
 }
 
 export default function TestLibraryView() {
-  const [papers, setPapers] = useState([]);
-  const counts = useMemo(
-    () =>
-      papers.reduce(
-        (value, paper) => {
-          value.all += 1;
-          if (paper.status in value) value[paper.status] += 1;
-          return value;
-        },
-        { all: 0, draft: 0, published: 0, archived: 0 }
-      ),
-    [papers]
-  );
-  const [pagination, setPagination] = useState({ key: '', page: 1 });
+  const {
+    papers,
+    counts,
+    pagination,
+    tab,
+    setTab,
+    search,
+    setSearch,
+    levelFilter,
+    setLevelFilter,
+    categoryFilter,
+    setCategoryFilter,
+    setPage,
+    pageSize,
+    setPageSize,
+    loading,
+    error: listError,
+    clearAllFilters,
+    reload,
+  } = useLibraryList();
   const [actionBusy, setActionBusy] = useState(false);
   const actionPending = useRef(false);
   const libraryRef = useRef(null);
   const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('all'); // 'all' | 'draft' | 'published' | 'archived'
-  const [levelFilter, setLevelFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 250);
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const error = actionError || listError;
+  const setError = setActionError;
 
   // Upload modal
   const [showUpload, setShowUpload] = useState(false);
@@ -123,67 +124,50 @@ export default function TestLibraryView() {
   const [editAnswer, setEditAnswer] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
 
-  const loadLibrary = async () => {
-    setLoading(true);
-    setError('');
+  const availableLevels = useMemo(() => {
+    const set = new Set();
+    for (const c of categories) if (c.level) set.add(c.level);
+    for (const p of papers) if (p.level) set.add(p.level);
+    return Array.from(set).sort();
+  }, [categories, papers]);
+
+  const loadCategories = async () => {
     try {
-      const [libData, catData] = await Promise.all([
-        apiRequest('/library'),
-        apiRequest('/library/categories'),
-      ]);
-      setPapers(libData.papers || []);
+      const catData = await apiRequest('/library/categories');
       setCategories(catData.categories || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+    } catch {
+      // handled by library list if offline
     }
   };
 
+  const loadLibrary = async () => {
+    reload();
+    loadCategories();
+  };
+
   useEffect(() => {
-    loadLibrary();
+    loadCategories();
   }, []);
 
-  const filteredPapers = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    return papers.filter((p) => {
-      if (tab !== 'all' && p.status !== tab) return false;
-      if (levelFilter && p.level !== levelFilter) return false;
-      if (categoryFilter && String(p.category_id) !== String(categoryFilter)) return false;
-      if (
-        q &&
-        !String(p.name || '')
-          .toLowerCase()
-          .includes(q) &&
-        !String(p.id || '')
-          .toLowerCase()
-          .includes(q)
-      )
-        return false;
-      return true;
-    });
-  }, [papers, tab, levelFilter, categoryFilter, debouncedSearch]);
+  const paged = useMemo(() => {
+    const total = Number(pagination.total || 0);
+    const page = Number(pagination.page || 1);
+    const limit = Number(pagination.limit || pageSize);
+    const from = total ? (page - 1) * limit + 1 : 0;
+    const to = total ? from + papers.length - 1 : 0;
+    return {
+      rows: papers,
+      page,
+      pages: Number(pagination.totalPages || 1),
+      total,
+      from,
+      to,
+    };
+  }, [papers, pagination, pageSize]);
 
-  const filterKey = JSON.stringify([tab, levelFilter, categoryFilter, debouncedSearch]);
-  const setPage = (page) => setPagination({ key: filterKey, page });
-  const paged = useMemo(
-    () => pageOfTests(filteredPapers, pagination.key === filterKey ? pagination.page : 1),
-    [filteredPapers, pagination, filterKey]
-  );
-  useEffect(() => {
-    setPagination((previous) =>
-      previous.key === filterKey && previous.page === paged.page
-        ? previous
-        : { key: filterKey, page: paged.page }
-    );
-  }, [filterKey, paged.page]);
   useEffect(() => {
     libraryRef.current?.closest('.portal-main')?.scrollTo({ top: 0 });
-  }, [paged.page, tab, levelFilter, categoryFilter, debouncedSearch]);
-  useEffect(() => {
-    const ids = new Set(papers.map((paper) => paper.id));
-    setSelectedIds((previous) => previous.filter((id) => ids.has(id)));
-  }, [papers]);
+  }, [paged.page, tab, levelFilter, categoryFilter, search]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleIds = useMemo(() => paged.rows.map((p) => p.id), [paged.rows]);
   const outsidePageCount = selectedIds.filter((id) => !visibleIds.includes(id)).length;
@@ -611,7 +595,7 @@ export default function TestLibraryView() {
             onChange={(event) => setLevelFilter(event.target.value)}
           >
             <option value="">All levels</option>
-            {['A1', 'A2', 'B1'].map((level) => (
+            {availableLevels.map((level) => (
               <option key={level} value={level}>
                 {level}
               </option>
@@ -633,6 +617,11 @@ export default function TestLibraryView() {
             ))}
           </select>
         </label>
+        {(search || levelFilter || categoryFilter) && (
+          <button type="button" className="ud-clear" onClick={clearAllFilters}>
+            Clear all filters
+          </button>
+        )}
       </div>
       {error && (
         <div className="ud-error" role="alert">
@@ -745,11 +734,14 @@ export default function TestLibraryView() {
       />
       <Pagination
         {...paged}
-        pageSize={LIBRARY_PAGE_SIZE}
-        pageSizes={[LIBRARY_PAGE_SIZE]}
+        pageSize={pageSize}
         noun="papers"
         loading={loading}
         onPage={setPage}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
       />
 
       {/* Upload Test Package Modal */}

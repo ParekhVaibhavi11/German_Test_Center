@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, ClipboardList, Play } from 'lucide-react';
 import SearchToolbar from '../../../components/common/SearchToolbar.jsx';
+import { matchesAnyGermanSearch } from '../../../utils/searchNormalize.js';
 import { fetchStudentSessions } from '../api/sessionsApi.js';
 
 function formatDateTime(value) {
@@ -56,15 +57,9 @@ export default function StudentAssignedExamsView({ onStartExam }) {
   }, []);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return sessions.filter((s) => {
       if (statusFilter !== 'all' && s.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        (s.title || '').toLowerCase().includes(q) ||
-        (s.batch_name || '').toLowerCase().includes(q) ||
-        (s.paper_level || '').toLowerCase().includes(q)
-      );
+      return matchesAnyGermanSearch([s.title, s.batch_name, s.paper_level], search);
     });
   }, [sessions, search, statusFilter]);
 

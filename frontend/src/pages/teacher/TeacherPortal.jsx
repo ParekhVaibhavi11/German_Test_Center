@@ -34,7 +34,15 @@ export default function TeacherPortal({
           />
         );
       case 'students':
-        return <TeacherStudentsView initialBatchId={selectedBatchId} />;
+        return (
+          <TeacherStudentsView
+            initialBatchId={selectedBatchId}
+            onNavigate={(target, focus) => {
+              setPerformanceFocus(focus || null);
+              navigateTo(target);
+            }}
+          />
+        );
       case 'sessions':
         return <ExamSessionsView />;
       case 'writing':

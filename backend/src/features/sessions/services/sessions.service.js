@@ -1,16 +1,53 @@
 import { ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
+import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
+import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
 import { resolvePaperDir, updatePackageDurations } from '../../library/services/packageUtils.js';
 import * as repo from '../repositories/sessions.repository.js';
 
-export async function listBatchesForUser(user, query) {
-  return repo.findBatchesSummary({
+export async function listBatchesForUser(user, query = {}) {
+  const { search, page, limit, offset, isPaged } = parseListParams(query);
+  const result = await repo.findBatchesSummary({
     userId: user.id,
     role: user.role,
-    search: query.search,
+    search,
   });
+
+  let rows = result.batches || [];
+  if (query.branch) {
+    rows =
+      query.branch === 'unassigned'
+        ? rows.filter((b) => !b.branch_name)
+        : rows.filter((b) => b.branch_name === query.branch);
+  }
+  if (query.level) {
+    const lvl = String(query.level).toUpperCase();
+    rows = rows.filter((b) => {
+      const levels = Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0 ? b.enabled_levels : [b.level];
+      return levels.includes(lvl);
+    });
+  }
+  if (query.status && query.status !== 'all') {
+    rows = rows.filter((b) => (b.status || (b.is_active === false ? 'archived' : 'active')) === query.status);
+  }
+
+  if (isPaged) {
+    const total = rows.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+    const safeOffset = (safePage - 1) * limit;
+    const pagedRows = rows.slice(safeOffset, safeOffset + limit);
+    return buildPaginatedResponse('batches', pagedRows, {
+      page: safePage,
+      limit,
+      total,
+      extra: { summary: result.summary },
+    });
+  }
+
+  return { data: rows, ...result };
 }
 
-export async function getBatchSessionsForUser(user, batchId, query) {
+export async function getBatchSessionsForUser(user, batchId, query = {}) {
   const batch = await repo.findBatchById(batchId);
   if (!batch) {
     throw new NotFoundError('Batch not found');
@@ -23,12 +60,27 @@ export async function getBatchSessionsForUser(user, batchId, query) {
     }
   }
 
-  const [sessions, counts] = await Promise.all([
-    repo.findSessionsByBatch(batchId, query),
+  const { search, page, limit, isPaged } = parseListParams(query);
+  const [allSessions, counts] = await Promise.all([
+    repo.findSessionsByBatch(batchId, { ...query, search }),
     repo.findSessionCountsByBatch(batchId),
   ]);
 
-  return { batch, counts, sessions };
+  if (isPaged) {
+    const total = allSessions.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+    const safeOffset = (safePage - 1) * limit;
+    const pagedRows = allSessions.slice(safeOffset, safeOffset + limit);
+    return buildPaginatedResponse('sessions', pagedRows, {
+      page: safePage,
+      limit,
+      total,
+      extra: { batch, counts },
+    });
+  }
+
+  return { data: allSessions, batch, counts, sessions: allSessions };
 }
 
 export async function scheduleExamSession(user, payload) {
@@ -147,7 +199,7 @@ export async function listStudentAssignedSessions(user) {
   return { sessions };
 }
 
-export async function getSessionParticipantsForUser(user, sessionId) {
+export async function getSessionParticipantsForUser(user, sessionId, query = {}) {
   const session = await repo.findSessionDetailById(sessionId);
   if (!session) {
     throw new NotFoundError('Exam session not found');
@@ -160,8 +212,27 @@ export async function getSessionParticipantsForUser(user, sessionId) {
     }
   }
 
-  const participants = await repo.findSessionParticipants(sessionId);
-  return { session, participants };
+  const { search, page, limit, isPaged } = parseListParams(query);
+  const allParticipants = await repo.findSessionParticipants(sessionId);
+  const filtered = allParticipants.filter((p) =>
+    matchesAnyGermanSearch([p.student_name, p.student_email], search)
+  );
+
+  if (isPaged) {
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+    const safeOffset = (safePage - 1) * limit;
+    const pagedRows = filtered.slice(safeOffset, safeOffset + limit);
+    return buildPaginatedResponse('participants', pagedRows, {
+      page: safePage,
+      limit,
+      total,
+      extra: { session },
+    });
+  }
+
+  return { data: filtered, session, participants: filtered };
 }
 
 export async function getParticipantResultForUser(user, sessionId, studentId) {

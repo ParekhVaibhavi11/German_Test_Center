@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
-import { useDebounce } from '../../hooks/useDebounce.js';
+import { isAbortError } from '../../shared/api/errorHandler.js';
+import { useDebouncedSearch } from '../../hooks/useDebounce.js';
+import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
 import Modal from '../../components/common/Modal.jsx';
 import {
   DirectorySearch,
@@ -20,11 +22,20 @@ export default function CategoriesView() {
   const [error, setError] = useState('');
 
   // Directory filters & pagination
+  const [courseLevels, setCourseLevels] = useState(LEVELS);
   const [levelFilter, setLevelFilter] = useState('all');
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 200);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [counts, setCounts] = useState({ all: 0 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
+  const [reloadToken, setReloadToken] = useState(0);
+  const resetPage = useCallback(() => setPage(1), []);
+  const {
+    query: search,
+    setQuery: setSearch,
+    term: debouncedSearch,
+    clear: clearSearch,
+  } = useDebouncedSearch({ onCommit: resetPage });
 
   // Create modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -45,75 +56,88 @@ export default function CategoriesView() {
   const [assignCat, setAssignCat] = useState(null);
   const [selectedTestIds, setSelectedTestIds] = useState([]);
   const [testSearch, setTestSearch] = useState('');
-  const debouncedTestSearch = useDebounce(testSearch, 200);
   const [savingAssign, setSavingAssign] = useState(false);
 
-  const loadCategories = useCallback(async () => {
+  const loadCategories = useCallback(async (signal) => {
     setLoading(true);
     setError('');
     try {
-      const [catData, libData] = await Promise.all([
-        apiRequest('/admin/categories'),
-        apiRequest('/library'),
-      ]);
-      setCategories(catData.categories || []);
-      setPapers(libData.papers || []);
+      const catData = await apiRequest('/admin/categories', {
+        params: {
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+          ...(levelFilter !== 'all' ? { level: levelFilter } : {}),
+          page,
+          limit: pageSize,
+        },
+        signal,
+        skipCache: true,
+      });
+      if (signal?.aborted) return;
+      const rows = catData.data || catData.categories || [];
+      setCategories(rows);
+      setCounts(catData.counts || { all: rows.length });
+      setPagination(
+        catData.pagination || { page: 1, limit: pageSize, total: rows.length, totalPages: 1 }
+      );
     } catch (err) {
-      setError(err.message || 'Failed to load categories');
+      if (!isAbortError(err) && !signal?.aborted) {
+        setError(err.message || 'Failed to load categories');
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [debouncedSearch, levelFilter, page, pageSize]);
 
   useEffect(() => {
-    loadCategories();
-  }, [loadCategories]);
+    const controller = new AbortController();
+    loadCategories(controller.signal);
+    return () => controller.abort();
+  }, [loadCategories, reloadToken]);
+
+  useEffect(() => {
+    apiRequest('/library')
+      .then((libData) => setPapers(libData.papers || []))
+      .catch(() => {});
+    apiRequest('/admin/courses/levels')
+      .then((res) => {
+        if (Array.isArray(res.levels) && res.levels.length > 0) {
+          setCourseLevels(res.levels);
+        }
+      })
+      .catch(() => {});
+  }, [reloadToken]);
+
+  useEffect(() => {
+    const tp = Math.max(1, Number(pagination.totalPages || 1));
+    if (page > tp) setPage(tp);
+  }, [pagination.totalPages, page]);
 
   const activeLevels = useMemo(() => {
-    const set = new Set(LEVELS);
+    const set = new Set(courseLevels);
+    Object.keys(counts).forEach((k) => {
+      if (k !== 'all') set.add(k);
+    });
     categories.forEach((c) => {
       if (c.level) set.add(c.level);
     });
     return Array.from(set);
-  }, [categories]);
+  }, [categories, counts, courseLevels]);
 
   const tabs = useMemo(() => {
-    const countsByLevel = {};
-    for (const c of categories) {
-      countsByLevel[c.level] = (countsByLevel[c.level] || 0) + 1;
-    }
     return [
-      { key: 'all', label: 'All', count: categories.length },
+      { key: 'all', label: 'All', count: Number(counts.all || 0) },
       ...activeLevels.map((lvl) => ({
         key: lvl,
         label: lvl,
-        count: countsByLevel[lvl] || 0,
+        count: Number(counts[lvl] || 0),
       })),
     ];
-  }, [categories, activeLevels]);
+  }, [counts, activeLevels]);
 
-  const filteredCategories = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    return categories.filter((c) => {
-      if (levelFilter !== 'all' && c.level !== levelFilter) return false;
-      if (!q) return true;
-      return (
-        (c.name || '').toLowerCase().includes(q) || (c.level || '').toLowerCase().includes(q)
-      );
-    });
-  }, [categories, levelFilter, debouncedSearch]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredCategories.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-
-  useEffect(() => {
-    if (page !== safePage) setPage(safePage);
-  }, [page, safePage]);
-
-  const pagedCategories = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredCategories.slice(start, start + pageSize);
-  }, [filteredCategories, safePage, pageSize]);
+  const filteredCategories = categories;
+  const totalPages = pagination.totalPages;
+  const safePage = pagination.page;
+  const pagedCategories = categories;
 
   const totalAssignedTests = useMemo(
     () => categories.reduce((sum, c) => sum + Number(c.test_count || 0), 0),
@@ -121,18 +145,15 @@ export default function CategoriesView() {
   );
 
   const filteredModalPapers = useMemo(() => {
-    const q = debouncedTestSearch.trim().toLowerCase();
-    return papers.filter(
-      (p) =>
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.id.toLowerCase().includes(q) ||
-        p.level.toLowerCase().includes(q)
-    );
-  }, [papers, debouncedTestSearch]);
+    return papers.filter((p) => matchesAnyGermanSearch([p.name, p.id, p.level], testSearch));
+  }, [papers, testSearch]);
 
   const openCreateModal = () => {
-    setNewLevel(levelFilter !== 'all' && LEVELS.includes(levelFilter) ? levelFilter : 'A1');
+    setNewLevel(
+      levelFilter !== 'all' && activeLevels.includes(levelFilter)
+        ? levelFilter
+        : activeLevels[0] || 'A1'
+    );
     setNewName('');
     setError('');
     setCreateOpen(true);
@@ -228,8 +249,8 @@ export default function CategoriesView() {
     }
   };
 
-  const from = filteredCategories.length ? (safePage - 1) * pageSize + 1 : 0;
-  const to = filteredCategories.length ? from + pagedCategories.length - 1 : 0;
+  const from = pagination.total ? (safePage - 1) * pagination.limit + 1 : 0;
+  const to = pagination.total ? from + pagedCategories.length - 1 : 0;
 
   return (
     <section className="ud">
@@ -237,9 +258,9 @@ export default function CategoriesView() {
         <div>
           <h2 className="ud-title">Categories</h2>
           <p className="ud-sub">
-            {countText(categories.length, 'category', 'categories')} ·{' '}
+            {countText(counts.all || 0, 'category', 'categories')} ·{' '}
             {countText(totalAssignedTests, 'assigned test')}
-            {debouncedSearch.trim() && <> matching &ldquo;{debouncedSearch.trim()}&rdquo;</>}
+            {search.trim() && <> matching &ldquo;{search.trim()}&rdquo;</>}
           </p>
         </div>
         <button type="button" className="ud-create" onClick={openCreateModal}>
@@ -261,10 +282,7 @@ export default function CategoriesView() {
       <div className="ud-filters">
         <DirectorySearch
           value={search}
-          onChange={(next) => {
-            setSearch(next);
-            setPage(1);
-          }}
+          onChange={setSearch}
           placeholder="Search categories"
         />
         {(search || levelFilter !== 'all') && (
@@ -272,12 +290,12 @@ export default function CategoriesView() {
             type="button"
             className="ud-clear"
             onClick={() => {
-              setSearch('');
+              clearSearch();
               setLevelFilter('all');
               setPage(1);
             }}
           >
-            Clear filters
+            Clear all filters
           </button>
         )}
       </div>
@@ -316,7 +334,7 @@ export default function CategoriesView() {
                   <div className="ud-empty">
                     <strong>No categories found</strong>
                     <p>
-                      {debouncedSearch.trim() || levelFilter !== 'all'
+                      {search.trim() || levelFilter !== 'all'
                         ? 'Try clearing your search or level filter.'
                         : 'Create a category to organize tests by CEFR level.'}
                     </p>
@@ -389,12 +407,12 @@ export default function CategoriesView() {
         </table>
       </div>
 
-      {!loading && filteredCategories.length > 0 && (
+      {!loading && pagination.total > 0 && (
         <Pagination
           page={safePage}
           pages={totalPages}
           pageSize={pageSize}
-          total={filteredCategories.length}
+          total={pagination.total}
           from={from}
           to={to}
           onPage={setPage}

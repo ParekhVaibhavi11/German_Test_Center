@@ -1,4 +1,5 @@
 import { pool } from '../../../core/config/db.js';
+import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 
 export async function attemptPaper(id, client = pool) {
   const { rows } = await client.query('SELECT bundle FROM attempt_papers WHERE attempt_id=$1', [id]);
@@ -443,12 +444,15 @@ export async function findAttemptsHistory({ userId, role, batchId, studentId, mo
   }
 
   if (search) {
-    params.push(`%${search.toLowerCase()}%`);
-    conditions.push(`(
-      LOWER(u.name) LIKE $${params.length}
-      OR LOWER(u.email) LIKE $${params.length}
-      OR LOWER(COALESCE(tp.name, a.paper_id, '')) LIKE $${params.length}
-    )`);
+    const pattern = toSqlLikePattern(search);
+    if (pattern) {
+      params.push(pattern);
+      conditions.push(`(
+        normalize_german_search(u.name) LIKE $${params.length} ESCAPE '\\'
+        OR normalize_german_search(u.email) LIKE $${params.length} ESCAPE '\\'
+        OR normalize_german_search(COALESCE(tp.name, a.paper_id, '')) LIKE $${params.length} ESCAPE '\\'
+      )`);
+    }
   }
 
   const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';

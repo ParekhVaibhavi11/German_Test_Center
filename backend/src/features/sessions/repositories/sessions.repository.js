@@ -1,4 +1,5 @@
 import { pool, withTransaction } from '../../../core/config/db.js';
+import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 
 export async function findBatchesSummary({ userId, role, search }) {
   const params = [];
@@ -13,8 +14,13 @@ export async function findBatchesSummary({ userId, role, search }) {
   }
 
   if (search) {
-    params.push(`%${search.toLowerCase()}%`);
-    conditions.push(`(LOWER(b.name) LIKE $${params.length} OR LOWER(b.level) LIKE $${params.length})`);
+    const pattern = toSqlLikePattern(search);
+    if (pattern) {
+      params.push(pattern);
+      conditions.push(
+        `(normalize_german_search(b.name) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(b.level) LIKE $${params.length} ESCAPE '\\')`
+      );
+    }
   }
 
   const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -150,11 +156,14 @@ export async function findSessionsByBatch(batchId, { status, search } = {}) {
   const conditions = ['es.batch_id = $1'];
 
   if (search) {
-    params.push(`%${search.toLowerCase()}%`);
-    conditions.push(
-      `(LOWER(COALESCE(es.title, tp.name, es.paper_id, '')) LIKE $${params.length}
-        OR LOWER(COALESCE(es.paper_id, '')) LIKE $${params.length})`
-    );
+    const pattern = toSqlLikePattern(search);
+    if (pattern) {
+      params.push(pattern);
+      conditions.push(
+        `(normalize_german_search(COALESCE(es.title, tp.name, es.paper_id, '')) LIKE $${params.length} ESCAPE '\\'
+          OR normalize_german_search(COALESCE(es.paper_id, '')) LIKE $${params.length} ESCAPE '\\')`
+      );
+    }
   }
 
   const effectiveStatusSql = `

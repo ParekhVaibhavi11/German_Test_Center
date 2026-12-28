@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../shared/api/client.js';
+import { isAbortError } from '../shared/api/errorHandler.js';
 import { fetchAttemptsHistory } from '../pages/exam/api/attemptsApi.js';
 import { fetchSessionBatches } from '../pages/sessions/api/sessionsApi.js';
 import { batchesApi } from '../pages/batches/api/batchesApi.js';
 import { groupPracticeAttempts } from '../pages/practice-history/utils/historyModel.js';
-import { useAsyncResource } from '../hooks/useAsyncResource.js';
+import { useDebouncedSearch } from '../hooks/useDebounce.js';
+import { matchesAnyGermanSearch } from '../utils/searchNormalize.js';
 import { BatchPicker, StudentPicker } from './PortalBrowse.jsx';
 import ResourceState from './ResourceState.jsx';
 import '../shared/styles/performance.css';
@@ -53,32 +55,55 @@ export default function PerformanceBrowse({
     focus?.batchId ? { id: focus.batchId, name: focus.batchName || 'Batch' } : null
   );
   const [student, setStudent] = useState(null);
-  const [term, setTerm] = useState('');
-  const resource = useAsyncResource(
-    async () => {
+  const {
+    query: term,
+    setQuery: setTerm,
+    term: debouncedTerm,
+    clear: clearTerm,
+  } = useDebouncedSearch();
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(role !== 'student');
+  const [error, setError] = useState('');
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    if (role === 'student' || student) return undefined;
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    const run = async () => {
       if (!batch) {
-        const data = await fetchSessionBatches();
-        return (data.batches || []).map((item) => ({
+        const res = await fetchSessionBatches(debouncedTerm, {
+          signal: controller.signal,
+          skipCache: true,
+        });
+        return (res.data || res.batches || []).map((item) => ({
           batch: { ...item, is_active: item.is_active !== false && item.status !== 'inactive' },
           students: item.student_count ?? '—',
         }));
       }
       const [studentsList, practiceRes] = await Promise.all([
         role === 'teacher'
-          ? apiRequest(`/teacher/students?batchId=${encodeURIComponent(batch.id)}`).then(
-              (data) => data.students || []
-            )
+          ? apiRequest('/teacher/students', {
+              params: {
+                batchId: batch.id,
+                ...(debouncedTerm ? { search: debouncedTerm } : {}),
+              },
+              signal: controller.signal,
+              skipCache: true,
+            }).then((res) => res.data || res.students || [])
           : batchesApi
-              .getBatch(batch.id)
-              .then((data) =>
-                (data.batch?.members || [])
+              .getBatch(batch.id, { signal: controller.signal, skipCache: true })
+              .then((res) =>
+                (res.batch?.members || [])
                   .filter((member) => member.member_role === 'student')
                   .map((user) => ({ ...user, id: user.user_id || user.id }))
               ),
         includePracticeStats
-          ? fetchAttemptsHistory({ batchId: batch.id, mode: 'practice' }).catch(() => ({
-              attempts: [],
-            }))
+          ? fetchAttemptsHistory(
+              { batchId: batch.id, mode: 'practice' },
+              { signal: controller.signal, skipCache: true }
+            ).catch(() => ({ attempts: [] }))
           : Promise.resolve(null),
       ]);
 
@@ -87,10 +112,31 @@ export default function PerformanceBrowse({
       }
       const byStudent = buildPracticeStatsMap(practiceRes?.attempts || []);
       return studentsList.map((user) => withStudentPracticeStats(user, byStudent));
-    },
-    [role, batch?.id, includePracticeStats],
-    role !== 'student' && !student
-  );
+    };
+
+    run()
+      .then((rows) => {
+        if (!controller.signal.aborted) setData(rows);
+      })
+      .catch((err) => {
+        if (!isAbortError(err) && !controller.signal.aborted) {
+          setError(err.message || 'Failed to load');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [role, student, batch?.id, debouncedTerm, includePracticeStats, reloadToken]);
+
+  const resource = {
+    data,
+    loading,
+    error,
+    reload: () => setReloadToken((n) => n + 1),
+  };
+
   if (role === 'student' || student)
     return children({
       batch,
@@ -98,20 +144,24 @@ export default function PerformanceBrowse({
       onBack: student
         ? () => {
             setStudent(null);
-            setTerm('');
+            clearTerm();
           }
         : null,
     });
   const choose = (apply) => {
-    setTerm('');
+    clearTerm();
     apply();
     document.querySelector('.portal-main')?.scrollTo({ top: 0 });
   };
-  const rows = (resource.data || []).filter((row) =>
-    `${row.batch?.name || ''} ${row.user?.name || ''} ${row.user?.email || ''} ${row.user?.username || ''}`
-      .toLowerCase()
-      .includes(term.trim().toLowerCase())
-  );
+  const rows =
+    !batch || role === 'teacher'
+      ? data
+      : data.filter((row) =>
+          matchesAnyGermanSearch(
+            [row.batch?.name, row.user?.name, row.user?.email, row.user?.username],
+            term
+          )
+        );
   return (
     <>
       <ResourceState resource={resource} noun={batch ? 'students' : 'batches'} />

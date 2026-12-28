@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, ChevronDown, Clock } from 'lucide-react';
+import { ArrowRight, Clock } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
-import { DirectorySearch } from '../../components/DirectoryUI.jsx';
+import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
+import { DirectorySearch, DirectoryTabs, countText } from '../../components/DirectoryUI.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import { PaperCard } from './components/PaperCard.jsx';
 import './practice-cards.css';
@@ -43,7 +44,11 @@ export default function StudentTestLibraryView({
         : Array.isArray(catRes.allowedLevels)
           ? catRes.allowedLevels
           : [...new Set(loadedPapers.map((p) => p.level).filter(Boolean))];
-      const orderedLevels = ['A1', 'A2', 'B1'].filter((l) => rawLevels.includes(l));
+      const uniqueLevels = [...new Set(rawLevels.filter(Boolean))];
+      const orderedLevels = [
+        ...['A1', 'A2', 'B1'].filter((l) => uniqueLevels.includes(l)),
+        ...uniqueLevels.filter((l) => !['A1', 'A2', 'B1'].includes(l)).sort(),
+      ];
       setAllowedLevels(orderedLevels);
       setLevel((prev) => {
         if (orderedLevels.length > 0 && !orderedLevels.includes(prev)) {
@@ -73,13 +78,7 @@ export default function StudentTestLibraryView({
   const filtered = papers.filter((p) => {
     if (p.level !== level) return false;
     if (categoryId && String(p.category_id) !== String(categoryId)) return false;
-    if (!search.trim()) return true;
-    const q = search.trim().toLowerCase();
-    return (
-      (p.name || '').toLowerCase().includes(q) ||
-      (p.id || '').toLowerCase().includes(q) ||
-      (p.category_name || '').toLowerCase().includes(q)
-    );
+    return matchesAnyGermanSearch([p.name, p.id, p.category_name], search);
   });
 
   // Group filtered papers by category (synced with Admin test_categories)
@@ -96,41 +95,47 @@ export default function StudentTestLibraryView({
     groupsMap.get(key).items.push(paper);
   });
   const groups = Array.from(groupsMap.values());
+  const levelTabs = allowedLevels.map((lvl) => ({
+    key: lvl,
+    label: lvl,
+    count: lvl === 'A1' ? a1Count : lvl === 'A2' ? a2Count : b1Count,
+  }));
+  const hasFilters = Boolean(search.trim() || categoryId);
 
   return (
-    <section className="practice-card">
-      <header className="card-header">
-        <h2>Practice Area</h2>
+    <section className="ud">
+      <header className="ud-head">
+        <div>
+          <h2 className="ud-title">Practice Area</h2>
+          <p className="ud-sub">
+            Practise a section or complete all available modules · {countText(filtered.length, 'test')}
+            {hasFilters && <> matching the current filters</>}
+          </p>
+        </div>
       </header>
-      <div className="card-body">
-        <p className="card-desc">Practise a section or complete all available modules.</p>
 
-        {allowedLevels.length > 0 && (
-          <div className="portal-tabs">
-            {allowedLevels.map((lvl) => {
-              const count = lvl === 'A1' ? a1Count : lvl === 'A2' ? a2Count : b1Count;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  className={`portal-tab ${level === lvl ? 'active' : ''}`}
-                  onClick={() => {
-                    setLevel(lvl);
-                    setCategoryId('');
-                  }}
-                >
-                  {lvl} ({count})
-                </button>
-              );
-            })}
-          </div>
-        )}
+      {levelTabs.length > 0 && (
+        <DirectoryTabs
+          tabs={levelTabs}
+          current={level}
+          onPick={(lvl) => {
+            setLevel(lvl);
+            setCategoryId('');
+          }}
+          ariaLabel="Filter practice tests by level"
+        />
+      )}
 
-        <div className="practice-filter-bar">
-          <div className="practice-search"><DirectorySearch value={search} onChange={setSearch} placeholder="Search by test name or category…" /></div>
-          <div className="practice-category-select-wrapper">
+      <div className="ud-filters">
+        <DirectorySearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by test name or category…"
+        />
+        <label className="ud-filter-label">
+          <span>Category</span>
           <select
-            className="practice-category-select"
+            className="ud-select"
             aria-label="Filter by Category"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
@@ -142,60 +147,78 @@ export default function StudentTestLibraryView({
               </option>
             ))}
           </select>
-          <ChevronDown size={16} className="practice-category-dropdown-icon" aria-hidden="true" />
-          </div>
-        </div>
-
-        {error && (
-          <div
-            className="portal-section-card"
-            style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fef2f2' }}
+        </label>
+        {hasFilters && (
+          <button
+            type="button"
+            className="ud-clear"
+            onClick={() => {
+              setSearch('');
+              setCategoryId('');
+            }}
           >
-            {error}{' '}
-            <button type="button" className="link-button" onClick={loadData}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
-            Loading tests...
-          </div>
-        ) : allowedLevels.length === 0 ? (
-          <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
-            You are not enrolled in an active batch or course yet. Contact your administrator to
-            access A1, A2, or B1 practice materials.
-          </div>
-        ) : groups.length === 0 ? (
-          <div className="portal-section-card" style={{ color: 'var(--text-muted)' }}>
-            No published {level} tests found.
-          </div>
-        ) : (
-          groups.map((group) => (
-            <div key={group.key} className="practice-category-group">
-              <div className="practice-category-header">
-                <h2 className="practice-category-heading">{group.name}</h2>
-                <span className="practice-category-count">
-                  {group.items.length} {group.items.length === 1 ? 'test' : 'tests'}
-                </span>
-              </div>
-
-              <div className="practice-grid">
-                {group.items.map((paper) => (
-                  <PaperCard
-                    key={paper.id}
-                    paper={paper}
-                    category={group}
-                    busy={loadingTestId === paper.id}
-                    onStart={(paperId, module) => setSelection({ paper, module })}
-                  />
-                ))}
-              </div>
-            </div>
-          ))
+            Clear filters
+          </button>
         )}
       </div>
+
+      {error && (
+        <div className="ud-error" role="alert">
+          {error}{' '}
+          <button type="button" className="link-button" onClick={loadData}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="ud-empty">
+          <strong>Loading tests…</strong>
+          <p>One moment.</p>
+        </div>
+      ) : allowedLevels.length === 0 ? (
+        <div className="ud-empty">
+          <strong>No active course access</strong>
+          <p>
+            You are not enrolled in an active batch or course yet. Contact your administrator to
+            access A1, A2, or B1 practice materials.
+          </p>
+        </div>
+      ) : groups.length === 0 ? (
+        <div className="ud-empty">
+          <strong>
+            {hasFilters ? `No ${level} tests match those filters` : `No published ${level} tests`}
+          </strong>
+          <p>
+            {hasFilters
+              ? 'Try clearing or adjusting your search and category filter.'
+              : 'Published practice tests for this level will appear here.'}
+          </p>
+        </div>
+      ) : (
+        groups.map((group) => (
+          <div key={group.key} className="practice-category-group">
+            <div className="practice-category-header">
+              <h2 className="practice-category-heading">{group.name}</h2>
+              <span className="practice-category-count">
+                {group.items.length} {group.items.length === 1 ? 'test' : 'tests'}
+              </span>
+            </div>
+
+            <div className="practice-grid">
+              {group.items.map((paper) => (
+                <PaperCard
+                  key={paper.id}
+                  paper={paper}
+                  category={group}
+                  busy={loadingTestId === paper.id}
+                  onStart={(paperId, module) => setSelection({ paper, module })}
+                />
+              ))}
+            </div>
+          </div>
+        ))
+      )}
       <Modal
         open={Boolean(selection)}
         onClose={() => setSelection(null)}

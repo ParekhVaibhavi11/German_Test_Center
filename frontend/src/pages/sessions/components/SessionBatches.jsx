@@ -5,6 +5,7 @@ import { DirectorySearch, Pagination, countText } from '../../../components/Dire
 export default function SessionBatches({
   batches,
   search,
+  committedSearch = search,
   onSearchChange,
   loading,
   error,
@@ -16,7 +17,7 @@ export default function SessionBatches({
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [committedSearch]);
 
   const totalPages = Math.max(1, Math.ceil(batches.length / pageSize));
   const currentPage = Math.min(page, totalPages);

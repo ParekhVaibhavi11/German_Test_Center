@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { withTransaction } from '../../../core/config/db.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
+import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
+import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
 import * as repo from '../repositories/attempts.repository.js';
 
 import { readPaperBundle } from '../../library/services/library.package.js';
@@ -149,9 +151,42 @@ export async function getAttemptDetail(user, attemptId) {
   return { attempt };
 }
 
-export async function getWritingReviewQueue(user) {
-  const queue = await repo.findWritingReviewQueue({ userId: user.id, role: user.role });
-  return { queue };
+export async function getWritingReviewQueue(user, query = {}) {
+  const allQueue = await repo.findWritingReviewQueue({ userId: user.id, role: user.role });
+  const { search, page, limit, isPaged } = parseListParams(query);
+  const status = query.status && query.status !== 'all' ? String(query.status) : '';
+  const batchName = query.batch ? String(query.batch) : '';
+
+  const counts = {
+    all: allQueue.length,
+    pending_review: allQueue.filter((i) => i.status === 'pending_review').length,
+    graded: allQueue.filter((i) => i.status === 'graded').length,
+  };
+
+  const filtered = allQueue.filter((item) => {
+    if (status && item.status !== status) return false;
+    if (batchName && (item.batch_name || '') !== batchName) return false;
+    return matchesAnyGermanSearch(
+      [item.student_name, item.student_email, item.paper_name || item.paper_id],
+      search
+    );
+  });
+
+  if (isPaged) {
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+    const safeOffset = (safePage - 1) * limit;
+    const pagedRows = filtered.slice(safeOffset, safeOffset + limit);
+    return buildPaginatedResponse('queue', pagedRows, {
+      page: safePage,
+      limit,
+      total,
+      extra: { counts },
+    });
+  }
+
+  return { data: filtered, queue: filtered, counts };
 }
 
 export async function gradeWritingSubmission(user, attemptId, payload) {
@@ -225,9 +260,10 @@ function resolveMonthRange(monthStr) {
   return { month: resolvedMonth, monthStart, monthEnd };
 }
 
-export async function getAttemptsHistory(user, query) {
+export async function getAttemptsHistory(user, query = {}) {
   const range = query.month ? resolveMonthRange(query.month) : null;
   const effectiveMode = user.role === 'admin' ? 'exam' : query.mode;
+  const { search, page, limit, isPaged } = parseListParams(query);
   const [attempts, filters] = await Promise.all([
     repo.findAttemptsHistory({
       userId: user.id,
@@ -237,12 +273,26 @@ export async function getAttemptsHistory(user, query) {
       mode: effectiveMode,
       monthStart: range?.monthStart || null,
       monthEnd: range?.monthEnd || null,
-      search: query.search,
+      search,
     }),
     repo.findAccessibleFilterOptions({ userId: user.id, role: user.role }),
   ]);
 
-  return { attempts, filters };
+  if (isPaged) {
+    const total = attempts.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const safePage = Math.min(page, totalPages);
+    const safeOffset = (safePage - 1) * limit;
+    const pagedRows = attempts.slice(safeOffset, safeOffset + limit);
+    return buildPaginatedResponse('attempts', pagedRows, {
+      page: safePage,
+      limit,
+      total,
+      extra: { filters },
+    });
+  }
+
+  return { data: attempts, attempts, filters };
 }
 
 export async function gradeSpeakingSubmission(user, attemptId, payload) {

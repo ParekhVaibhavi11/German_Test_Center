@@ -1,5 +1,33 @@
 # Development Status — BFF German CBT
 
+## Database-Driven Filters & Explicit Unassigned States - 2026-12-28
+
+- Removed hardcoded `'Nadiad'` branch fallbacks in `ExamSessionsPage.jsx`, `sessions.service.js`, `BatchDetailsPage.jsx`, and `BatchFormModal.jsx`, displaying explicit `'Unassigned'` when `branch_name` is missing.
+- Replaced title-guessed categories (`Worksheets`, `Unit Tests`, etc.) in `TestSelectionPage.jsx` with database `category_id` / `category_name` filtering and `'Uncategorized'` fallback.
+- Replaced hardcoded `['A1', 'A2', 'B1']` filter lists in `LibraryPage.jsx`, `CategoriesPage.jsx`, and `PracticePage.jsx` with options derived from authorized API responses (`/admin/courses/levels`, `/library/categories`, `allowedLevels`).
+
+## German-Language Search Normalization (SQL & Frontend) - 2026-12-28
+
+- Added `backend/db/migrations/019_german_search_normalization.sql` (`normalize_german_search(text)`) and `backend/src/core/utils/searchNormalize.js` (`normalizeGermanSearch`, `matchesGermanSearch`, `matchesAnyGermanSearch`, `toSqlLikePattern`) handling NFC/NFD Unicode normalization, case-folding, repeated/trimmed whitespace, literal `LIKE` wildcard escaping, and German transliteration (`ß`→`ss`, `ä`→`ae`, `ö`→`oe`, `ü`→`ue`).
+- Updated all SQL search repositories/controllers (`users.controller.js`, `batches.repository.js`, `teacher.repository.js`, `library.repository.js`, `categories.controller.js`, `sessions.repository.js`, `attempts.repository.js`) and in-memory service filters (`attempts.service.js`, `sessions.service.js`).
+- Added `frontend/src/utils/searchNormalize.js` and updated all frontend local search sites (`resultDisplay.js`, `CategoriesPage.jsx`, `TeacherBatchesPage.jsx`, `PracticePage.jsx`, `TestSelectionPage.jsx`, `PracticeModulePages.jsx`, `StudentSessions.jsx`, `BatchMembersTab.jsx`, `BulkAssignModal.jsx`, `PerformanceBrowse.jsx`).
+- Exam answer evaluation (`scoring/services/answerText.js`, `utils/answerText.js`) remains untouched.
+
+## Server-Side Search & Standardized Pagination Across Directories - 2026-12-28
+
+- Added `backend/src/core/utils/pagination.js` (`parseListParams`, `buildPaginatedResponse`) supporting `?search=&page=&limit=` (with `q`/`pageSize` compatibility), `{ data, pagination: { page, limit, total, totalPages } }` envelopes, resource-specific compatibility keys, deterministic SQL tie-breakers, and out-of-range page clamping.
+- Added/updated server-side filtering, counting, and pagination across `admin/users` (`users.controller.js`), `admin/batches` (`batches.repository.js`), `teacher/students` (`teacher.repository.js`, `teacher.controller.js`, `teacher.schema.js`), `library` (`library.repository.js`, `library.service.js`), `admin/categories` (`categories.controller.js`), `sessions/batches`, `sessions/batches/:batchId`, `sessions/:sessionId/participants` (`sessions.service.js`, `sessions.schema.js`), `attempts/review/queue`, and `attempts/history` (`attempts.service.js`, `attempts.schema.js`).
+- Wired frontend server-backed directory hooks and UI controls (`useUsersList.js`, `useLibraryList.js`, `TeacherStudentsPage.jsx`, `CategoriesPage.jsx`, `WritingReviewPage.jsx`, `ExamResultsPage.jsx`, `PerformanceBrowse.jsx`) with `500 ms` debounced search, `AbortController` cancellation, page-1 reset on filter/search change, cross-page selection preservation, and `Clear all filters`.
+
+## Search Debouncing, Cancellation & Local Filtering Standardization - 2026-12-28
+
+- Standardized `frontend/src/hooks/useDebounce.js` (`DEFAULT_SEARCH_DEBOUNCE_MS = 500` and `useDebouncedSearch` hook) and added `isAbortError()` in `frontend/src/shared/api/errorHandler.js` to recognize both `ApiError(isAborted)` from `client.js` and `AbortError`.
+- Added `frontend/src/pages/batches/hooks/useBatchesList.js` and refactored `BatchesPage.jsx` to use `500 ms` debounced search, `AbortController` request cancellation, stale-response guards, and page-1 reset on committed search change.
+- Updated `ExamSessionsPage.jsx` and `SessionBatches.jsx` to use `useDebouncedSearch` (`500 ms`), `AbortController` cancellation for both batch and session searches, and page-1 reset on committed search change.
+- Updated `UsersPage.jsx` (`500 ms` debounce on user search, plus server-backed `500 ms` debounced + `AbortController` batch picker lookup fixing the 10-batch `limit` truncation).
+- Removed unnecessary `200 ms` / `250 ms` debounces on already-loaded local datasets in `CategoriesPage.jsx` and `LibraryPage.jsx` so all local-dataset search bars filter immediately.
+- Added `frontend/src/hooks/useDebounce.test.js` (`npm --prefix frontend test`: 107/107 passed) and verified `npm --prefix frontend run build`.
+
 ## Unified Frontend HTTP Client & Feature APIs - 2026-12-28
 
 - Consolidated frontend HTTP communication into `frontend/src/shared/api/client.js` (`request`, `mutate`, `upload`, `apiFetch`, `notifyExpiredSession`, `getAuthToken`, `setAuthToken`), `frontend/src/shared/api/errorHandler.js`, and `frontend/src/shared/api/queryCache.js`, removing duplicate `api.js`, `apiClient.js` (Axios wrapper), and `requestBuffer.js`.

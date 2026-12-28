@@ -60,6 +60,21 @@ function App() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
+  useEffect(() => {
+    if (!authUser?.id || authUser?.status !== 'approved') return undefined;
+    const ping = () => {
+      if (document.visibilityState === 'visible') {
+        apiRequest('/auth/me', { skipCache: true }).catch(() => {});
+      }
+    };
+    const timer = setInterval(ping, 25000);
+    document.addEventListener('visibilitychange', ping);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', ping);
+    };
+  }, [authUser?.id, authUser?.status]);
+
   const handleLogout = () => {
     setAuthToken(null);
     setAuthUser(null);

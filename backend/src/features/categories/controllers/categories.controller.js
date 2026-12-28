@@ -1,4 +1,6 @@
 import { pool } from '../../../core/config/db.js';
+import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
+import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 
 function toSlug(name) {
   return name
@@ -8,16 +10,76 @@ function toSlug(name) {
     .replace(/^-|-$/g, '');
 }
 
-export async function listCategories(_req, res) {
+export async function listCategories(req, res) {
   try {
+    const { search, page, limit, isPaged } = parseListParams(req.query);
+    const level = req.query.level && req.query.level !== 'all' ? String(req.query.level).trim().toUpperCase() : '';
+    const conditions = [];
+    const params = [];
+
+    if (level) {
+      params.push(level);
+      conditions.push(`c.level = $${params.length}`);
+    }
+    if (search) {
+      const pattern = toSqlLikePattern(search);
+      if (pattern) {
+        params.push(pattern);
+        conditions.push(
+          `(normalize_german_search(c.name) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(c.level) LIKE $${params.length} ESCAPE '\\')`
+        );
+      }
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    let total = 0;
+    let safePage = 1;
+    let pagingSql = '';
+    let queryParams = params;
+
+    if (isPaged) {
+      const countRes = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM test_categories c ${whereClause}`,
+        params
+      );
+      total = countRes.rows[0]?.total || 0;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      safePage = Math.min(page, totalPages);
+      const safeOffset = (safePage - 1) * limit;
+      pagingSql = `LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+      queryParams = [...params, limit, safeOffset];
+    }
+
     const { rows } = await pool.query(
       `SELECT c.*, COUNT(t.id)::int AS test_count
        FROM test_categories c
        LEFT JOIN test_papers t ON t.category_id = c.id
+       ${whereClause}
        GROUP BY c.id
-       ORDER BY c.level ASC, c.id ASC`
+       ORDER BY c.level ASC, c.name ASC, c.id ASC
+       ${pagingSql}`,
+      queryParams
     );
-    return res.json({ categories: rows });
+
+    const levelCountsRes = await pool.query(
+      `SELECT level, COUNT(*)::int AS count FROM test_categories GROUP BY level`
+    );
+    const countsByLevel = Object.fromEntries(levelCountsRes.rows.map((r) => [r.level, r.count]));
+    const allCount = Object.values(countsByLevel).reduce((sum, n) => sum + Number(n || 0), 0);
+    const counts = { all: allCount, ...countsByLevel };
+
+    if (isPaged) {
+      return res.json(
+        buildPaginatedResponse('categories', rows, {
+          page: safePage,
+          limit,
+          total,
+          extra: { counts },
+        })
+      );
+    }
+
+    return res.json({ data: rows, categories: rows, counts });
   } catch (err) {
     console.error('List categories error:', err);
     return res.status(500).json({ error: 'Failed to load categories' });

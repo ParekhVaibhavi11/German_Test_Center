@@ -21,9 +21,19 @@ export const normalizeSession = (session, batchName = '') => ({
     : session.attempt_status || 'absent',
 });
 
-export async function loadResultBatches() {
-  const data = await fetchSessionBatches();
-  return (data.batches || []).map((batch) => ({
+export async function loadResultBatches(params, options) {
+  const hasArgs = Boolean(params || options);
+  const data = hasArgs
+    ? await fetchSessionBatches(params?.search || '', {
+        ...(options || {}),
+        params: {
+          ...(params?.search ? { search: params.search } : {}),
+          ...(params?.page ? { page: params.page } : {}),
+          ...(params?.limit ? { limit: params.limit } : {}),
+        },
+      })
+    : await fetchSessionBatches();
+  const rows = (data.data || data.batches || []).map((batch) => ({
     ...batch,
     is_active: batch.is_active !== false && batch.status !== 'inactive',
     exams: batch.exam_count ?? '—',
@@ -31,11 +41,29 @@ export async function loadResultBatches() {
     pending: '—',
     latest_exam_at: batch.latest_exam_at || null,
   }));
+  return data.pagination ? { rows, pagination: data.pagination } : rows;
 }
 
-export async function loadResultSessions(batch) {
-  const data = await fetchBatchSessions(batch.id);
-  return (data.sessions || []).map((session) => normalizeSession(session, batch.name));
+export async function loadResultSessions(batch, params, options) {
+  const hasArgs = Boolean(params || options);
+  const data = hasArgs
+    ? await fetchBatchSessions(
+        batch.id,
+        { search: params?.search || '' },
+        {
+          ...(options || {}),
+          params: {
+            ...(params?.search ? { search: params.search } : {}),
+            ...(params?.page ? { page: params.page } : {}),
+            ...(params?.limit ? { limit: params.limit } : {}),
+          },
+        }
+      )
+    : await fetchBatchSessions(batch.id);
+  const rows = (data.data || data.sessions || []).map((session) =>
+    normalizeSession(session, batch.name)
+  );
+  return data.pagination ? { rows, pagination: data.pagination } : rows;
 }
 
 export async function loadOwnedResultSessions() {

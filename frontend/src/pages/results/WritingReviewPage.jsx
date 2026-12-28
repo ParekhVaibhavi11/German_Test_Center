@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, PenLine } from 'lucide-react';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
+import { Pagination } from '../../components/DirectoryUI.jsx';
+import { useDebouncedSearch } from '../../hooks/useDebounce.js';
+import { isAbortError } from '../../shared/api/errorHandler.js';
 import { fetchWritingReviewQueue, gradeAttemptWriting } from '../exam/api/attemptsApi.js';
 import { testService } from '../../services/testService.js';
 import { acceptedAnswersFor, isCorrect } from '../../utils/report.js';
@@ -153,9 +156,11 @@ function buildQuestionItems(item, writingTest) {
 
 export default function WritingReviewView() {
   const [queue, setQueue] = useState([]);
-  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [batchFilter, setBatchFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
   const [loadingPaper, setLoadingPaper] = useState(false);
@@ -163,49 +168,63 @@ export default function WritingReviewView() {
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const resetPage = useCallback(() => setPage(1), []);
+  const {
+    query: search,
+    setQuery: setSearch,
+    term: debouncedSearch,
+    clear: clearSearch,
+  } = useDebouncedSearch({ onCommit: resetPage });
 
   const batchOptions = useMemo(() => {
     const names = new Set(queue.map((i) => i.batch_name).filter(Boolean));
     return Array.from(names).sort();
   }, [queue]);
 
-  const filteredQueue = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return queue.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      if (batchFilter && (item.batch_name || '') !== batchFilter) return false;
-      if (!q) return true;
-      return (
-        (item.student_name || '').toLowerCase().includes(q) ||
-        (item.student_email || '').toLowerCase().includes(q) ||
-        (item.paper_name || item.paper_id || '').toLowerCase().includes(q)
-      );
-    });
-  }, [queue, search, statusFilter, batchFilter]);
+  const filteredQueue = queue;
 
-  const loadQueue = () => {
-    setLoading(true);
-    setError('');
-    fetchWritingReviewQueue()
-      .then((res) => setQueue(res.queue || []))
-      .catch((err) =>
-        setError(err.response?.data?.error || err.message || 'Failed to load writing queue.')
-      )
-      .finally(() => setLoading(false));
-  };
+  const loadQueue = useCallback(() => setReloadToken((n) => n + 1), []);
 
   useEffect(() => {
-    loadQueue();
-    const onFocus = () => {
-      fetchWritingReviewQueue()
-        .then((res) => setQueue(res.queue || []))
-        .catch(() => {});
-    };
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.removeEventListener('focus', onFocus);
-    };
-  }, []);
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    fetchWritingReviewQueue({
+      params: {
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+        ...(batchFilter ? { batch: batchFilter } : {}),
+        page,
+        limit: pageSize,
+      },
+      signal: controller.signal,
+      skipCache: true,
+    })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const rows = res.data || res.queue || [];
+        setQueue(rows);
+        setPagination(
+          res.pagination || { page: 1, limit: pageSize, total: rows.length, totalPages: 1 }
+        );
+      })
+      .catch((err) => {
+        if (!isAbortError(err) && !controller.signal.aborted) {
+          setError(err.response?.data?.error || err.message || 'Failed to load writing queue.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [debouncedSearch, statusFilter, batchFilter, page, pageSize, reloadToken]);
+
+  useEffect(() => {
+    const tp = Math.max(1, Number(pagination.totalPages || 1));
+    if (page > tp) setPage(tp);
+  }, [pagination.totalPages, page]);
 
   const openItem = async (item) => {
     setSelected(item);
@@ -509,7 +528,10 @@ export default function WritingReviewView() {
         <select
           className="portal-select"
           value={batchFilter}
-          onChange={(e) => setBatchFilter(e.target.value)}
+          onChange={(e) => {
+            setBatchFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="">All batches</option>
           {batchOptions.map((b) => (
@@ -521,12 +543,29 @@ export default function WritingReviewView() {
         <select
           className="portal-select"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
         >
           <option value="all">All statuses</option>
           <option value="pending_review">Pending review</option>
           <option value="graded">Graded</option>
         </select>
+        {(search || batchFilter || statusFilter !== 'all') && (
+          <button
+            type="button"
+            className="ud-clear"
+            onClick={() => {
+              clearSearch();
+              setBatchFilter('');
+              setStatusFilter('all');
+              setPage(1);
+            }}
+          >
+            Clear all filters
+          </button>
+        )}
       </SearchToolbar>
 
       {error && <div className="auth-alert error">{error}</div>}
@@ -551,9 +590,9 @@ export default function WritingReviewView() {
             ) : filteredQueue.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
-                  {queue.length === 0
-                    ? 'No writing submissions awaiting review.'
-                    : 'No submissions match your filters.'}
+                  {search || batchFilter || statusFilter !== 'all'
+                    ? 'No submissions match your filters.'
+                    : 'No writing submissions awaiting review.'}
                 </td>
               </tr>
             ) : (
@@ -600,6 +639,21 @@ export default function WritingReviewView() {
           </tbody>
         </table>
       </div>
+      <Pagination
+        page={pagination.page}
+        pages={pagination.totalPages}
+        pageSize={pageSize}
+        total={pagination.total}
+        from={pagination.total ? (pagination.page - 1) * pagination.limit + 1 : 0}
+        to={pagination.total ? (pagination.page - 1) * pagination.limit + queue.length : 0}
+        noun="submissions"
+        loading={loading}
+        onPage={setPage}
+        onPageSize={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+      />
     </div>
   );
 }

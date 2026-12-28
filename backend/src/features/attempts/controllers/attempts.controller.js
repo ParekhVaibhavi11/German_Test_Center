@@ -31,7 +31,7 @@ export const getAttempt = asyncHandler(async (req, res) => {
 });
 
 export const getReviewQueue = asyncHandler(async (req, res) => {
-  const result = await service.getWritingReviewQueue(req.user);
+  const result = await service.getWritingReviewQueue(req.user, req.query);
   res.json(result);
 });
 

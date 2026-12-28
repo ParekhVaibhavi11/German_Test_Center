@@ -19,6 +19,10 @@ export function normalizeApiError(status, data = {}, fallbackMessage = 'Request 
   });
 }
 
+export function isAbortError(error) {
+  return Boolean(error && (error.isAborted || error.name === 'AbortError'));
+}
+
 export function getErrorMessage(error, fallback = 'Request failed') {
   if (!error) return fallback;
   if (error.isTimeout) return 'Request timed out. Please try again.';

@@ -1,4 +1,5 @@
 import { ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
+import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import * as repo from '../repositories/library.repository.js';
 import * as packages from './library.package.js';
 import { candidatePaper } from '../../scoring/paper.js';
@@ -21,15 +22,33 @@ export async function listLibraryCategories(user, { level }) {
 
 export async function listLibrary(user, query) {
   const allowedLevels = await allowedLevelsFor(user);
-  if (allowedLevels?.length === 0) return { papers: [], allowedLevels };
-  const rows = await repo.listPapers(allowedLevels, {
+  const { search, page, limit, isPaged } = parseListParams(query);
+  if (allowedLevels?.length === 0) {
+    return isPaged
+      ? buildPaginatedResponse('papers', [], { page: 1, limit, total: 0, extra: { allowedLevels } })
+      : { papers: [], allowedLevels };
+  }
+  const result = await repo.listPapers(allowedLevels, {
     ...query,
+    search,
+    page,
+    limit,
+    isPaged,
     level: supported(query.level) ? query.level : null,
   });
-  const papers = await packages.withModules(rows);
+  const papers = await packages.withModules(result.rows);
   const counts = await repo.getCounts();
   if (allowedLevels) for (const paper of papers) delete paper.validation;
-  return { papers, counts, ...(allowedLevels ? { allowedLevels } : {}) };
+  const extra = { counts, ...(allowedLevels ? { allowedLevels } : {}) };
+  if (isPaged) {
+    return buildPaginatedResponse('papers', papers, {
+      page: result.page,
+      limit: result.limit,
+      total: result.total,
+      extra,
+    });
+  }
+  return { papers, ...extra };
 }
 
 export async function getPaperDetails(id) {

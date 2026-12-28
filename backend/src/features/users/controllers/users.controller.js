@@ -1,24 +1,46 @@
 import bcrypt from 'bcryptjs';
 import * as XLSX from 'xlsx';
 import { pool } from '../../../core/config/db.js';
+import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
+import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 import { presence } from '../../notifications/services/presence.js';
 
 export async function listUsers(req, res) {
   try {
-    const { role, status, batchId, q } = req.query;
+    const {
+      role,
+      status,
+      batchId,
+      tab,
+      courseLevel,
+      sortBy = 'created_at',
+      sortDir = 'desc',
+    } = req.query;
+    const { search, page, limit, isPaged } = parseListParams(req.query);
     const conditions = [];
     const params = [];
+
+    if (tab === 'pending') {
+      conditions.push(`u.status = 'pending'`);
+    } else if (['student', 'teacher', 'admin'].includes(tab)) {
+      params.push(tab);
+      conditions.push(`u.role = $${params.length}`);
+    }
 
     if (role) {
       params.push(role);
       conditions.push(`u.role = $${params.length}`);
-      if (!status) {
+      if (!status && !tab) {
         conditions.push(`u.status <> 'pending'`);
       }
     }
-    if (status) {
+    if (status && status !== 'all') {
       params.push(status);
       conditions.push(`u.status = $${params.length}`);
+    }
+    if (courseLevel && courseLevel !== 'all') {
+      params.push(courseLevel);
+      conditions.push(`u.course_level = $${params.length}`);
     }
     if (batchId) {
       params.push(Number(batchId));
@@ -26,14 +48,45 @@ export async function listUsers(req, res) {
         `EXISTS (SELECT 1 FROM batch_members bm2 WHERE bm2.user_id = u.id AND bm2.batch_id = $${params.length})`
       );
     }
-    if (q) {
-      params.push(`%${q.trim().toLowerCase()}%`);
-      conditions.push(
-        `(LOWER(u.name) LIKE $${params.length} OR LOWER(u.email) LIKE $${params.length} OR LOWER(COALESCE(u.username, '')) LIKE $${params.length})`
-      );
+    if (search) {
+      const pattern = toSqlLikePattern(search);
+      if (pattern) {
+        params.push(pattern);
+        conditions.push(
+          `(normalize_german_search(u.name) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(u.email) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(COALESCE(u.username, '')) LIKE $${params.length} ESCAPE '\\')`
+        );
+      }
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const dir = String(sortDir).toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+    const orderExpr =
+      sortBy === 'role'
+        ? `CASE WHEN u.status = 'pending' THEN 'pending role' ELSE COALESCE(u.role, '') END ${dir}, u.id DESC`
+        : sortBy === 'status'
+          ? `COALESCE(u.status, '') ${dir}, u.id DESC`
+          : sortBy === 'batches'
+            ? `COALESCE(STRING_AGG(b.name, ', ' ORDER BY b.name), '') ${dir}, u.id DESC`
+            : `CASE WHEN u.status = 'pending' THEN 0 ELSE 1 END ASC, u.created_at ${dir}, u.id DESC`;
+
+    let total = 0;
+    let safePage = 1;
+    let pagingSql = '';
+    let queryParams = params;
+
+    if (isPaged) {
+      const countRes = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM users u ${whereClause}`,
+        params
+      );
+      total = countRes.rows[0]?.total || 0;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      safePage = Math.min(page, totalPages);
+      const safeOffset = (safePage - 1) * limit;
+      pagingSql = `LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+      queryParams = [...params, limit, safeOffset];
+    }
 
     const { rows } = await pool.query(
       `SELECT u.id, u.username, u.name, u.email, u.mobile, u.qualification,
@@ -44,6 +97,11 @@ export async function listUsers(req, res) {
                 ARRAY[]::integer[]
               ) AS authorized_branch_ids,
               u.role_change_reason, u.role_changed_at, u.created_at, u.updated_at,
+              (
+                SELECT MAX(GREATEST(a.submitted_at, a.started_at))
+                FROM attempts a
+                WHERE a.user_id = u.id
+              ) AS last_activity_at,
               COALESCE(
                 json_agg(json_build_object('id', b.id, 'name', b.name, 'level', b.level))
                 FILTER (WHERE b.id IS NOT NULL),
@@ -55,15 +113,57 @@ export async function listUsers(req, res) {
        LEFT JOIN batches b ON b.id = bm.batch_id
        ${whereClause}
        GROUP BY u.id, br.name
-       ORDER BY
-         CASE WHEN u.status = 'pending' THEN 0 ELSE 1 END,
-         u.created_at DESC`,
-      params
+       ORDER BY ${orderExpr}
+       ${pagingSql}`,
+      queryParams
     );
 
     const now = Date.now();
     const users = rows.map((u) => ({ ...u, is_online: presence.isOnline(u.id, now) }));
-    return res.json({ users });
+    const onlineIds = presence.onlineIds(now);
+    let onlineCount = users.filter((u) => u.is_online).length;
+
+    if (isPaged) {
+      if (onlineIds.length > 0) {
+        const onlineRes = await pool.query(
+          `SELECT COUNT(*)::int AS cnt FROM users u ${whereClause ? `${whereClause} AND` : 'WHERE'} u.id = ANY($${params.length + 1}::int[])`,
+          [...params, onlineIds]
+        );
+        onlineCount = onlineRes.rows[0]?.cnt || 0;
+      } else {
+        onlineCount = 0;
+      }
+      const countsRes = await pool.query(
+        `SELECT
+           COUNT(*)::int AS total,
+           COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+           COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
+           COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+           COUNT(*) FILTER (WHERE role = 'student')::int AS students,
+           COUNT(*) FILTER (WHERE role = 'teacher')::int AS teachers,
+           COUNT(*) FILTER (WHERE role = 'admin')::int AS admins
+         FROM users`
+      );
+      const counts = countsRes.rows[0] || {
+        total: users.length,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        students: 0,
+        teachers: 0,
+        admins: 0,
+      };
+      return res.json(
+        buildPaginatedResponse('users', users, {
+          page: safePage,
+          limit,
+          total,
+          extra: { counts, onlineCount },
+        })
+      );
+    }
+
+    return res.json({ users, onlineCount });
   } catch (err) {
     console.error('List users error:', err);
     return res.status(500).json({ error: 'Failed to load users' });

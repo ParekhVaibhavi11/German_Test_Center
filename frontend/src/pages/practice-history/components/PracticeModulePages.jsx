@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { pageNumbers } from '../../../components/DirectoryUI.jsx';
+import { matchesAnyGermanSearch, normalizeGermanSearch } from '../../../utils/searchNormalize.js';
 import { PAGE_SIZE, PRACTICE_SECTIONS, SECTION_ICON } from '../constants.js';
 import { pctOrDash, practiceSummary } from '../utils/historyModel.js';
 import { PracticeCard } from './PracticeCard.jsx';
@@ -145,12 +146,10 @@ export function PracticeModulePage({
   const { key, title, note } = section;
   const Icon = SECTION_ICON[key];
 
-  const term = query.trim().toLowerCase();
+  const term = normalizeGermanSearch(query);
   const shown = term
-    ? groups.filter(
-        (group) =>
-          (group.paperName || '').toLowerCase().includes(term) ||
-          (group.studentName || '').toLowerCase().includes(term)
+    ? groups.filter((group) =>
+        matchesAnyGermanSearch([group.paperName, group.studentName], term)
       )
     : groups;
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));

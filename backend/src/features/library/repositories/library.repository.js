@@ -1,4 +1,5 @@
 import { pool } from '../../../core/config/db.js';
+import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 
 export async function getCourseLevel(userId) {
   const { rows } = await pool.query(
@@ -43,7 +44,10 @@ export async function listCategories(allowedLevels, level) {
   return rows;
 }
 
-export async function listPapers(allowedLevels, { status, level, categoryId, q }) {
+export async function listPapers(
+  allowedLevels,
+  { status, level, categoryId, q, search, page = 1, limit = 25, isPaged = false }
+) {
   const conditions = [];
   const params = [];
 
@@ -66,22 +70,46 @@ export async function listPapers(allowedLevels, { status, level, categoryId, q }
     conditions.push(`tp.category_id = $${params.length}`);
   }
 
-  if (q?.trim()) {
-    params.push(`%${q.trim().toLowerCase()}%`);
-    conditions.push(`(LOWER(tp.name) LIKE $${params.length} OR LOWER(tp.id) LIKE $${params.length})`);
+  const term = String(search ?? q ?? '').trim();
+  if (term) {
+    const pattern = toSqlLikePattern(term);
+    if (pattern) {
+      params.push(pattern);
+      conditions.push(
+        `(normalize_german_search(tp.name) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(tp.id) LIKE $${params.length} ESCAPE '\\')`
+      );
+    }
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  let total = 0;
+  let safePage = 1;
+  let queryParams = params;
+  let pagingSql = '';
+
+  if (isPaged) {
+    const countRes = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM test_papers tp ${whereClause}`,
+      params
+    );
+    total = countRes.rows[0]?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    safePage = Math.min(Math.max(1, page), totalPages);
+    const safeOffset = (safePage - 1) * limit;
+    pagingSql = `LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    queryParams = [...params, limit, safeOffset];
+  }
 
   const { rows } = await pool.query(
     `SELECT tp.*, tc.name AS category_name, tc.slug AS category_slug
      FROM test_papers tp
      LEFT JOIN test_categories tc ON tc.id = tp.category_id
      ${whereClause}
-     ORDER BY tp.updated_at DESC`,
-    params
+     ORDER BY tp.updated_at DESC, tp.id ASC
+     ${pagingSql}`,
+    queryParams
   );
-  return rows;
+  return { rows, total: isPaged ? total : rows.length, page: safePage, limit };
 }
 
 export async function getCounts() {

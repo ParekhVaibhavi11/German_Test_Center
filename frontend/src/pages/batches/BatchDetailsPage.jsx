@@ -148,7 +148,7 @@ export default function BatchDetailsPage({ batchId, onBack }) {
             </span>
           </div>
           <p className="portal-page-sub">
-            {batch.branch_name || 'Nadiad'}
+            {batch.branch_name || 'Unassigned'}
             {batch.timing ? ` · ${batch.timing}` : ''}
           </p>
         </div>
@@ -224,7 +224,7 @@ export default function BatchDetailsPage({ batchId, onBack }) {
               <span style={{ color: 'var(--text-muted)' }}>Branch: </span>
               <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <Building2 size={13} />
-                {batch.branch_name || 'Nadiad'}
+                {batch.branch_name || 'Unassigned'}
               </strong>
             </div>
             <div>

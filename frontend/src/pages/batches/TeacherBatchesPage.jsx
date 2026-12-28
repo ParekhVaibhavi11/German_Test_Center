@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Layers, Users2 } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
+import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
 import {
   DirectorySearch,
   DirectoryTabs,
@@ -46,12 +47,11 @@ export default function TeacherBatchesView({ onSelectBatch, onNavigate }) {
     { key: 'inactive', label: 'Inactive', count: inactiveCount },
   ];
 
-  const q = search.trim().toLowerCase();
+  const q = search.trim();
   const filtered = batches.filter((b) => {
     if (statusFilter === 'active' && !b.is_active) return false;
     if (statusFilter === 'inactive' && b.is_active) return false;
-    if (!q) return true;
-    return (b.name || '').toLowerCase().includes(q) || (b.level || '').toLowerCase().includes(q);
+    return matchesAnyGermanSearch([b.name, b.level], search);
   });
 
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -69,7 +69,7 @@ export default function TeacherBatchesView({ onSelectBatch, onNavigate }) {
           <p className="ud-sub">
             {countText(totalCount, 'batch', 'batches')} · {activeCount.toLocaleString()} active ·{' '}
             {inactiveCount.toLocaleString()} inactive
-            {q && <> matching &ldquo;{search.trim()}&rdquo;</>}
+            {q && <> matching &ldquo;{q}&rdquo;</>}
           </p>
         </div>
       </header>

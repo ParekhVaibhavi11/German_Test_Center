@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, CheckCircle2, Search, Users, X, XCircle } from 'lucide-react';
 import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
+import { matchesAnyGermanSearch } from '../../../utils/searchNormalize.js';
 
 export default function BulkAssignModal({
   open,
@@ -23,17 +24,9 @@ export default function BulkAssignModal({
   const [error, setError] = useState('');
 
   const eligibleCandidates = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return candidates
       .filter((u) => !existingMemberIds.includes(u.id))
-      .filter((u) => {
-        if (!q) return true;
-        return (
-          (u.name || '').toLowerCase().includes(q) ||
-          (u.email || '').toLowerCase().includes(q) ||
-          (u.branch_name || '').toLowerCase().includes(q)
-        );
-      });
+      .filter((u) => matchesAnyGermanSearch([u.name, u.email, u.branch_name], search));
   }, [candidates, existingMemberIds, search]);
 
   if (!open || !batch) return null;

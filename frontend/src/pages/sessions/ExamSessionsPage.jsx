@@ -21,7 +21,8 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useDebounce } from '../../hooks/useDebounce.js';
+import { useDebouncedSearch } from '../../hooks/useDebounce.js';
+import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
@@ -79,19 +80,25 @@ export default function ExamSessionsView() {
     activeExams: 0,
     uniqueStudents: 0,
   });
-  const [batchSearch, setBatchSearch] = useState('');
+  const {
+    query: batchSearch,
+    setQuery: setBatchSearch,
+    term: debouncedBatchSearch,
+  } = useDebouncedSearch();
   const [branchFilter, setBranchFilter] = useState('');
   const [levelFilter, setLevelFilter] = useState('');
   const [batchStatusFilter, setBatchStatusFilter] = useState('all');
-  const debouncedBatchSearch = useDebounce(batchSearch, 250);
   const [loadingBatches, setLoadingBatches] = useState(true);
 
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [counts, setCounts] = useState({ all: 0, upcoming: 0, open: 0, ended: 0, cancelled: 0 });
   const [statusTab, setStatusTab] = useState('all');
-  const [sessionSearch, setSessionSearch] = useState('');
-  const debouncedSessionSearch = useDebounce(sessionSearch, 250);
+  const {
+    query: sessionSearch,
+    setQuery: setSessionSearch,
+    term: debouncedSessionSearch,
+  } = useDebouncedSearch();
   const [loadingSessions, setLoadingSessions] = useState(false);
 
   // Participants & Result sub-pages
@@ -119,11 +126,12 @@ export default function ExamSessionsView() {
   });
   const [error, setError] = useState('');
 
-  const loadBatches = async (search = debouncedBatchSearch) => {
+  const loadBatches = async (search = debouncedBatchSearch, signal) => {
     setLoadingBatches(true);
     setError('');
     try {
-      const data = await fetchSessionBatches(search);
+      const data = await fetchSessionBatches(search, { signal, skipCache: true });
+      if (signal?.aborted) return;
       const list = data.batches || [];
       setBatches(list);
       setBatchSummary(
@@ -135,24 +143,38 @@ export default function ExamSessionsView() {
         }
       );
     } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Failed to load batches.');
+      if (!isAbortError(err) && !signal?.aborted) {
+        setError(err.response?.data?.error || err.message || 'Failed to load batches.');
+      }
     } finally {
-      setLoadingBatches(false);
+      if (!signal?.aborted) {
+        setLoadingBatches(false);
+      }
     }
   };
 
-  const loadBatchSessions = async (batchId, status = statusTab, search = debouncedSessionSearch) => {
+  const loadBatchSessions = async (
+    batchId,
+    status = statusTab,
+    search = debouncedSessionSearch,
+    signal
+  ) => {
     setLoadingSessions(true);
     setError('');
     try {
-      const data = await fetchBatchSessions(batchId, { status, search });
+      const data = await fetchBatchSessions(batchId, { status, search }, { signal, skipCache: true });
+      if (signal?.aborted) return;
       setSessions(data.sessions || []);
       setCounts(data.counts || { all: 0, upcoming: 0, open: 0, ended: 0, cancelled: 0 });
       if (data.batch) setSelectedBatch(data.batch);
     } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Failed to load exam sessions.');
+      if (!isAbortError(err) && !signal?.aborted) {
+        setError(err.response?.data?.error || err.message || 'Failed to load exam sessions.');
+      }
     } finally {
-      setLoadingSessions(false);
+      if (!signal?.aborted) {
+        setLoadingSessions(false);
+      }
     }
   };
 
@@ -208,15 +230,17 @@ export default function ExamSessionsView() {
   };
 
   useEffect(() => {
-    if (!selectedBatch) {
-      loadBatches(debouncedBatchSearch);
-    }
+    if (selectedBatch) return undefined;
+    const controller = new AbortController();
+    loadBatches(debouncedBatchSearch, controller.signal);
+    return () => controller.abort();
   }, [debouncedBatchSearch, selectedBatch]);
 
   useEffect(() => {
-    if (selectedBatch && !selectedSession) {
-      loadBatchSessions(selectedBatch.id, statusTab, debouncedSessionSearch);
-    }
+    if (!selectedBatch || selectedSession) return undefined;
+    const controller = new AbortController();
+    loadBatchSessions(selectedBatch.id, statusTab, debouncedSessionSearch, controller.signal);
+    return () => controller.abort();
   }, [selectedBatch?.id, statusTab, debouncedSessionSearch, selectedSession]);
 
   const handleCancel = async (sessionId) => {
@@ -246,7 +270,7 @@ export default function ExamSessionsView() {
   };
 
   const availableBranches = useMemo(() => {
-    const names = [...new Set(batches.map((b) => b.branch_name || 'Nadiad'))];
+    const names = [...new Set(batches.map((b) => b.branch_name).filter(Boolean))];
     return names.sort();
   }, [batches]);
 
@@ -269,10 +293,11 @@ export default function ExamSessionsView() {
 
   const filteredBatches = useMemo(() => {
     const filtered = batches.filter((b) => {
-      const bBranch = b.branch_name || 'Nadiad';
+      const bBranch = b.branch_name || '';
       const bLevels = Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0 ? b.enabled_levels : [b.level];
       const bStatus = b.status || (b.is_active === false ? 'archived' : 'active');
-      if (branchFilter && bBranch !== branchFilter) return false;
+      if (branchFilter === 'unassigned' && bBranch) return false;
+      if (branchFilter && branchFilter !== 'unassigned' && bBranch !== branchFilter) return false;
       if (levelFilter && !bLevels.includes(levelFilter)) return false;
       if (batchStatusFilter !== 'all' && bStatus !== batchStatusFilter) return false;
       return true;
@@ -281,7 +306,7 @@ export default function ExamSessionsView() {
     const dir = batchSort.dir === 'asc' ? 1 : -1;
     return [...filtered].sort((a, b) => {
       if (batchSort.key === 'branch') {
-        return (a.branch_name || 'Nadiad').localeCompare(b.branch_name || 'Nadiad') * dir;
+        return (a.branch_name || 'Unassigned').localeCompare(b.branch_name || 'Unassigned') * dir;
       }
       if (batchSort.key === 'level') {
         return (a.level || '').localeCompare(b.level || '') * dir;
@@ -498,6 +523,7 @@ export default function ExamSessionsView() {
     <SessionBatches
       batches={batches}
       search={batchSearch}
+      committedSearch={debouncedBatchSearch}
       onSearchChange={setBatchSearch}
       loading={loadingBatches}
       error={error}

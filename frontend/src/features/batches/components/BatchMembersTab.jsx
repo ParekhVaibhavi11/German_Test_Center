@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { batchesApi } from '../../../pages/batches/api/batchesApi.js';
+import { matchesAnyGermanSearch } from '../../../utils/searchNormalize.js';
 import BulkAssignModal from './BulkAssignModal.jsx';
 import ConflictResolutionModal from './ConflictResolutionModal.jsx';
 
@@ -29,12 +30,8 @@ export default function BatchMembersTab({ batch, memberRole = 'student', candida
   const existingMemberIds = useMemo(() => members.map((m) => m.id), [members]);
 
   const filteredMembers = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return members.filter((m) => {
-      const matchesSearch =
-        !q ||
-        (m.name || '').toLowerCase().includes(q) ||
-        (m.email || '').toLowerCase().includes(q);
+      const matchesSearch = matchesAnyGermanSearch([m.name, m.email], search);
       const matchesLevel =
         !levelFilter || (m.assigned_levels || []).includes(levelFilter);
       return matchesSearch && matchesLevel;

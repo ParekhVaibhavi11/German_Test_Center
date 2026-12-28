@@ -1,4 +1,5 @@
 import { pool } from '../../../core/config/db.js';
+import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 
 export async function listActiveBranches() {
   const { rows } = await pool.query(
@@ -31,10 +32,13 @@ export async function listBatchesPaginated({ search, branchId, level, status, pa
   const params = [];
 
   if (search) {
-    params.push(`%${search.toLowerCase()}%`);
-    conditions.push(
-      `(LOWER(b.name) LIKE $${params.length} OR LOWER(COALESCE(br.name, '')) LIKE $${params.length} OR LOWER(COALESCE(b.timing, '')) LIKE $${params.length})`
-    );
+    const pattern = toSqlLikePattern(search);
+    if (pattern) {
+      params.push(pattern);
+      conditions.push(
+        `(normalize_german_search(b.name) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(COALESCE(br.name, '')) LIKE $${params.length} ESCAPE '\\' OR normalize_german_search(COALESCE(b.timing, '')) LIKE $${params.length} ESCAPE '\\')`
+      );
+    }
   }
   if (branchId) {
     params.push(branchId);
@@ -63,8 +67,11 @@ export async function listBatchesPaginated({ search, branchId, level, status, pa
     params
   );
   const total = countRes.rows[0]?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(Math.max(1, Number(page || 1)), totalPages);
+  const safeOffset = (safePage - 1) * limit;
 
-  const dataParams = [...params, limit, offset];
+  const dataParams = [...params, limit, safeOffset];
   const { rows } = await pool.query(
     `SELECT b.*,
             br.name AS branch_name,
@@ -97,7 +104,7 @@ export async function listBatchesPaginated({ search, branchId, level, status, pa
      FROM batches b
      LEFT JOIN branches br ON br.id = b.branch_id
      ${whereClause}
-     ORDER BY CASE WHEN b.status = 'active' THEN 0 ELSE 1 END, b.created_at DESC
+     ORDER BY CASE WHEN b.status = 'active' THEN 0 ELSE 1 END, b.created_at DESC, b.id DESC
      LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
     dataParams
   );
@@ -112,6 +119,7 @@ export async function listBatchesPaginated({ search, branchId, level, status, pa
   const s = summaryRes.rows[0] || {};
 
   return {
+    data: rows,
     batches: rows,
     summary: {
       totalBatches: s.total_batches || 0,
@@ -120,10 +128,10 @@ export async function listBatchesPaginated({ search, branchId, level, status, pa
       uniqueTeachers: s.unique_teachers || 0,
     },
     pagination: {
-      page,
+      page: safePage,
       limit,
       total,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
+      totalPages,
     },
   };
 }

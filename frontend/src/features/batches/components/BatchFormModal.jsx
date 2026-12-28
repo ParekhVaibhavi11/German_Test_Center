@@ -89,11 +89,11 @@ export default function BatchFormModal({
 
   useEffect(() => {
     if (!open) return;
-    const defaultBr = branches.find((b) => b.code === 'NDD' || b.name.toLowerCase() === 'nadiad') || branches[0];
+    const defaultBr = branches[0];
     if (mode === 'edit' && initialBatch) {
       setForm({
         name: initialBatch.name || '',
-        branchId: initialBatch.branch_id ? String(initialBatch.branch_id) : String(defaultBr?.id || ''),
+        branchId: initialBatch.branch_id ? String(initialBatch.branch_id) : '',
         levels:
           Array.isArray(initialBatch.enabled_levels) && initialBatch.enabled_levels.length > 0
             ? initialBatch.enabled_levels

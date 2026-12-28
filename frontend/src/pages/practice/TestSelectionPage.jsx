@@ -1,46 +1,43 @@
 import React, { useState, useMemo } from 'react';
+import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
 import { CheckCircle2, GraduationCap, Search } from 'lucide-react';
 import { BrandMark } from '../../components/common/BrandMark.jsx';
 
-export function TestSelectionPage({ tests, initialTestId, onStart, loadingTestId }) {
+export function TestSelectionPage({ tests, categories = [], initialTestId, onStart, loadingTestId }) {
   const [selectedTestId, setSelectedTestId] = useState(() => initialTestId || tests[0]?.id || '');
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const categoryOptions = useMemo(() => {
+    const map = new Map();
+    for (const c of categories) {
+      if (c?.id != null) map.set(String(c.id), c.name || `Category ${c.id}`);
+    }
+    let hasUncategorized = false;
+    for (const test of tests) {
+      if (test.category_id != null) {
+        const key = String(test.category_id);
+        if (!map.has(key)) map.set(key, test.category_name || `Category ${key}`);
+      } else {
+        hasUncategorized = true;
+      }
+    }
+    const items = [{ id: 'all', name: 'All' }];
+    for (const [id, name] of map.entries()) items.push({ id, name });
+    if (hasUncategorized) items.push({ id: 'uncategorized', name: 'Uncategorized' });
+    return items;
+  }, [tests, categories]);
 
   const filteredTests = useMemo(() => {
     return tests.filter((test) => {
       const matchesCategory =
-        category === 'All'
+        category === 'all'
           ? true
-          : category === 'A1 Full Tests'
-            ? test.name.toLowerCase().startsWith('a1 full test') ||
-              test.id.toLowerCase().startsWith('a1 full test')
-            : category === 'A2 Full Tests'
-              ? test.name.toLowerCase().startsWith('a2 full test') ||
-                test.id.toLowerCase().startsWith('a2 full test') ||
-                test.name.toLowerCase().startsWith('a2 paper') ||
-                test.id.toLowerCase().startsWith('a2 paper') ||
-                test.name.toLowerCase().startsWith('goethe') ||
-                test.id.toLowerCase().startsWith('goethe')
-              : category === 'Fastrack'
-                ? test.name.toLowerCase().startsWith('fastrack')
-                : category === 'Regular'
-                  ? test.name.toLowerCase().startsWith('regular')
-                  : category === 'A2 Regular'
-                    ? test.name.toLowerCase().startsWith('a2 regular') ||
-                      test.id.toLowerCase().startsWith('a2 regular')
-                    : category === 'Worksheets'
-                      ? test.name.toLowerCase().includes('worksheet') ||
-                        test.name.toLowerCase().startsWith('kapitel') ||
-                        test.id.toLowerCase().startsWith('kapitel')
-                      : category === 'Unit Tests'
-                        ? test.name.toLowerCase().includes('unit') ||
-                          test.id.toLowerCase().includes('unit')
-                        : true;
+          : category === 'uncategorized'
+            ? !test.category_id
+            : String(test.category_id) === category;
 
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q || test.name.toLowerCase().includes(q) || test.id.toLowerCase().includes(q);
+      const matchesSearch = matchesAnyGermanSearch([test.name, test.id, test.category_name], searchQuery);
 
       return matchesCategory && matchesSearch;
     });
@@ -96,23 +93,14 @@ export function TestSelectionPage({ tests, initialTestId, onStart, loadingTestId
 
           <div className="test-portal-controls">
             <div className="portal-categories">
-              {[
-                'All',
-                'A1 Full Tests',
-                'A2 Full Tests',
-                'Regular',
-                'Fastrack',
-                'Worksheets',
-                'Unit Tests',
-                'A2 Regular',
-              ].map((cat) => (
+              {categoryOptions.map((cat) => (
                 <button
                   type="button"
-                  key={cat}
-                  className={category === cat ? 'portal-chip active' : 'portal-chip'}
-                  onClick={() => setCategory(cat)}
+                  key={cat.id}
+                  className={category === cat.id ? 'portal-chip active' : 'portal-chip'}
+                  onClick={() => setCategory(cat.id)}
                 >
-                  {cat}
+                  {cat.name}
                 </button>
               ))}
             </div>
@@ -139,38 +127,8 @@ export function TestSelectionPage({ tests, initialTestId, onStart, loadingTestId
             <div className="test-portal-table-body">
               {filteredTests.map((test) => {
                 const isSelected = selectedTestId === test.id;
-                const isFastrack = test.name.toLowerCase().startsWith('fastrack');
-                const isWorksheet =
-                  test.name.toLowerCase().startsWith('worksheet') ||
-                  test.id.toLowerCase().startsWith('kapitel');
-                const isUnit = test.name.toLowerCase().includes('unit');
-                const isA2Full =
-                  test.name.toLowerCase().startsWith('a2 full test') ||
-                  test.name.toLowerCase().startsWith('a2 paper') ||
-                  test.name.toLowerCase().startsWith('goethe');
-                const isA2 = test.name.toLowerCase().startsWith('a2 regular');
-                const typeLabel = isA2Full
-                  ? 'A2 Full Test'
-                  : isWorksheet
-                    ? 'Worksheet'
-                    : isUnit
-                      ? 'Unit Test'
-                      : isFastrack
-                        ? 'Fastrack Practice'
-                        : isA2
-                          ? 'A2 Regular Model'
-                          : 'Start Deutsch 1';
-                const tagClass = isA2Full
-                  ? 'tag-a2'
-                  : isWorksheet
-                    ? 'tag-kapitel'
-                    : isUnit
-                      ? 'tag-unit'
-                      : isFastrack
-                        ? 'tag-fastrack'
-                        : isA2
-                          ? 'tag-a2'
-                          : 'tag-regular';
+                const typeLabel = test.category_name || 'Uncategorized';
+                const tagClass = test.level === 'A2' ? 'tag-a2' : 'tag-regular';
 
                 return (
                   <div
@@ -225,7 +183,7 @@ export function TestSelectionPage({ tests, initialTestId, onStart, loadingTestId
                     type="button"
                     className="secondary-button"
                     onClick={() => {
-                      setCategory('All');
+                      setCategory('all');
                       setSearchQuery('');
                     }}
                   >

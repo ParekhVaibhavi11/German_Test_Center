@@ -1,3 +1,5 @@
+import { matchesGermanSearch } from '../../../utils/searchNormalize.js';
+
 export const bandOrDash = (band) => {
   if (band === null || band === undefined || band === '') return '—';
   const num = Number(band);
@@ -11,7 +13,4 @@ export const OWN_STATUS = {
   absent: { key: 'absent', label: 'Not attempted' },
 };
 
-export const matches = (text, query) =>
-  String(text || '')
-    .toLowerCase()
-    .includes(query);
+export const matches = (text, query) => matchesGermanSearch(text, query);

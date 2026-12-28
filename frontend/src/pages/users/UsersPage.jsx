@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpDown,
@@ -22,8 +22,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
+import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
+import { formatRelativeActivity } from '../../utils/formatters.js';
 import {
   DirectorySearch,
   DirectoryTabs,
@@ -31,7 +33,9 @@ import {
   countText,
 } from '../../components/DirectoryUI.jsx';
 import BulkUploadUsersModal from '../../features/users/components/BulkUploadUsersModal.jsx';
+import CreateUserModal from '../../features/users/components/CreateUserModal.jsx';
 import UsersTable from './components/UsersTable.jsx';
+import { useUsersList } from './hooks/useUsersList.js';
 import { STATUS_OPTIONS, USER_TABS } from './constants.js';
 import '../../shared/styles/directory.css';
 
@@ -52,26 +56,40 @@ export default function UsersView({
   initialBatchId = '',
   onClearBatchFilter,
 }) {
-  const [users, setUsers] = useState([]);
+  const {
+    users,
+    counts,
+    onlineCount,
+    pagination,
+    tab,
+    setTab,
+    search,
+    setSearch,
+    debouncedSearch,
+    courseFilter,
+    setCourseFilter,
+    statusFilter,
+    setStatusFilter,
+    batchFilter,
+    setBatchFilter,
+    sortConfig,
+    toggleSort,
+    setPage,
+    pageSize,
+    setPageSize,
+    loading,
+    error: listError,
+    clearAllFilters,
+    reload,
+  } = useUsersList({ refreshKey, initialTab, initialBatchId });
+
   const [batches, setBatches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState(initialTab); // 'all' | 'pending' | 'student' | 'teacher' | 'admin'
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 250);
-  const [sortConfig, setSortConfig] = useState({ key: 'created_at', dir: 'desc' });
-  const [showFilters, setShowFilters] = useState(false);
-  const [courseFilter, setCourseFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [batchFilter, setBatchFilter] = useState(initialBatchId ? String(initialBatchId) : '');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
   const [removingIds, setRemovingIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   useOutsideMenuClose(Boolean(openMenuId), () => setOpenMenuId(null));
   const [showCreate, setShowCreate] = useState(false);
   const [showBulkUpload, setShowBulkUpload] = useState(false);
   const [branches, setBranches] = useState([]);
-  const [createErrors, setCreateErrors] = useState({});
   const [manageUser, setManageUser] = useState(null);
   const [manageOriginal, setManageOriginal] = useState(null);
   const [manageErrors, setManageErrors] = useState({});
@@ -79,6 +97,9 @@ export default function UsersView({
   const [manageSaving, setManageSaving] = useState(false);
   const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
   const [batchSearch, setBatchSearch] = useState('');
+  const debouncedBatchSearch = useDebounce(batchSearch);
+  const [pickerBatches, setPickerBatches] = useState([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
   const [approveTarget, setApproveTarget] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkModal, setBulkModal] = useState(null);
@@ -90,129 +111,85 @@ export default function UsersView({
     const t = setTimeout(() => setBulkNotice(''), 4000);
     return () => clearTimeout(t);
   }, [bulkNotice]);
-  const [createForm, setCreateForm] = useState({
-    username: '',
-    name: '',
-    email: '',
-    mobile: '',
-    qualification: '',
-    password: '',
-    role: 'student',
-    courseLevel: 'A1',
-    branchId: '',
-  });
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const error = actionError || listError;
+  const setError = setActionError;
 
-  const loadUsers = async () => {
-    setLoading(true);
-    setError('');
+  const loadMeta = useCallback(async () => {
     try {
-      const [data, bData, brData] = await Promise.all([
-        apiRequest('/admin/users'),
-        apiRequest('/admin/batches'),
+      const [bData, brData] = await Promise.all([
+        apiRequest('/admin/batches', { params: { limit: 100 } }),
         apiRequest('/admin/branches'),
       ]);
-      setUsers(data.users || []);
       setBatches(bData.batches || []);
       setBranches(brData.branches || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+    } catch {
+      // meta load errors surfaced if user list fails
     }
-  };
+  }, []);
+
+  const loadUsers = useCallback(() => {
+    reload();
+    loadMeta();
+  }, [reload, loadMeta]);
 
   useEffect(() => {
-    loadUsers();
-    const onFocus = () => loadUsers();
+    loadMeta();
+    const onFocus = () => {
+      reload();
+      loadMeta();
+    };
     window.addEventListener('focus', onFocus);
     return () => {
       window.removeEventListener('focus', onFocus);
     };
-  }, [refreshKey]);
-
-  const counts = useMemo(() => {
-    let pending = 0;
-    let approved = 0;
-    let rejected = 0;
-    let students = 0;
-    let teachers = 0;
-    let admins = 0;
-    for (const u of users) {
-      if (u.status === 'pending') pending += 1;
-      else if (u.status === 'approved') approved += 1;
-      else if (u.status === 'rejected') rejected += 1;
-      if (u.role === 'student') students += 1;
-      else if (u.role === 'teacher') teachers += 1;
-      else if (u.role === 'admin') admins += 1;
-    }
-    return {
-      total: users.length,
-      pending,
-      approved,
-      rejected,
-      students,
-      teachers,
-      admins,
-    };
-  }, [users]);
-
-  const toggleSort = (key) => {
-    setSortConfig((prev) =>
-      prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }
-    );
-  };
-
-  const filteredUsers = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    const list = users.filter((u) => {
-      if (tab === 'pending' && u.status !== 'pending') return false;
-      if (['student', 'teacher', 'admin'].includes(tab) && u.role !== tab) return false;
-      if (courseFilter !== 'all' && u.course_level !== courseFilter) return false;
-      if (statusFilter !== 'all' && u.status !== statusFilter) return false;
-      if (batchFilter && !(u.batches || []).some((b) => String(b.id) === String(batchFilter)))
-        return false;
-      if (!q) return true;
-      return (
-        (u.name || '').toLowerCase().includes(q) ||
-        (u.email || '').toLowerCase().includes(q) ||
-        (u.username || '').toLowerCase().includes(q)
-      );
-    });
-
-    const dir = sortConfig.dir === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
-      if (sortConfig.key === 'role') {
-        const ra = a.status === 'pending' ? 'pending role' : a.role || '';
-        const rb = b.status === 'pending' ? 'pending role' : b.role || '';
-        return ra.localeCompare(rb) * dir;
-      }
-      if (sortConfig.key === 'batches') {
-        const ba = (a.batches || []).map((x) => x.name).join(', ');
-        const bb = (b.batches || []).map((x) => x.name).join(', ');
-        return ba.localeCompare(bb) * dir;
-      }
-      if (sortConfig.key === 'status') {
-        return (a.status || '').localeCompare(b.status || '') * dir;
-      }
-      const da = new Date(a.created_at || 0).getTime();
-      const db = new Date(b.created_at || 0).getTime();
-      return (da - db) * dir;
-    });
-  }, [users, tab, courseFilter, statusFilter, batchFilter, debouncedSearch, sortConfig]);
+  }, [loadMeta, reload]);
 
   useEffect(() => {
-    setPage(1);
-  }, [tab, courseFilter, statusFilter, batchFilter, debouncedSearch, sortConfig]);
+    if (!batchDropdownOpen) return undefined;
+    const controller = new AbortController();
+    const term = debouncedBatchSearch.trim();
+    setPickerLoading(true);
+    apiRequest('/admin/batches', {
+      params: { ...(term ? { search: term } : {}), limit: 50 },
+      signal: controller.signal,
+      skipCache: true,
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPickerBatches(res.batches || []);
+        }
+      })
+      .catch((err) => {
+        if (!isAbortError(err) && !controller.signal.aborted) {
+          setPickerBatches([]);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setPickerLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [batchDropdownOpen, debouncedBatchSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const from = filteredUsers.length ? (currentPage - 1) * pageSize + 1 : 0;
-  const to = Math.min(currentPage * pageSize, filteredUsers.length);
-  const pagedUsers = useMemo(
-    () => filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [filteredUsers, currentPage, pageSize]
-  );
+  const knownBatchesById = useMemo(() => {
+    const map = new Map();
+    for (const b of batches) map.set(b.id, b);
+    for (const b of pickerBatches) map.set(b.id, b);
+    for (const u of users) {
+      for (const b of u.batches || []) {
+        if (!map.has(b.id)) map.set(b.id, b);
+      }
+    }
+    return map;
+  }, [batches, pickerBatches, users]);
+
+  const currentPage = pagination.page;
+  const totalPages = pagination.totalPages;
+  const from = pagination.total ? (currentPage - 1) * pagination.limit + 1 : 0;
+  const to = pagination.total ? from + users.length - 1 : 0;
+  const pagedUsers = users;
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleIds = useMemo(() => pagedUsers.map((u) => u.id), [pagedUsers]);
@@ -240,25 +217,25 @@ export default function UsersView({
       id: 'pending',
       label: 'Pending',
       onSelect: () =>
-        setSelectedIds(filteredUsers.filter((u) => u.status === 'pending').map((u) => u.id)),
+        setSelectedIds(pagedUsers.filter((u) => u.status === 'pending').map((u) => u.id)),
     },
     {
       id: 'approved',
       label: 'Approved',
       onSelect: () =>
-        setSelectedIds(filteredUsers.filter((u) => u.status === 'approved').map((u) => u.id)),
+        setSelectedIds(pagedUsers.filter((u) => u.status === 'approved').map((u) => u.id)),
     },
     {
       id: 'student',
       label: 'Students',
       onSelect: () =>
-        setSelectedIds(filteredUsers.filter((u) => u.role === 'student').map((u) => u.id)),
+        setSelectedIds(pagedUsers.filter((u) => u.role === 'student').map((u) => u.id)),
     },
     {
       id: 'teacher',
       label: 'Teachers',
       onSelect: () =>
-        setSelectedIds(filteredUsers.filter((u) => u.role === 'teacher').map((u) => u.id)),
+        setSelectedIds(pagedUsers.filter((u) => u.role === 'teacher').map((u) => u.id)),
     },
   ];
 
@@ -587,57 +564,8 @@ export default function UsersView({
     });
   };
 
-  const handleCreateUser = async (e) => {
-    e.preventDefault();
-    setError('');
-    const errs = {};
-    if ((createForm.name || '').trim().length < 2)
-      errs.name = 'Full name must be at least 2 characters.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((createForm.email || '').trim()))
-      errs.email = 'Valid email is required.';
-    if (createForm.username && !/^[a-zA-Z0-9._-]{2,}$/.test(createForm.username.trim())) {
-      errs.username = 'Username must be 2+ chars (letters, numbers, ., _, -).';
-    }
-    if (createForm.mobile && !/^\d{10}$/.test(createForm.mobile.trim())) {
-      errs.mobile = 'Mobile number must be exactly 10 digits.';
-    }
-    if (!createForm.password || createForm.password.length < 8) {
-      errs.password = 'Password must be at least 8 characters.';
-    }
-    if (Object.keys(errs).length > 0) {
-      setCreateErrors(errs);
-      return;
-    }
-
-    try {
-      await apiRequest('/admin/users', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...createForm,
-          branchId: createForm.branchId ? Number(createForm.branchId) : undefined,
-        }),
-      });
-      setShowCreate(false);
-      setCreateErrors({});
-      setCreateForm({
-        username: '',
-        name: '',
-        email: '',
-        mobile: '',
-        qualification: '',
-        password: '',
-        role: 'student',
-        courseLevel: 'A1',
-        branchId: '',
-      });
-      loadUsers();
-    } catch (err) {
-      setCreateErrors({ _form: err.message });
-    }
-  };
-
   const exportCsv = () => {
-    const headers = ['Name', 'Username', 'Email', 'Mobile', 'Role', 'Status'];
+    const headers = ['Name', 'Username', 'Email', 'Mobile', 'Role', 'Status', 'Last Activity'];
     const rows = users.map((u) => [
       u.name,
       u.username || '',
@@ -645,6 +573,7 @@ export default function UsersView({
       u.mobile || '',
       u.role,
       u.status,
+      u.is_online ? 'Online now' : formatRelativeActivity(u.last_activity_at),
     ]);
     const csv = [headers, ...rows]
       .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
@@ -666,8 +595,6 @@ export default function UsersView({
     admin: counts.admins,
   };
 
-  const onlineCount = useMemo(() => users.filter((u) => u.is_online).length, [users]);
-
   return (
     <section className="ud">
       <header className="ud-head">
@@ -677,12 +604,8 @@ export default function UsersView({
             {countText(counts.total, 'user')} · {countText(counts.students, 'student')} ·{' '}
             {countText(counts.teachers, 'teacher')} · {countText(counts.admins, 'admin')}
             {counts.pending > 0 && ` · ${counts.pending} pending`}
-            {onlineCount > 0 && (
-              <>
-                {' · '}
-                <span className="ud-online-count">{onlineCount} online now</span>
-              </>
-            )}
+            {' · '}
+            <span className="ud-online-count">{onlineCount} online now</span>
           </p>
         </div>
         <div className="ud-head-actions">
@@ -701,14 +624,7 @@ export default function UsersView({
           <button
             type="button"
             className="ud-create"
-            onClick={() => {
-              setCreateErrors({});
-              setCreateForm((prev) => ({
-                ...prev,
-                branchId: prev.branchId || String(branches[0]?.id || ''),
-              }));
-              setShowCreate(true);
-            }}
+            onClick={() => setShowCreate(true)}
           >
             <UserPlus size={16} />
             Create user
@@ -766,14 +682,11 @@ export default function UsersView({
             type="button"
             className="ud-clear"
             onClick={() => {
-              setSearch('');
-              setBatchFilter('');
-              setStatusFilter('all');
-              setCourseFilter('all');
+              clearAllFilters();
               onClearBatchFilter?.();
             }}
           >
-            Clear
+            Clear all filters
           </button>
         )}
       </div>
@@ -900,7 +813,7 @@ export default function UsersView({
       <Pagination
         page={currentPage}
         pages={totalPages}
-        total={filteredUsers.length}
+        total={pagination.total}
         pageSize={pageSize}
         from={from}
         to={to}
@@ -1244,7 +1157,7 @@ export default function UsersView({
                       {manageUser.batchIds.length > 0 && (
                         <div className="manage-batch-chips">
                           {manageUser.batchIds.map((bId) => {
-                            const b = batches.find((item) => item.id === bId);
+                            const b = knownBatchesById.get(bId);
                             if (!b) return null;
                             return (
                               <span key={b.id} className="manage-batch-chip">
@@ -1300,13 +1213,28 @@ export default function UsersView({
                               />
                             </div>
                             <div className="manage-batch-dropdown-list">
-                              {batches
-                                .filter((b) =>
-                                  `${b.name} ${b.level}`
-                                    .toLowerCase()
-                                    .includes(batchSearch.trim().toLowerCase())
-                                )
-                                .map((b) => {
+                              {pickerLoading ? (
+                                <div
+                                  style={{
+                                    padding: '10px 12px',
+                                    fontSize: '0.82rem',
+                                    color: 'var(--text-muted)',
+                                  }}
+                                >
+                                  Searching batches...
+                                </div>
+                              ) : pickerBatches.length === 0 ? (
+                                <div
+                                  style={{
+                                    padding: '10px 12px',
+                                    fontSize: '0.82rem',
+                                    color: 'var(--text-muted)',
+                                  }}
+                                >
+                                  No matching batches
+                                </div>
+                              ) : (
+                                pickerBatches.map((b) => {
                                   const selected = manageUser.batchIds.includes(b.id);
                                   return (
                                     <button
@@ -1328,21 +1256,7 @@ export default function UsersView({
                                       {selected && <Check size={15} />}
                                     </button>
                                   );
-                                })}
-                              {batches.filter((b) =>
-                                `${b.name} ${b.level}`
-                                  .toLowerCase()
-                                  .includes(batchSearch.trim().toLowerCase())
-                              ).length === 0 && (
-                                <div
-                                  style={{
-                                    padding: '10px 12px',
-                                    fontSize: '0.82rem',
-                                    color: 'var(--text-muted)',
-                                  }}
-                                >
-                                  No matching batches
-                                </div>
+                                })
                               )}
                             </div>
                           </div>
@@ -1517,237 +1431,13 @@ export default function UsersView({
         </div>
       )}
 
-      {showCreate && (
-        <div className="portal-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <div className="portal-modal cu-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cu-modal-header">
-              <h3 className="cu-modal-title">Create user</h3>
-              <button
-                type="button"
-                className="cu-modal-close"
-                onClick={() => setShowCreate(false)}
-              >
-                Close
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateUser} className="cu-modal-form" autoComplete="off">
-              <div className="cu-modal-body">
-                {createErrors._form && (
-                  <div className="portal-alert-error">{createErrors._form}</div>
-                )}
-
-                <div className="cu-summary-card">
-                  <div className="cu-summary-left">
-                    <div className="cu-summary-avatar">
-                      {(createForm.name || '').trim() ? (
-                        (createForm.name || '')
-                          .trim()
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((part) => part[0]?.toUpperCase() || '')
-                          .join('')
-                      ) : (
-                        <UserPlus size={18} />
-                      )}
-                    </div>
-                    <div className="cu-summary-info">
-                      <div className="cu-summary-name">
-                        {(createForm.name || '').trim() || 'New user'}
-                      </div>
-                      <div className="cu-summary-sub">
-                        {createForm.username || createForm.email
-                          ? `@${(createForm.username || createForm.email.split('@')[0] || 'username').trim()}${createForm.email ? ` · ${createForm.email.trim()}` : ''}`
-                          : 'Account is created as Approved & Verified immediately'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="cu-summary-badges">
-                    <span className="cu-pill cu-pill--role">{createForm.role}</span>
-                    <span className="cu-pill cu-pill--status">Approved</span>
-                  </div>
-                </div>
-
-                <div className="cu-section">
-                  <div className="cu-section-title">Personal Details</div>
-                  <div className="cu-grid">
-                    <div className="cu-field">
-                      <label className="cu-label is-required">Full name</label>
-                      <input
-                        className="cu-input"
-                        name="create-user-name"
-                        autoComplete="off"
-                        required
-                        placeholder="e.g. Aarav Patel"
-                        value={createForm.name}
-                        onChange={(e) => {
-                          setCreateForm({ ...createForm, name: e.target.value });
-                          setCreateErrors((p) => ({ ...p, name: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.name && <div className="cu-error">{createErrors.name}</div>}
-                    </div>
-                    <div className="cu-field">
-                      <label className="cu-label">Mobile</label>
-                      <input
-                        className="cu-input"
-                        name="create-user-mobile"
-                        autoComplete="off"
-                        inputMode="numeric"
-                        maxLength={10}
-                        placeholder="e.g. 9876543210"
-                        value={createForm.mobile}
-                        onChange={(e) => {
-                          const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setCreateForm({ ...createForm, mobile: digits });
-                          setCreateErrors((p) => ({ ...p, mobile: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.mobile && (
-                        <div className="cu-error">{createErrors.mobile}</div>
-                      )}
-                    </div>
-                    <div className="cu-field">
-                      <label className="cu-label">Username</label>
-                      <input
-                        className="cu-input"
-                        name="create-user-username"
-                        autoComplete="off"
-                        placeholder="Auto-generated from email if blank"
-                        value={createForm.username}
-                        onChange={(e) => {
-                          setCreateForm({ ...createForm, username: e.target.value });
-                          setCreateErrors((p) => ({ ...p, username: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.username && (
-                        <div className="cu-error">{createErrors.username}</div>
-                      )}
-                    </div>
-                    <div className="cu-field">
-                      <label className="cu-label is-required">Email</label>
-                      <input
-                        className="cu-input"
-                        type="email"
-                        name="create-user-email"
-                        autoComplete="off"
-                        required
-                        placeholder="user@example.com"
-                        value={createForm.email}
-                        onChange={(e) => {
-                          setCreateForm({ ...createForm, email: e.target.value });
-                          setCreateErrors((p) => ({ ...p, email: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.email && <div className="cu-error">{createErrors.email}</div>}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="cu-section">
-                  <div className="cu-section-title">Role &amp; Access</div>
-                  <div className="cu-grid">
-                    <div className="cu-field">
-                      <label className="cu-label is-required">Role</label>
-                      <select
-                        className="cu-input"
-                        value={createForm.role}
-                        onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
-                      >
-                        <option value="student">Student</option>
-                        <option value="teacher">Teacher</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </div>
-                    <div className="cu-field">
-                      <label className="cu-label">Branch</label>
-                      <select
-                        className="cu-input"
-                        value={createForm.branchId}
-                        onChange={(e) => setCreateForm({ ...createForm, branchId: e.target.value })}
-                      >
-                        {branches.map((br) => (
-                          <option key={br.id} value={br.id}>
-                            {br.name} ({br.code})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {createForm.role === 'student' && (
-                      <div className="cu-field">
-                        <label className="cu-label">Student course</label>
-                        <select
-                          className="cu-input"
-                          value={createForm.courseLevel}
-                          onChange={(e) =>
-                            setCreateForm({ ...createForm, courseLevel: e.target.value })
-                          }
-                        >
-                          <option value="">Use Batch Level</option>
-                          <option value="A1">A1</option>
-                          <option value="A2">A2</option>
-                          <option value="B1">B1</option>
-                        </select>
-                      </div>
-                    )}
-                    <div className="cu-field">
-                      <label className="cu-label">Qualification</label>
-                      <input
-                        className="cu-input"
-                        name="create-user-qualification"
-                        autoComplete="off"
-                        placeholder="e.g. MA German / Graduate"
-                        value={createForm.qualification}
-                        onChange={(e) =>
-                          setCreateForm({ ...createForm, qualification: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="cu-section">
-                  <div className="cu-section-title">Credentials</div>
-                  <div className="cu-grid">
-                    <div className="cu-field cu-field-full">
-                      <label className="cu-label is-required">Password (min 8 characters)</label>
-                      <input
-                        className="cu-input"
-                        type="password"
-                        name="create-user-password"
-                        autoComplete="new-password"
-                        required
-                        placeholder="Minimum 8 characters"
-                        value={createForm.password}
-                        onChange={(e) => {
-                          setCreateForm({ ...createForm, password: e.target.value });
-                          setCreateErrors((p) => ({ ...p, password: '', _form: '' }));
-                        }}
-                      />
-                      {createErrors.password && (
-                        <div className="cu-error">{createErrors.password}</div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="cu-modal-footer">
-                <button
-                  type="button"
-                  className="cu-btn-cancel"
-                  onClick={() => setShowCreate(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="cu-btn-submit">
-                  Create user
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <CreateUserModal
+        isOpen={showCreate}
+        mode="admin"
+        branches={branches}
+        onClose={() => setShowCreate(false)}
+        onSuccess={loadUsers}
+      />
 
       <BulkUploadUsersModal
         open={showBulkUpload}

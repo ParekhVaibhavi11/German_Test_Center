@@ -41,7 +41,11 @@ export const listStudentSessions = asyncHandler(async (req, res) => {
 });
 
 export const getSessionParticipants = asyncHandler(async (req, res) => {
-  const result = await service.getSessionParticipantsForUser(req.user, Number(req.params.sessionId));
+  const result = await service.getSessionParticipantsForUser(
+    req.user,
+    Number(req.params.sessionId),
+    req.query
+  );
   res.json(result);
 });
 

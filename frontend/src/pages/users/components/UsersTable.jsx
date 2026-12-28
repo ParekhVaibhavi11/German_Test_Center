@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, UserCog, XCircle } from 'lucide-react';
 import BulkSelectHeader from '../../../components/common/BulkSelectHeader.jsx';
 import { RowMenu } from '../../../components/DirectoryUI.jsx';
+import { formatRelativeActivity } from '../../../utils/formatters.js';
 import { formatUserRole, userStatusMeta } from '../constants.js';
 
 function getInitials(name = '') {
@@ -47,6 +48,7 @@ export default function UsersTable({
             <th scope="col">Role</th>
             <th scope="col">Batch</th>
             <th scope="col">Status</th>
+            <th scope="col">Last activity</th>
             <th scope="col">
               <span className="ud-sr">Actions</span>
             </th>
@@ -91,7 +93,6 @@ export default function UsersTable({
                         {u.name}
                       </button>
                       <span className="ud-email">{u.email}</span>
-                      {u.is_online && <span className="ud-online">Online now</span>}
                     </div>
                   </div>
                 </td>
@@ -101,6 +102,13 @@ export default function UsersTable({
                 </td>
                 <td>
                   <span className={`ud-status ${status.cls}`}>{status.label}</span>
+                </td>
+                <td className="ud-cell-batch">
+                  {u.is_online ? (
+                    <span className="ud-online">Online now</span>
+                  ) : (
+                    formatRelativeActivity(u.last_activity_at)
+                  )}
                 </td>
                 <td className="ud-cell-actions">
                   <RowMenu

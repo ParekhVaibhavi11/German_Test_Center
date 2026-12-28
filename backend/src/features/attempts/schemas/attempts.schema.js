@@ -45,6 +45,10 @@ export const historyQuerySchema = z.object({
   mode: z.enum(['all', 'practice', 'exam']).default('all'),
   month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   search: z.string().trim().max(120).optional(),
+  q: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const analysisQuerySchema = z.object({
