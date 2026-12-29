@@ -24,20 +24,25 @@ export function WritingExam({
   onBack,
   onComplete,
 }) {
-  const [responses, setResponses] = useState(() => attemptService.getWritingResponses(test));
+  const [responses, setResponses] = useState(() =>
+    isPreview ? { part1: {}, part2: '', letters: {} } : attemptService.getWritingResponses(test)
+  );
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
   const submitExam = () => {
+    if (isPreview) return;
     setConfirmSubmitOpen(true);
   };
 
   const handleConfirmSubmit = () => {
+    if (isPreview) return;
     setConfirmSubmitOpen(false);
     onComplete('submitted', responses);
   };
 
   const handleTimeExpired = () => {
+    if (isPreview) return;
     window.dispatchEvent(
       new CustomEvent('german-exam-notice', {
         detail: 'Time is over. This module is being submitted.',
@@ -46,11 +51,15 @@ export function WritingExam({
     onComplete('timeExpired', responses);
   };
 
-  const [timeLeft, setTimeLeft] = useCountdownTimer(test.durationMinutes, false, handleTimeExpired);
+  const [timeLeft, setTimeLeft] = useCountdownTimer(
+    test.durationMinutes,
+    isPreview,
+    handleTimeExpired
+  );
 
   useEffect(() => {
-    attemptService.saveWritingResponses(test, responses);
-  }, [test, responses]);
+    if (!isPreview) attemptService.saveWritingResponses(test, responses);
+  }, [test, responses, isPreview]);
 
   const {
     isExited: fullscreenExited,
@@ -118,10 +127,10 @@ export function WritingExam({
         <div
           className="timer"
           role="timer"
-          aria-label="Time remaining"
-          data-urgent={timeLeft <= 300}
+          aria-label={isPreview ? 'Preview mode' : 'Time remaining'}
+          data-urgent={!isPreview && timeLeft <= 300}
         >
-          <Clock size={18} /> {formatTime(timeLeft)}
+          <Clock size={18} /> {isPreview ? 'Preview' : formatTime(timeLeft)}
         </div>
       </header>
 
@@ -132,7 +141,8 @@ export function WritingExam({
       </div>
       <main className="german-writing-grid">
         <div className="save-status">
-          <Save size={17} /> Draft auto-saved in this browser
+          <Save size={17} />{' '}
+          {isPreview ? 'Preview · answers are not saved' : 'Draft auto-saved in this browser'}
         </div>
         {(test.tasks || []).map((task, index) => {
           if (task.type === 'form' || task.rows) {
@@ -183,19 +193,23 @@ export function WritingExam({
       <footer className="exam-footer writing-footer">
         <BrandMark compact />
         <div className="footer-actions">
-          <button type="button" className="secondary-button" onClick={() => setResetOpen(true)}>
-            <RotateCcw size={17} />
-            <span>Reset</span>
-          </button>
-          <button type="button" className="primary-button" onClick={submitExam}>
-            <Send size={17} />
-            <span>Submit writing</span>
-          </button>
+          {!isPreview && (
+            <>
+              <button type="button" className="secondary-button" onClick={() => setResetOpen(true)}>
+                <RotateCcw size={17} />
+                <span>Reset</span>
+              </button>
+              <button type="button" className="primary-button" onClick={submitExam}>
+                <Send size={17} />
+                <span>Submit writing</span>
+              </button>
+            </>
+          )}
         </div>
       </footer>
 
       <AttemptConfirmDialog
-        open={resetOpen}
+        open={!isPreview && resetOpen}
         title="Restart module?"
         message="All writing answers in this module will be cleared."
         confirmLabel="Restart"
@@ -203,7 +217,7 @@ export function WritingExam({
         onConfirm={reset}
       />
       <AttemptConfirmDialog
-        open={confirmSubmitOpen}
+        open={!isPreview && confirmSubmitOpen}
         title="Submit writing?"
         message="Are you sure you want to submit this module? You will not be able to change your answers afterwards."
         confirmLabel="Submit"

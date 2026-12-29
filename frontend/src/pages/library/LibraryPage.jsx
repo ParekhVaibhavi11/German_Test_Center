@@ -1257,10 +1257,7 @@ export default function TestLibraryView() {
               profile={{ studentName: 'Admin Preview' }}
               isExamMode={false}
               isPreview={true}
-              onComplete={() => {
-                setPreviewBundle(null);
-                setPreviewModule(null);
-              }}
+              onComplete={() => {}}
               onBack={() => {
                 setPreviewBundle(null);
                 setPreviewModule(null);
@@ -1276,10 +1273,7 @@ export default function TestLibraryView() {
               profile={{ studentName: 'Admin Preview' }}
               isExamMode={false}
               isPreview={true}
-              onComplete={() => {
-                setPreviewBundle(null);
-                setPreviewModule(null);
-              }}
+              onComplete={() => {}}
               onBack={() => {
                 setPreviewBundle(null);
                 setPreviewModule(null);

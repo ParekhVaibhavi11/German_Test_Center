@@ -33,9 +33,12 @@ export function ObjectiveExam({
   onComplete,
 }) {
   const [active, setActive] = useState(0);
-  const [answers, setAnswers] = useState(() => attemptService.getModuleAnswers(test));
+  const [answers, setAnswers] = useState(() =>
+    isPreview ? {} : attemptService.getModuleAnswers(test)
+  );
   const flagsStorageKey = `german-cbt-flags-${test.id || test.type}`;
   const [flags, setFlags] = useState(() => {
+    if (isPreview) return {};
     try {
       const saved = localStorage.getItem(flagsStorageKey);
       return saved ? JSON.parse(saved) : {};
@@ -50,24 +53,28 @@ export function ObjectiveExam({
         const next = { ...prev };
         if (next[key]) delete next[key];
         else next[key] = true;
-        try {
-          localStorage.setItem(flagsStorageKey, JSON.stringify(next));
-        } catch {
-          // ignore storage errors
+        if (!isPreview) {
+          try {
+            localStorage.setItem(flagsStorageKey, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
         }
         return next;
       });
     },
-    [flagsStorageKey]
+    [flagsStorageKey, isPreview]
   );
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
   const submitExam = () => {
+    if (isPreview) return;
     setConfirmSubmitOpen(true);
   };
 
   const handleConfirmSubmit = () => {
+    if (isPreview) return;
     setConfirmSubmitOpen(false);
     onComplete('submitted', answers);
   };
@@ -82,6 +89,7 @@ export function ObjectiveExam({
   const timerDurationMinutes = test.durationMinutes;
 
   const handleTimeExpired = () => {
+    if (isPreview) return;
     window.dispatchEvent(
       new CustomEvent('german-exam-notice', {
         detail: 'Time is over. This module is being submitted.',
@@ -92,7 +100,7 @@ export function ObjectiveExam({
 
   const [timeLeft, setTimeLeft] = useCountdownTimer(
     timerDurationMinutes,
-    listeningNotStarted,
+    isPreview || listeningNotStarted,
     handleTimeExpired
   );
   const section = test.sections[active];
@@ -171,8 +179,8 @@ export function ObjectiveExam({
   ]);
 
   useEffect(() => {
-    attemptService.saveModuleAnswers(test, answers);
-  }, [test, answers]);
+    if (!isPreview) attemptService.saveModuleAnswers(test, answers);
+  }, [test, answers, isPreview]);
 
   const {
     isExited: fullscreenExited,
@@ -230,10 +238,10 @@ export function ObjectiveExam({
         <div
           className="timer"
           role="timer"
-          aria-label="Time remaining"
-          data-urgent={timeLeft <= 300}
+          aria-label={isPreview ? 'Preview mode' : 'Time remaining'}
+          data-urgent={!isPreview && timeLeft <= 300}
         >
-          <Clock size={18} /> {formatTime(timeLeft)}
+          <Clock size={18} /> {isPreview ? 'Preview' : formatTime(timeLeft)}
         </div>
       </header>
 
@@ -338,16 +346,13 @@ export function ObjectiveExam({
           sectionKey={active}
         />
         <div className="footer-actions">
-          <button type="button" className="secondary-button" onClick={() => setResetOpen(true)}>
-            <RotateCcw size={17} />
-            <span>Reset</span>
-          </button>
-          {isLastSection ? (
-            <button key="submit-btn" type="button" className="primary-button" onClick={submitExam}>
-              <Send size={17} />
-              <span>Submit</span>
+          {!isPreview && (
+            <button type="button" className="secondary-button" onClick={() => setResetOpen(true)}>
+              <RotateCcw size={17} />
+              <span>Reset</span>
             </button>
-          ) : (
+          )}
+          {!isLastSection ? (
             <button
               key="next-btn"
               type="button"
@@ -357,7 +362,12 @@ export function ObjectiveExam({
               <span>Next</span>
               <ArrowRight size={17} />
             </button>
-          )}
+          ) : !isPreview ? (
+            <button key="submit-btn" type="button" className="primary-button" onClick={submitExam}>
+              <Send size={17} />
+              <span>Submit</span>
+            </button>
+          ) : null}
         </div>
       </footer>
 
@@ -378,7 +388,7 @@ export function ObjectiveExam({
         }}
       />
       <AttemptConfirmDialog
-        open={confirmSubmitOpen}
+        open={!isPreview && confirmSubmitOpen}
         title="Submit module?"
         message="Are you sure you want to submit this module? You will not be able to change your answers afterwards."
         confirmLabel="Submit"
