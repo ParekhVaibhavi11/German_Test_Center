@@ -414,8 +414,24 @@ export async function getAttemptsAnalysis(user, query) {
 
 export async function getAttemptPaper(user, attemptId) {
   const { attempt } = await getAttemptDetail(user, attemptId);
-  const frozen = await repo.attemptPaper(attemptId);
-  if (!frozen) throw new NotFoundError('No historical paper snapshot available.');
+  let frozen = await repo.attemptPaper(attemptId);
+  if (!frozen) {
+    const paper = await repo.findPaperById(attempt.paper_id);
+    if (!paper) throw new NotFoundError('No historical paper snapshot available.');
+    const raw = await readPaperBundle(paper).catch(() => null);
+    if (!raw) throw new NotFoundError('No historical paper snapshot available.');
+    try {
+      frozen = preparePaper(raw, null);
+    } catch {
+      const sequence = Array.isArray(raw.config?.sections)
+        ? raw.config.sections.filter((key) => raw.modules.includes(key) && raw[key]?.data)
+        : raw.modules.filter((key) => raw[key]?.data);
+      frozen = { paper: raw.paper, config: raw.config || {}, modules: sequence };
+      for (const mod of sequence) {
+        frozen[mod] = raw[mod];
+      }
+    }
+  }
   const result = candidatePaper(frozen);
   if (attempt.status === 'in_progress') return result;
   const staff = user.role !== 'student';

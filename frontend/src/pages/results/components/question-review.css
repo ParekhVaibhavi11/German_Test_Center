@@ -76,9 +76,20 @@
   color: var(--dark-danger, #b42318);
 }
 
+.perf-q-mark.is-empty {
+  color: var(--ink-faint, #64748b);
+}
+
 .perf-q-scroll {
   max-height: 460px;
   overflow-y: auto;
+}
+
+@media print {
+  .perf-q-scroll {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 .perf-essay {

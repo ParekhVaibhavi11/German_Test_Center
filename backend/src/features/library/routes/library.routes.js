@@ -12,6 +12,8 @@ import {
   publishPaper,
   unpublishPaper,
   archivePaper,
+  unarchivePaper,
+  deletePaper,
   getModuleQuestions,
   updateModuleQuestion,
   getPaperBundle,
@@ -36,6 +38,8 @@ router.post('/:id/validate', requireRole('admin', 'teacher'), validatePaper);
 router.post('/:id/publish', requireRole('admin', 'teacher'), publishPaper);
 router.post('/:id/unpublish', requireRole('admin', 'teacher'), unpublishPaper);
 router.post('/:id/archive', requireRole('admin', 'teacher'), archivePaper);
+router.post('/:id/unarchive', requireRole('admin', 'teacher'), unarchivePaper);
+router.delete('/:id', requireRole('admin'), deletePaper);
 router.get('/:id/questions/:module', requireRole('admin', 'teacher'), asyncHandler(getModuleQuestions));
 router.put('/:id/questions/:module/:questionId', requireRole('admin', 'teacher'), updateModuleQuestion);
 router.get('/:id/bundle', asyncHandler(getPaperBundle));

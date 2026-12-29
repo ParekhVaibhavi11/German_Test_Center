@@ -102,3 +102,7 @@ Student, Teacher and Admin Profile now use the IELTS centered 960px layout and r
 
 - 2026-12-25 UI parity implementation started after approval of P0–P5. Initial P0 changes use existing BFF logo in the shared header, show user/role identity, and restore token-based root typography and theme colors. IELTS untouched. Companion, remaining shell controls, page alignment and browser visual verification remain pending. This is partial implementation, not visual sign-off.
 
+## Worksheet review · 2026-12-29
+
+Writing review displays numbered structured prompts with each submitted answer and a dash for an omitted response. These tasks use the existing manual marking field. A saved maximum takes precedence over the configured task marks.
+

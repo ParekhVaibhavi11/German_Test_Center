@@ -69,7 +69,18 @@ export async function findBatchesSummary({ userId, role, search }) {
            AND es.status <> 'cancelled'
            AND es.is_active = TRUE
            AND es.end_time > NOW()
-       ) AS next_exam_at
+       ) AS next_exam_at,
+       (
+         SELECT MAX(es.start_time) FROM exam_sessions es
+         WHERE es.batch_id = b.id
+       ) AS latest_exam_at,
+       (
+         SELECT COUNT(*)::int FROM attempts a
+         INNER JOIN exam_sessions es ON es.id = a.session_id
+         WHERE es.batch_id = b.id
+           AND a.mode = 'exam'
+           AND a.status = 'pending_review'
+       ) AS pending_count
      FROM batches b
      LEFT JOIN branches br ON br.id = b.branch_id
      ${whereSql}
@@ -198,6 +209,26 @@ export async function findSessionsByBatch(batchId, { status, search } = {}) {
          SELECT COUNT(*)::int FROM batch_members sm
          WHERE sm.batch_id = es.batch_id AND sm.member_role = 'student'
        ) AS participant_count,
+       (
+         SELECT COUNT(DISTINCT a.user_id)::int
+         FROM attempts a
+         INNER JOIN batch_members sm ON sm.batch_id = es.batch_id AND sm.user_id = a.user_id AND sm.member_role = 'student'
+         WHERE a.session_id = es.id
+           AND a.status IN ('submitted', 'pending_review', 'graded')
+       ) AS completed_count,
+       GREATEST(
+         0,
+         (
+           SELECT COUNT(*)::int FROM batch_members sm
+           WHERE sm.batch_id = es.batch_id AND sm.member_role = 'student'
+         ) - (
+           SELECT COUNT(DISTINCT a.user_id)::int
+           FROM attempts a
+           INNER JOIN batch_members sm ON sm.batch_id = es.batch_id AND sm.user_id = a.user_id AND sm.member_role = 'student'
+           WHERE a.session_id = es.id
+             AND a.status IN ('submitted', 'pending_review', 'graded')
+         )
+       )::int AS pending_count,
        u.name AS created_by_name,
        es.created_at
      FROM exam_sessions es

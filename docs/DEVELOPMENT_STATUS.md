@@ -1,5 +1,46 @@
 # Development Status — BFF German CBT
 
+## Analysis & Practice History Batch Selection Race Fix · 2026-12-29
+
+- Fixed `Cannot read properties of undefined (reading 'id')` in `frontend/src/components/PerformanceBrowse.jsx` and `PortalBrowse.jsx` when selecting a batch or returning to **All batches** in **Analysis** / **Practice history** by tagging fetched rows with their scope (`batches` vs `students:<batchId>`) and treating scope mismatches as loading, plus adding defensive `row?.batch` / `row?.user` guards in `BatchPicker` and `StudentPicker`.
+
+## Live Numeric Counts on Results Batches & Sessions · 2026-12-29
+
+- Updated `backend/src/features/sessions/repositories/sessions.repository.js` (`findBatchesSummary`, `findSessionsByBatch`) to compute real integer `completed_count` and `pending_count` per exam session and `pending_count` + `latest_exam_at` per batch.
+- Updated `frontend/src/pages/exam-results/api/examResultsApi.js` and `frontend/src/pages/practice-history/tests/performancePresentation.test.mjs` so **Results** batch and exam session cards display numeric counts (`0`, `1`, `2`, …) instead of `—`.
+
+## Result Question Breakdown, Full-Module Download & Paper JSON Viewer · 2026-12-29
+
+- Added live paper fallback in `backend/src/features/attempts/services/attempts.service.js` (`getAttemptPaper`) and `attempts.repository.js` (`findPaperById`) so attempts without a stored `attempt_papers` snapshot still return paper modules and `reviewRows` instead of `404`.
+- Added `backend/src/features/scoring/questionMeta.js` and `frontend/src/utils/questionMeta.js` (`extractQuestionMeta`) and wired `questionText` + `section` into `objectiveRows` (`backend/src/features/scoring/objectiveRows.js`, `frontend/src/utils/objectiveRows.js`) so result tables and section charts populate question prompts across all block types.
+- Updated `frontend/src/pages/results/components/QuestionReview.jsx` and `question-review.css` to distinguish `Correct`, `Wrong`, and `Empty` (unanswered) rows, and surfaced paper-loading errors with a **Retry** button in `ResultDetail.jsx`.
+- Upgraded `frontend/src/pages/results/components/ResultDetail.jsx`, `resultReports.js`, and `result-detail.css` so **Download / Print PDF** prints all modules with every question and answer, **Text report** (`completeReport`) includes all modules' Q&A rows, writing, and speaking details, and removed all JSON viewer/export controls from the result UI.
+- Verified `npm.cmd --prefix frontend test` (`108/108` passed), `npm.cmd --prefix frontend run build`, and `npm.cmd --prefix backend test` (`70` passed, `1` skipped, `2` pre-existing failures in `searchNormalize.test.js`).
+
+## Notification multi-role targeting, student restrictions & expiry lock · 2026-12-29
+
+- Added `backend/db/migrations/023_notification_targeting_and_expiry.sql` (`target_roles TEXT[]`, `expires_at TIMESTAMPTZ`) and updated `backend/src/features/notifications/` (`notifications.schema.js`, `notifications.repository.js`, `notifications.service.js`) so admins and teachers can target any combination of `admin`, `teacher`, and `student` with optional expiry dates.
+- Enforced student read/confirm-only behavior (`dismissOne`/`dismissAll` return `403` for students) and expiry protection (notifications with `expires_at` cannot be dismissed/cleared or deleted except by the sender).
+- Updated `frontend/src/pages/notifications/components/NewAnnouncementModal.jsx` and `NotificationsPage.jsx` with multi-role checkboxes, optional expiry date picker, student clear/dismiss hiding, and sender-only delete/clear controls for expiring announcements.
+
+## Test library lifecycle, permanent delete & popup result · 2026-12-29
+
+- Updated `backend/db/migrations/022_allow_paper_lifecycle_transitions.sql` (`immutable_published_paper()` trigger) and `backend/src/features/library/controllers/library.controller.js` / `library.routes.js` so `publishPaper` allows `draft` or `archived` papers (with specific `Package validation failed: <reason>` messages), `unpublishPaper` and `unarchivePaper` move papers back to `draft`, and `DELETE /api/library/:id` (plus bulk `delete`, admin-only) permanently deletes `draft`/`archived` papers that have no `exam_sessions` or `attempts` history while blocking direct deletion of `published` papers.
+- Updated `frontend/src/pages/library/api/libraryApi.js`, `AdminPortal.jsx`, `PapersTable.jsx`, and `LibraryPage.jsx` to expose status-appropriate actions (`Publish`, `Unpublish`, `Archive`, `Unarchive`, and admin-only `Delete permanently` on non-published papers), hide stale `B1` listings/filters in the UI, remove the separate green `bulkNotice` banner, and show bulk outcomes inside the `Test Library Update Result` modal.
+
+## Phase 2 content review · 2026-12-29
+
+The [Phase 2 review](PHASE_2_CONTENT.md) covers 87 additional A1/A2 papers. All 104 A1/A2 source packages passed dry-run validation. Changes to 30 papers await verification. Three scoring conflicts remain flagged with configured totals preserved. The B1 folders removed from the installed catalog were excluded from both import lists. The database still contains three stale B1 listings. No papers were published during this phase.
+
+## Catalog publication · 2026-12-29
+
+Published 31 drafts and three replacement versions in the configured German database. Verified 107 unique published papers, zero drafts and three archived versions. All 107 passed the bulk publish handler and attempt preparation. Single repeat publication and versioned validation passed. Staff question reads were verified on the three new versions. Six targeted regression tests passed. Browser verification remains outstanding.
+
+## Worksheet corrections · Phase 1 · 2026-12-29
+
+- All 17 previously rejected worksheets passed targeted local validation. Moved 117 responses into manual Writing and synchronized the two local package roots. See [worksheet review](PHASE_1_WORKSHEETS.md) for timing, scoring assumptions, and outstanding source questions.
+- Verified the teacher review mapping with synthetic responses. Publication and further phases await review. No live attempt was run.
+
 ## Fullscreen & Warning Enforcement on Between-Module Cards — 2026-12-29
 
 - Updated `frontend/src/pages/exam/hooks/useFullscreenEnforcement.js` (`exitOnUnmount`), `ExamRunner.jsx`, `WritingExam.jsx`, and `ExamWorkspace.jsx` so fullscreen stays active across module transitions and exits cleanly on `'result'` or `'select'`.

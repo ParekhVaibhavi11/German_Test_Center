@@ -13,9 +13,9 @@ export const normalizeSession = (session, batchName = '') => ({
   test_name: session.paper_name || session.title || session.paper_id,
   batch_name: session.batch_name || batchName,
   starts_at: session.start_time,
-  total_students: session.participant_count ?? '—',
-  completed: session.completed_count ?? '—',
-  pending: session.pending_count ?? '—',
+  total_students: Number(session.participant_count ?? 0),
+  completed: Number(session.completed_count ?? 0),
+  pending: Number(session.pending_count ?? 0),
   own_status: ['graded', 'pending_review', 'submitted'].includes(session.attempt_status)
     ? 'submitted'
     : session.attempt_status || 'absent',
@@ -36,9 +36,9 @@ export async function loadResultBatches(params, options) {
   const rows = (data.data || data.batches || []).map((batch) => ({
     ...batch,
     is_active: batch.is_active !== false && batch.status !== 'inactive',
-    exams: batch.exam_count ?? '—',
-    students: batch.student_count ?? '—',
-    pending: '—',
+    exams: Number(batch.exam_count ?? 0),
+    students: Number(batch.student_count ?? 0),
+    pending: Number(batch.pending_count ?? 0),
     latest_exam_at: batch.latest_exam_at || null,
   }));
   return data.pagination ? { rows, pagination: data.pagination } : rows;

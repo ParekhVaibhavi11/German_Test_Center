@@ -11,6 +11,7 @@ import {
   Pencil,
   RotateCcw,
   Send,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { RowMenu } from '../../../components/DirectoryUI.jsx';
@@ -53,6 +54,7 @@ export default function LibraryPapersTable({
   onSelect,
   onAction,
   busy,
+  canDelete = false,
 }) {
   const labels = {
     preview: ['Preview', Eye],
@@ -61,7 +63,9 @@ export default function LibraryPapersTable({
     timings: ['Edit test', Pencil],
     publish: ['Publish', Send],
     unpublish: ['Unpublish', RotateCcw],
+    unarchive: ['Unarchive', RotateCcw],
     archive: ['Archive', Archive],
+    delete: ['Delete permanently', Trash2],
   };
   const actions = (paper) =>
     [
@@ -70,8 +74,10 @@ export default function LibraryPapersTable({
       'divider',
       'corrections',
       'timings',
-      paper.status === 'published' ? 'unpublish' : 'publish',
-      ...(paper.status !== 'archived' ? ['archive'] : []),
+      ...(paper.status === 'draft' ? ['publish', 'archive'] : []),
+      ...(paper.status === 'published' ? ['unpublish', 'archive'] : []),
+      ...(paper.status === 'archived' ? ['publish', 'unarchive'] : []),
+      ...(canDelete && paper.status !== 'published' ? ['delete'] : []),
     ].map((key) => {
       if (key === 'divider') return { key, divider: true };
       const [label, Icon] = labels[key];
@@ -79,7 +85,7 @@ export default function LibraryPapersTable({
         key,
         label,
         icon: <Icon size={15} />,
-        danger: key === 'archive',
+        danger: key === 'archive' || key === 'delete',
         onPick: () => onAction(key, paper),
       };
     });

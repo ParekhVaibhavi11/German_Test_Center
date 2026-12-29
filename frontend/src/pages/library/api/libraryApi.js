@@ -32,6 +32,14 @@ export function archivePaper(paperId) {
   return mutate(`/library/${encodeURIComponent(paperId)}/archive`, 'POST');
 }
 
+export function unarchivePaper(paperId) {
+  return mutate(`/library/${encodeURIComponent(paperId)}/unarchive`, 'POST');
+}
+
+export function deletePaper(paperId) {
+  return mutate(`/library/${encodeURIComponent(paperId)}`, 'DELETE');
+}
+
 export function updatePaper(paperId, payload) {
   return mutate(`/library/${encodeURIComponent(paperId)}`, 'PATCH', payload);
 }

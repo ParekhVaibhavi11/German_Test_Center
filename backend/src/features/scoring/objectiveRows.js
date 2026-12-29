@@ -1,4 +1,5 @@
 import { acceptedAnswersFor, isCorrect, normalize } from './answerText.js';
+import { extractQuestionMeta } from './questionMeta.js';
 
 function formatStudentValue(val) {
   if (Array.isArray(val)) return val.join(', ');
@@ -22,11 +23,13 @@ export function objectiveRows(test, answers = {}) {
   const answerKey = test?.answerKey || {};
   const wordSearchConfig = test?.wordSearchConfig || null;
   const wordSearchQ = wordSearchConfig?.question != null ? String(wordSearchConfig.question) : null;
+  const questionMeta = extractQuestionMeta(test);
   const keys = Object.keys(answerKey).sort((a, b) => Number(a) - Number(b));
 
   return keys.map((q) => {
     const entry = answerKey[q];
     const rawStudent = answers?.[q];
+    const meta = questionMeta[q] || { questionText: '', section: '' };
 
     if (wordSearchQ && q === wordSearchQ) {
       const accepted = (wordSearchConfig.acceptedAnswers || acceptedAnswersFor(entry)).map(normalize).filter(Boolean);
@@ -42,6 +45,8 @@ export function objectiveRows(test, answers = {}) {
         : 0;
       return {
         q,
+        questionText: meta.questionText,
+        section: meta.section,
         student: formatStudentValue(rawStudent),
         correct: (wordSearchConfig.acceptedAnswers || []).join(', '),
         ok: uniqueHits > 0 && marksObtained >= maxMarks,
@@ -58,6 +63,8 @@ export function objectiveRows(test, answers = {}) {
       const ok = actual.length === expected.length && expected.every((val, idx) => val === actual[idx]);
       return {
         q,
+        questionText: meta.questionText,
+        section: meta.section,
         student: formatStudentValue(rawStudent),
         correct: formatCorrectValue(entry),
         ok,
@@ -81,6 +88,8 @@ export function objectiveRows(test, answers = {}) {
       const marksObtained = parts.length > 0 ? (matched / parts.length) * maxMarks : 0;
       return {
         q,
+        questionText: meta.questionText,
+        section: meta.section,
         student: formatStudentValue(rawStudent),
         correct: formatCorrectValue(entry),
         ok: parts.length > 0 && matched === parts.length,
@@ -94,6 +103,8 @@ export function objectiveRows(test, answers = {}) {
     const ok = isCorrect(rawStudent, accepted);
     return {
       q,
+      questionText: meta.questionText,
+      section: meta.section,
       student: formatStudentValue(rawStudent),
       correct: formatCorrectValue(entry),
       ok,

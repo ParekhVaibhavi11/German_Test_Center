@@ -1,5 +1,9 @@
 # Exam System — BFF German CBT
 
+## Manual worksheet responses · 2026-12-29
+
+The [Phase 1 worksheets](PHASE_1_WORKSHEETS.md) use structuredWriting tasks with autoEvaluate disabled. Each item retains its original number in part1. Staff assign a score to each task using its marks. Grammar excludes these IDs. Existing Grammar time stays fixed and Writing gains one minute per transferred response with a minimum of five additional minutes per affected paper.
+
 ## Module 5 · Server authority
 
 A private JSON snapshot fixes the module sequence, questions, keys and corrections for each attempt. The last required receipt triggers pending_review. Staff assess writing separately. Media references remain links to current files.
@@ -8,7 +12,11 @@ Students see exam solutions after the session ends and no active or upcoming ass
 
 ## Module 4 paper contract - 2026-12-28
 
-Use config.testId when supplied for the catalog identity, otherwise config.id.
+Check config.paperId against the permanent paper_uid when present. A versioned
+catalog row keeps that UID. Older packages use config.testId or config.id.
+For explicit worksheet publication use --publish --include-worksheets with
+scripts/db/seedTests.js from the backend directory and specify --source data/tests
+to publish the installed packages. Without the worksheet flag new worksheets stay drafts.
 Preserve legacy id values for existing content. Config durations must agree with
 module durationMinutes. The existing runner minutes were retained in 22 reconciliations.
 Only declared modules count. An undeclared empty grammar folder is a placeholder.
@@ -44,7 +52,7 @@ Synthetic browser checks also verify reading answer selection, flagging, reset c
 1. Admin uploads ZIP package via `POST /api/admin/upload-test`.
 2. Paper created in `draft` status.
 3. Admin/Teacher validates (`POST /api/library/:id/validate`) and can edit modules/questions (`PUT /api/library/:id/questions/:module/:questionId`, `PUT /api/library/:id/sections/:module`).
-4. Publish (`POST /api/library/:id/publish`), unpublish (`POST /api/library/:id/unpublish`), or archive (`POST /api/library/:id/archive`).
+4. Publish from `draft` or `archived` (`POST /api/library/:id/publish`), unpublish to `draft` (`POST /api/library/:id/unpublish`), archive (`POST /api/library/:id/archive`), unarchive to `draft` (`POST /api/library/:id/unarchive`), or permanently delete `draft`/`archived` papers with no exam history (`DELETE /api/library/:id`, admin only).
 5. Post-publish fixes stored non-destructively in `question_corrections` (`PUT`/`DELETE /api/library/:id/corrections/:module/:questionId`).
 
 ## Supported Modules & Exam Flow

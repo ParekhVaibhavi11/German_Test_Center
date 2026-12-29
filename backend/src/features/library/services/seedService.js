@@ -230,7 +230,8 @@ export async function validateScoringAndModuleOrder(pkg) {
     }
   }
 
-  const pkgValidation = await validatePackage(pkg.pkgDir, pkg.config.testId ?? pkg.config.id ?? pkg.folderName);
+  const pkgValidation = await validatePackage(pkg.pkgDir, pkg.config.testId ?? pkg.config.id ?? pkg.folderName,
+    slugifyId(pkg.config.paperId ?? pkg.folderName));
   if (!pkgValidation.passed) {
     for (const err of pkgValidation.errors) {
       if (!errors.includes(err)) errors.push(err);
@@ -473,6 +474,7 @@ export async function runControlledSeed(
     targetRoot = TESTS_ROOT,
     dryRun = false,
     publish = true,
+    includeWorksheets = false,
     limit = null,
     filter = null,
   } = {}
@@ -578,7 +580,7 @@ export async function runControlledSeed(
       report.summary.passed++;
 
       const isWorksheet = ['worksheet', 'b1-worksheet'].includes(cfgRes.metadata.categorySlug);
-      const shouldPublish = publish && !isWorksheet;
+      const shouldPublish = publish && (!isWorksheet || includeWorksheets);
 
       if (dryRun) {
         report.results.push({

@@ -61,14 +61,16 @@ export default function PerformanceBrowse({
     term: debouncedTerm,
     clear: clearTerm,
   } = useDebouncedSearch();
-  const [data, setData] = useState([]);
+  const [dataState, setDataState] = useState({ scope: null, rows: [] });
   const [loading, setLoading] = useState(role !== 'student');
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
+  const currentScope = batch ? `students:${batch.id}` : 'batches';
 
   useEffect(() => {
     if (role === 'student' || student) return undefined;
     const controller = new AbortController();
+    const effectScope = currentScope;
     setLoading(true);
     setError('');
     const run = async () => {
@@ -116,7 +118,7 @@ export default function PerformanceBrowse({
 
     run()
       .then((rows) => {
-        if (!controller.signal.aborted) setData(rows);
+        if (!controller.signal.aborted) setDataState({ scope: effectScope, rows });
       })
       .catch((err) => {
         if (!isAbortError(err) && !controller.signal.aborted) {
@@ -128,11 +130,13 @@ export default function PerformanceBrowse({
       });
 
     return () => controller.abort();
-  }, [role, student, batch?.id, debouncedTerm, includePracticeStats, reloadToken]);
+  }, [role, student, batch?.id, currentScope, debouncedTerm, includePracticeStats, reloadToken]);
 
+  const scopeMatches = dataState.scope === currentScope;
+  const scopedData = scopeMatches ? dataState.rows : [];
   const resource = {
-    data,
-    loading,
+    data: scopedData,
+    loading: loading || !scopeMatches,
     error,
     reload: () => setReloadToken((n) => n + 1),
   };
@@ -155,8 +159,8 @@ export default function PerformanceBrowse({
   };
   const rows =
     !batch || role === 'teacher'
-      ? data
-      : data.filter((row) =>
+      ? scopedData
+      : scopedData.filter((row) =>
           matchesAnyGermanSearch(
             [row.batch?.name, row.user?.name, row.user?.email, row.user?.username],
             term

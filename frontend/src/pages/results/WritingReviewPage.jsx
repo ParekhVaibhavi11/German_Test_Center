@@ -78,11 +78,17 @@ function buildQuestionItems(item, writingTest) {
         });
       } else {
         const tId = task.id || `q${qNum}`;
-        const text = String(
-          letters[tId] ?? (freeTextIndex === 0 ? rawAnswers.part2 : '') ?? ''
-        ).trim();
-        freeTextIndex += 1;
-        const defaultMax = writingTest?.manualReview?.maxMarks || 10;
+        const structured = task.type === 'structuredWriting' && Array.isArray(task.items);
+        const text = structured
+          ? task.items
+              .map(({ q, prompt }) => {
+                const answer = String(part1[q] ?? '').trim();
+                return `${q}. ${prompt || ''}\n${answer || '—'}`;
+              })
+              .join('\n\n')
+          : String(letters[tId] ?? (freeTextIndex === 0 ? rawAnswers.part2 : '') ?? '').trim();
+        if (!structured) freeTextIndex += 1;
+        const defaultMax = task.marks || writingTest?.manualReview?.maxMarks || 10;
         items.push({
           id: tId,
           qLabel: `Q.${qNum}`,

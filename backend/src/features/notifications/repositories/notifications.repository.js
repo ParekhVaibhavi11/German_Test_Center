@@ -10,9 +10,11 @@ export async function listSentNotifications(userId, role) {
             n.title,
             n.message,
             n.target_role,
+            n.target_roles,
             n.severity,
             n.category,
             n.requires_confirmation,
+            n.expires_at,
             n.created_by,
             n.created_at,
             u.name AS sender_name,
@@ -35,10 +37,12 @@ export async function listNotificationsForUser(userId, role) {
             n.title,
             n.message,
             n.target_role,
+            n.target_roles,
             n.target_user_id,
             n.severity,
             n.category,
             n.requires_confirmation,
+            n.expires_at,
             n.created_by,
             n.created_at,
             u.name AS sender_name,
@@ -52,8 +56,9 @@ export async function listNotificationsForUser(userId, role) {
       AND nr.user_id = $1
      WHERE (
          n.target_user_id = $1
-         OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
+         OR (n.target_user_id IS NULL AND $2 = ANY(n.target_roles))
        )
+       AND (n.expires_at IS NULL OR n.expires_at > NOW())
        AND nr.dismissed_at IS NULL
      ORDER BY n.created_at DESC
      LIMIT 50`,
@@ -66,16 +71,28 @@ export async function createNotification({
   title,
   message,
   targetRole,
+  targetRoles,
   severity = 'info',
   category = null,
   requiresConfirmation = false,
+  expiresAt = null,
   createdBy,
 }) {
   const { rows } = await pool.query(
-    `INSERT INTO notifications (title, message, target_role, severity, category, requires_confirmation, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
-     RETURNING id, title, message, target_role, severity, category, requires_confirmation, created_by, created_at`,
-    [title, message, targetRole, severity, category || null, Boolean(requiresConfirmation), createdBy]
+    `INSERT INTO notifications (title, message, target_role, target_roles, severity, category, requires_confirmation, expires_at, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING id, title, message, target_role, target_roles, severity, category, requires_confirmation, expires_at, created_by, created_at`,
+    [
+      title,
+      message,
+      targetRole,
+      targetRoles,
+      severity,
+      category || null,
+      Boolean(requiresConfirmation),
+      expiresAt || null,
+      createdBy,
+    ]
   );
   return rows[0];
 }
@@ -100,8 +117,11 @@ export async function markAllNotificationsRead(userId, role) {
     `INSERT INTO notification_reads (notification_id, user_id, read_at)
      SELECT n.id, $1, NOW()
      FROM notifications n
-     WHERE n.target_user_id = $1
-        OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
+     WHERE (
+         n.target_user_id = $1
+         OR (n.target_user_id IS NULL AND $2 = ANY(n.target_roles))
+       )
+       AND (n.expires_at IS NULL OR n.expires_at > NOW())
      ON CONFLICT (notification_id, user_id)
      DO UPDATE SET read_at = COALESCE(notification_reads.read_at, NOW())`,
     [userId, role]
@@ -123,8 +143,11 @@ export async function dismissAllNotifications(userId, role) {
     `INSERT INTO notification_reads (notification_id, user_id, dismissed_at)
      SELECT n.id, $1, NOW()
      FROM notifications n
-     WHERE n.target_user_id = $1
-        OR (n.target_user_id IS NULL AND n.target_role IN ($2, 'all'))
+     WHERE (
+         n.target_user_id = $1
+         OR (n.target_user_id IS NULL AND $2 = ANY(n.target_roles))
+       )
+       AND (n.expires_at IS NULL OR n.created_by = $1)
      ON CONFLICT (notification_id, user_id)
      DO UPDATE SET dismissed_at = COALESCE(notification_reads.dismissed_at, NOW())`,
     [userId, role]

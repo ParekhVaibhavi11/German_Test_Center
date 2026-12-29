@@ -864,3 +864,11 @@ export async function gradeAttemptSpeaking({
   );
   return rows[0] || null;
 }
+
+export async function findPaperById(paperId) {
+  const { rows } = await pool.query(
+    'SELECT id, name, level, status FROM test_papers WHERE id = $1',
+    [paperId]
+  );
+  return rows[0] || null;
+}

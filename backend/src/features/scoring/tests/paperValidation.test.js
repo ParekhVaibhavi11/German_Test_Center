@@ -19,8 +19,18 @@ async function fixture(t) {
     { type: 'sentenceGaps', sentences: [{ segments: [{ q: 1 }, { text: ' ist ' }, { q: 2 }] }] },
   ] }] });
   await put('reading/answers.json', { answers: { 1: 'Es', 2: 'warm' } });
-  return { put, validate: () => validatePackage(dir, 'sample') };
+  return { put, validate: (id = 'sample', uid) => validatePackage(dir, id, uid) };
 }
+
+test('publication checks permanent paper identity across display names and versions', async t => {
+  const { put, validate } = await fixture(t);
+  await put('config.json', {
+    id: 'Unit 1', testId: 'A1-unit 1', paperId: 'a1-unit-1', sections: ['reading'],
+  });
+  assert.equal((await validate('a1-unit-1')).passed, true);
+  assert.equal((await validate('a1-unit-1-v2', 'a1-unit-1')).passed, true);
+  assert.equal((await validate('a1-unit-2')).passed, false);
+});
 
 test('staged paper uses the catalog alias and counts declared nested slots only', async t => {
   const { validate } = await fixture(t);

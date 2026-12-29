@@ -1,6 +1,24 @@
 import { NotFoundError, ForbiddenError } from '../../../core/errors/AppError.js';
 import * as repo from '../repositories/notifications.repository.js';
 
+function normalizeTargetAudience(targetRole, targetRoles) {
+  if (Array.isArray(targetRoles) && targetRoles.length > 0) {
+    const unique = [...new Set(targetRoles)];
+    const legacyRole =
+      unique.length === 1 && (unique[0] === 'student' || unique[0] === 'teacher')
+        ? unique[0]
+        : 'all';
+    return { targetRole: legacyRole, targetRoles: unique };
+  }
+  if (targetRole === 'student') {
+    return { targetRole: 'student', targetRoles: ['student'] };
+  }
+  if (targetRole === 'teacher') {
+    return { targetRole: 'teacher', targetRoles: ['teacher'] };
+  }
+  return { targetRole: 'all', targetRoles: ['admin', 'teacher', 'student'] };
+}
+
 function assertCanAccessNotification(actor, notification) {
   if (!notification) {
     throw new NotFoundError('Notification not found');
@@ -12,7 +30,12 @@ function assertCanAccessNotification(actor, notification) {
     }
     return;
   }
-  if (notification.target_role !== 'all' && notification.target_role !== actor.role) {
+  const roles = Array.isArray(notification.target_roles) && notification.target_roles.length > 0
+    ? notification.target_roles
+    : notification.target_role === 'all'
+      ? ['admin', 'teacher', 'student']
+      : [notification.target_role];
+  if (!roles.includes(actor.role)) {
     throw new ForbiddenError('Not authorized for this notification');
   }
 }
@@ -27,14 +50,20 @@ export async function getNotificationsForActor(user) {
   return { notifications, unreadCount, sent };
 }
 
-export async function sendNotification(actor, { title, message, targetRole, severity, category, requiresConfirmation }) {
+export async function sendNotification(
+  actor,
+  { title, message, targetRole, targetRoles, severity, category, requiresConfirmation, expiresAt }
+) {
+  const audience = normalizeTargetAudience(targetRole, targetRoles);
   return repo.createNotification({
     title,
     message,
-    targetRole,
+    targetRole: audience.targetRole,
+    targetRoles: audience.targetRoles,
     severity,
     category,
     requiresConfirmation,
+    expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
     createdBy: actor.id,
   });
 }
@@ -50,12 +79,21 @@ export async function markAllRead(actor) {
 }
 
 export async function dismissOne(actor, notificationId) {
+  if (actor.role === 'student') {
+    throw new ForbiddenError('Students cannot dismiss or clear notifications');
+  }
   const notification = await repo.findNotificationById(notificationId);
   assertCanAccessNotification(actor, notification);
+  if (notification.expires_at && notification.created_by !== actor.id) {
+    throw new ForbiddenError('Notifications with an expiry date cannot be cleared except by the sender');
+  }
   await repo.dismissNotification(notificationId, actor.id);
 }
 
 export async function dismissAll(actor) {
+  if (actor.role === 'student') {
+    throw new ForbiddenError('Students cannot dismiss or clear notifications');
+  }
   await repo.dismissAllNotifications(actor.id, actor.role);
 }
 
@@ -69,6 +107,9 @@ export async function removeNotification(actor, notificationId) {
   const notification = await repo.findNotificationById(notificationId);
   if (!notification) {
     throw new NotFoundError('Notification not found');
+  }
+  if (notification.expires_at && notification.created_by !== actor.id) {
+    throw new ForbiddenError('Only the sender can delete a notification that has an expiry date');
   }
   if (actor.role !== 'admin' && notification.created_by !== actor.id) {
     throw new ForbiddenError('Not authorized to delete this announcement');

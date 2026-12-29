@@ -20,6 +20,7 @@ function parseArgs(argv) {
     if (arg === '--dry-run' || arg === '--validate-only') opts.dryRun = true;
     else if (arg === '--no-publish') opts.publish = false;
     else if (arg === '--publish') opts.publish = true;
+    else if (arg === '--include-worksheets') opts.includeWorksheets = true;
     else if (arg === '--source' && argv[i + 1]) opts.sourceRoot = path.resolve(argv[++i]);
     else if (arg === '--limit' && argv[i + 1]) opts.limit = Number(argv[++i]);
     else if (arg === '--filter' && argv[i + 1]) opts.filter = argv[++i];
@@ -36,6 +37,7 @@ async function main() {
       targetRoot: TESTS_ROOT,
       dryRun: opts.dryRun,
       publish: opts.publish,
+      includeWorksheets: opts.includeWorksheets,
       limit: opts.limit,
       filter: opts.filter,
     });

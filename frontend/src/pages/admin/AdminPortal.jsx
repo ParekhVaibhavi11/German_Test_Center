@@ -58,7 +58,7 @@ export default function AdminPortal({
         />
       ) : null}
       {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
-      {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} />}
+      {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} canDelete />}
       {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}
       {section === 'results' && <ResultsOverviewView key={`results-${refreshKey}`} role="admin" />}
       {section === 'analysis' && <AnalysisReportView key={`analysis-${refreshKey}`} role="admin" focus={performanceFocus} />}

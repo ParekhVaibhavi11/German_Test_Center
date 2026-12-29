@@ -222,8 +222,8 @@ export default function CreateUserModal({
             </div>
 
             <div className="cu-section">
-              <div className="cu-section-title">Role &amp; Access</div>
-              <div className="cu-grid">
+              <div className="cu-section-title">Account &amp; Access</div>
+              <div className="cu-grid cu-grid--3">
                 {!isTeacher && (
                   <>
                     <div className="cu-field">
@@ -302,14 +302,8 @@ export default function CreateUserModal({
                     onChange={(e) => setForm({ ...form, qualification: e.target.value })}
                   />
                 </div>
-              </div>
-            </div>
-
-            <div className="cu-section">
-              <div className="cu-section-title">Credentials</div>
-              <div className="cu-grid">
-                <div className="cu-field cu-field-full">
-                  <label className="cu-label is-required">Password (min 8 characters)</label>
+                <div className="cu-field cu-field-span-2">
+                  <label className="cu-label is-required">Password (min 8 chars)</label>
                   <input
                     className="cu-input"
                     type="password"

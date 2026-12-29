@@ -261,3 +261,27 @@
   border-radius: 3px;
   display: inline-block;
 }
+
+.perf-print-only {
+  display: none;
+}
+
+.perf-print-module-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+@media print {
+  .perf-screen-only {
+    display: none !important;
+  }
+
+  .perf-print-only {
+    display: block !important;
+  }
+
+  .perf-print-section {
+    break-inside: avoid-page;
+  }
+}

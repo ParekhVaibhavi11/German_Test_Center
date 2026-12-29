@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pool } from '../../../core/config/db.js';
+import { pool, withTransaction } from '../../../core/config/db.js';
 import { TESTS_ROOT, computePackageHash, resolvePaperDir, updatePackageDurations, validatePackage } from '../services/packageUtils.js';
 import * as library from '../services/library.service.js';
 import { NotFoundError } from '../../../core/errors/AppError.js';
@@ -133,10 +133,11 @@ export async function updatePaperDurations(req, res) {
 export async function validatePaper(req, res) {
   try {
     const { id } = req.params;
-    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
-    const validation = await validatePackage(dirPath, id);
+    const validation = await validatePackage(dirPath, id, existing[0].paper_uid);
+    if (existing[0].status !== 'draft') return res.json({ paper: existing[0], validation });
     const { rows } = await pool.query(
       `UPDATE test_papers SET validation = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
       [JSON.stringify(validation), id]
@@ -151,13 +152,18 @@ export async function validatePaper(req, res) {
 export async function publishPaper(req, res) {
   try {
     const { id } = req.params;
-    const { rows: existing } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
+    const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
-    const validation = await validatePackage(dirPath, id);
+    const validation = await validatePackage(dirPath, id, existing[0].paper_uid);
     if (!validation.passed) {
-      return res.status(400).json({ error: 'Package validation failed', validation });
+      const reason = validation.errors?.[0];
+      return res.status(400).json({
+        error: reason ? `Package validation failed: ${reason}` : 'Package validation failed',
+        validation,
+      });
     }
+    if (existing[0].status === 'published') return res.json({ paper: existing[0] });
     const packageHash = await computePackageHash(dirPath);
     const { rows } = await pool.query(
       `UPDATE test_papers
@@ -180,19 +186,118 @@ export async function publishPaper(req, res) {
 export async function unpublishPaper(req, res) {
   try {
     const { id } = req.params;
-    const { rows: existing } = await pool.query('SELECT id, status FROM test_papers WHERE id = $1', [id]);
+    const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Test paper not found' });
     }
-    if (existing[0].status !== 'draft') {
-      return res.status(409).json({
-        error: 'Published and archived papers cannot be reverted to draft. Archive and create a new version instead.',
-      });
+    if (existing[0].status === 'draft') {
+      return res.json({ paper: existing[0] });
     }
-    return res.json({ paper: existing[0] });
+    const { rows } = await pool.query(
+      `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id]
+    );
+    return res.json({ paper: rows[0] });
   } catch (err) {
     console.error('Unpublish paper error:', err);
     return res.status(500).json({ error: 'Failed to unpublish test paper' });
+  }
+}
+
+export async function unarchivePaper(req, res) {
+  try {
+    const { id } = req.params;
+    const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'Test paper not found' });
+    }
+    if (existing[0].status === 'published') {
+      return res.status(409).json({ error: 'Published papers must be unpublished rather than unarchived.' });
+    }
+    if (existing[0].status === 'draft') {
+      return res.json({ paper: existing[0] });
+    }
+    const { rows } = await pool.query(
+      `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id]
+    );
+    return res.json({ paper: rows[0] });
+  } catch (err) {
+    console.error('Unarchive paper error:', err);
+    return res.status(500).json({ error: 'Failed to unarchive test paper' });
+  }
+}
+
+async function deletePaperRecord(id) {
+  const outcome = await withTransaction(async (client) => {
+    const { rows: existing } = await client.query('SELECT * FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) {
+      return { statusCode: 404, error: 'Test paper not found' };
+    }
+    const paper = existing[0];
+    if (paper.status === 'published') {
+      return {
+        statusCode: 409,
+        name: paper.name,
+        error: 'Published papers cannot be deleted directly. Unpublish or archive it first.',
+      };
+    }
+
+    const { rows: sessionRows } = await client.query(
+      'SELECT COUNT(*)::int AS count FROM exam_sessions WHERE paper_id = $1',
+      [id]
+    );
+    const { rows: attemptRows } = await client.query(
+      'SELECT COUNT(*)::int AS count FROM attempts WHERE paper_id = $1',
+      [id]
+    );
+    const sessionCount = sessionRows[0]?.count || 0;
+    const attemptCount = attemptRows[0]?.count || 0;
+    if (sessionCount > 0 || attemptCount > 0) {
+      return {
+        statusCode: 409,
+        name: paper.name,
+        error: `Cannot permanently delete: used in ${sessionCount} exam session(s) and ${attemptCount} student attempt(s). Keep it archived instead.`,
+      };
+    }
+
+    await client.query('DELETE FROM test_papers WHERE id = $1', [id]);
+    const { rows: remainingRefs } = await client.query(
+      'SELECT COUNT(*)::int AS count FROM test_papers WHERE paper_uid = $1',
+      [paper.paper_uid || id]
+    );
+    return {
+      deleted: true,
+      paper,
+      canRemoveDir: (remainingRefs[0]?.count || 0) === 0,
+    };
+  });
+
+  if (outcome.deleted && outcome.canRemoveDir) {
+    try {
+      const dirPath = await resolvePaperDir(id, outcome.paper.name || '');
+      const normalizedRoot = path.resolve(TESTS_ROOT);
+      const normalizedDir = path.resolve(dirPath);
+      if (normalizedDir.startsWith(normalizedRoot + path.sep) && path.basename(normalizedDir) === id) {
+        await fs.rm(normalizedDir, { recursive: true, force: true });
+      }
+    } catch {
+      // ignore disk cleanup errors after DB deletion
+    }
+  }
+  return outcome;
+}
+
+export async function deletePaper(req, res) {
+  try {
+    const result = await deletePaperRecord(req.params.id);
+    if (!result.deleted) {
+      return res.status(result.statusCode || 400).json({ error: result.error });
+    }
+    return res.json({ deleted: true, id: req.params.id });
+  } catch (err) {
+    console.error('Delete paper error:', err);
+    return res.status(500).json({ error: 'Failed to permanently delete test paper' });
   }
 }
 
@@ -279,8 +384,11 @@ export async function bulkLibraryAction(req, res) {
     if (!Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({ error: 'Select at least one test paper' });
     }
-    if (!['publish', 'unpublish', 'archive', 'update_durations'].includes(action)) {
+    if (!['publish', 'unpublish', 'archive', 'unarchive', 'delete', 'update_durations'].includes(action)) {
       return res.status(400).json({ error: 'Invalid bulk action' });
+    }
+    if (action === 'delete' && req.user?.role !== 'admin') {
+      return res.status(403).json({ error: 'Only admins can permanently delete test papers' });
     }
     if (action === 'update_durations' && (!durations || typeof durations !== 'object')) {
       return res.status(400).json({ error: 'durations object is required' });
@@ -291,19 +399,41 @@ export async function bulkLibraryAction(req, res) {
     const failed = [];
 
     for (const id of uniqueIds) {
+      let paperName = '';
       try {
-        const { rows: existing } = await pool.query('SELECT id, name, status FROM test_papers WHERE id = $1', [id]);
+        if (action === 'delete') {
+          const del = await deletePaperRecord(id);
+          if (!del.deleted) {
+            failed.push({ id, name: del.name || undefined, error: del.error });
+          } else {
+            succeeded.push(del.paper);
+          }
+          continue;
+        }
+
+        const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
         if (existing.length === 0) {
           failed.push({ id, error: 'Test paper not found' });
           continue;
         }
         const paper = existing[0];
+        paperName = paper.name || '';
 
         if (action === 'publish') {
           const dirPath = await resolvePaperDir(id, paper.name || '');
-          const validation = await validatePackage(dirPath, id);
+          const validation = await validatePackage(dirPath, id, paper.paper_uid);
           if (!validation.passed) {
-            failed.push({ id, name: paper.name, error: 'Package validation failed' });
+            const reason = validation.errors?.[0];
+            failed.push({
+              id,
+              name: paper.name,
+              error: reason ? `Package validation failed: ${reason}` : 'Package validation failed',
+              validation,
+            });
+            continue;
+          }
+          if (paper.status === 'published') {
+            succeeded.push(paper);
             continue;
           }
           const packageHash = await computePackageHash(dirPath);
@@ -316,11 +446,33 @@ export async function bulkLibraryAction(req, res) {
           );
           succeeded.push(rows[0]);
         } else if (action === 'unpublish') {
-          if (paper.status !== 'draft') {
-            failed.push({ id, error: 'Published and archived papers cannot be reverted to draft' });
+          if (paper.status === 'draft') {
+            succeeded.push(paper);
             continue;
           }
-          succeeded.push(paper);
+          const { rows } = await pool.query(
+            `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
+            [id]
+          );
+          succeeded.push(rows[0]);
+        } else if (action === 'unarchive') {
+          if (paper.status === 'published') {
+            failed.push({
+              id,
+              name: paper.name,
+              error: 'Published papers must be unpublished rather than unarchived.',
+            });
+            continue;
+          }
+          if (paper.status === 'draft') {
+            succeeded.push(paper);
+            continue;
+          }
+          const { rows } = await pool.query(
+            `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
+            [id]
+          );
+          succeeded.push(rows[0]);
         } else if (action === 'archive') {
           const { rows } = await pool.query(
             `UPDATE test_papers SET status = 'archived', updated_at = NOW() WHERE id = $1 RETURNING *`,
@@ -329,7 +481,7 @@ export async function bulkLibraryAction(req, res) {
           succeeded.push(rows[0]);
         } else if (action === 'update_durations') {
           if (paper.status !== 'draft') {
-            failed.push({ id, error: 'Only draft papers can have durations edited' });
+            failed.push({ id, name: paper.name, error: 'Only draft papers can have durations edited' });
             continue;
           }
           const dirPath = await resolvePaperDir(id, paper.name || '');
@@ -341,7 +493,7 @@ export async function bulkLibraryAction(req, res) {
           succeeded.push(rows[0]);
         }
       } catch (itemErr) {
-        failed.push({ id, error: itemErr.message || 'Action failed' });
+        failed.push({ id, name: paperName || undefined, error: itemErr.message || 'Action failed' });
       }
     }
 

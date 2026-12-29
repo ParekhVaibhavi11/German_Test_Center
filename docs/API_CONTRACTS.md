@@ -86,7 +86,7 @@ Auth, admin, teacher, student, session, attempt, notification and library JSON r
 - `GET /api/library/categories` returns categories, optionally filtered by level.
 - `GET /api/library` returns papers with detected modules and status counts. Student lists include `allowedLevels`. No eligible levels yields an empty list without counts.
 - `GET /api/library/:id/bundle` returns the paper, config, available modules, module data and answers, and corrections. Students need a published paper at an eligible level or student membership in a batch with an active, non-cancelled session for that paper. A supported individual level takes precedence over active batch levels.
-- `POST /api/library/bulk-action` *(admin, teacher)* — executes bulk `publish`, `unpublish`, `archive`, or `update_durations` across selected paper IDs, returning `{ succeeded, failed, summary }`
+- `POST /api/library/bulk-action` *(admin, teacher)* — executes bulk `publish`, `unpublish`, `archive`, `unarchive`, `delete` *(admin only)*, or `update_durations` across selected paper IDs, returning `{ succeeded, failed, summary }`
 - `GET /api/library/:id/details` *(admin, teacher)* — Returns paper metadata, corrections, and module `durations` read from package JSONs.
 - `PATCH /api/library/:id` *(admin, teacher)*
 - `PATCH /api/library/:id/durations` *(admin, teacher)* — Updates `config.json` (`durations`) and each module's `durationMinutes` JSON on disk.
@@ -94,6 +94,8 @@ Auth, admin, teacher, student, session, attempt, notification and library JSON r
 - `POST /api/library/:id/publish` *(admin, teacher)*
 - `POST /api/library/:id/unpublish` *(admin, teacher)*
 - `POST /api/library/:id/archive` *(admin, teacher)*
+- `POST /api/library/:id/unarchive` *(admin, teacher)* — moves an archived paper back to `draft`
+- `DELETE /api/library/:id` *(admin)* — permanently deletes a `draft` or `archived` paper with no `exam_sessions` or `attempts` history
 - `GET /api/library/:id/questions/:module` *(admin, teacher)*
 - `PUT /api/library/:id/questions/:module/:questionId` *(admin, teacher)*
 - `GET /api/library/:id/bundle/:module` *(admin, teacher)*

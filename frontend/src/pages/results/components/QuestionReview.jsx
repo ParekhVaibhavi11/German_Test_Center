@@ -1,7 +1,35 @@
 import React from 'react';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, MinusCircle, XCircle } from 'lucide-react';
 
-export function ObjectiveQuestionReview({ rows = [] }) {
+function renderResultBadge(ok, hasAnswer) {
+  if (typeof ok !== 'boolean') {
+    return <span style={{ color: 'var(--dark-muted, #94a3b8)', fontSize: 12 }}>Recorded</span>;
+  }
+  if (ok) {
+    return (
+      <span className="perf-q-mark is-right">
+        <CheckCircle2 size={14} />
+        Correct
+      </span>
+    );
+  }
+  if (!hasAnswer) {
+    return (
+      <span className="perf-q-mark is-empty">
+        <MinusCircle size={14} />
+        Empty
+      </span>
+    );
+  }
+  return (
+    <span className="perf-q-mark is-wrong">
+      <XCircle size={14} />
+      Wrong
+    </span>
+  );
+}
+
+export function ObjectiveQuestionReview({ rows = [], printMode = false }) {
   if (!rows.length) {
     return (
       <div className="perf-section">
@@ -19,9 +47,9 @@ export function ObjectiveQuestionReview({ rows = [] }) {
         <div>Correct answer</div>
         <div>Result</div>
       </div>
-      <div className="perf-q-scroll">
+      <div className={printMode ? '' : 'perf-q-scroll'}>
         {rows.map((row, index) => {
-          const answer = row.student && String(row.student).trim() !== '' ? row.student : '';
+          const answer = row.student && String(row.student).trim() !== '' ? String(row.student) : '';
           return (
             <div className="perf-q" key={`${row.q ?? index}`}>
               <div className="perf-q-num">{row.q ?? index + 1}</div>
@@ -32,16 +60,7 @@ export function ObjectiveQuestionReview({ rows = [] }) {
                 {answer || 'No answer'}
               </div>
               <div className="perf-q-correct">{row.correct || '—'}</div>
-              <div>
-                {typeof row.ok === 'boolean' ? (
-                  <span className={`perf-q-mark ${row.ok ? 'is-right' : 'is-wrong'}`}>
-                    {row.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                    {row.ok ? 'Correct' : 'Wrong'}
-                  </span>
-                ) : (
-                  <span style={{ color: 'var(--dark-muted, #94a3b8)', fontSize: 12 }}>Recorded</span>
-                )}
-              </div>
+              <div>{renderResultBadge(row.ok, Boolean(answer))}</div>
             </div>
           );
         })}
@@ -90,18 +109,7 @@ export function WritingQuestionReview({
                   {row.given || 'No answer'}
                 </div>
                 <div className="perf-q-correct">{row.correct || '—'}</div>
-                <div>
-                  {typeof row.ok === 'boolean' ? (
-                    <span className={`perf-q-mark ${row.ok ? 'is-right' : 'is-wrong'}`}>
-                      {row.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                      {row.ok ? 'Correct' : 'Wrong'}
-                    </span>
-                  ) : (
-                    <span style={{ color: 'var(--dark-muted, #94a3b8)', fontSize: 12 }}>
-                      Recorded
-                    </span>
-                  )}
-                </div>
+                <div>{renderResultBadge(row.ok, Boolean(row.given && String(row.given).trim() !== ''))}</div>
               </div>
             ))}
           </div>

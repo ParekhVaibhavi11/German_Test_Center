@@ -60,3 +60,37 @@ test('notificationIdParamSchema validates positive integer ids', () => {
   assert.equal(parsed.params.id, 42);
   assert.throws(() => notificationIdParamSchema.parse({ params: { id: 'abc' } }));
 });
+
+test('createNotificationSchema accepts multi-role targetRoles and future expiresAt', () => {
+  const future = new Date(Date.now() + 3600_000).toISOString();
+  const parsed = createNotificationSchema.parse({
+    body: {
+      title: 'Staff Update',
+      message: 'Meeting at 5 PM',
+      targetRoles: ['admin', 'teacher'],
+      expiresAt: future,
+    },
+  });
+  assert.deepEqual(parsed.body.targetRoles, ['admin', 'teacher']);
+  assert.equal(parsed.body.expiresAt, future);
+
+  assert.throws(() =>
+    createNotificationSchema.parse({
+      body: {
+        title: 'Bad',
+        message: 'Empty roles',
+        targetRoles: [],
+      },
+    })
+  );
+  assert.throws(() =>
+    createNotificationSchema.parse({
+      body: {
+        title: 'Expired',
+        message: 'Past expiry',
+        targetRoles: ['student'],
+        expiresAt: '2020-01-01T00:00:00.000Z',
+      },
+    })
+  );
+});

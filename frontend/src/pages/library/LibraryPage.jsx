@@ -1,17 +1,16 @@
 import * as libraryApi from './api/libraryApi.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   BookOpen,
   CheckCircle2,
   Clock,
-  Eye,
   Headphones,
-  Info,
   Languages,
   PenLine,
-  Pencil,
   RotateCcw,
+  Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
@@ -39,7 +38,7 @@ function Modal(props) {
   return <SharedModal {...props} portal />;
 }
 
-export default function TestLibraryView() {
+export default function TestLibraryView({ canDelete = false }) {
   const {
     papers,
     setPapers,
@@ -96,15 +95,12 @@ export default function TestLibraryView() {
   const [bulkTimingsOpen, setBulkTimingsOpen] = useState(false);
   const [bulkTimingsConfirmStep, setBulkTimingsConfirmStep] = useState(false);
   const [bulkDurations, setBulkDurations] = useState({});
-  const [bulkConfirmAction, setBulkConfirmAction] = useState(null); // 'publish' | 'unpublish' | 'archive'
+  const [bulkConfirmAction, setBulkConfirmAction] = useState(null); // 'publish' | 'unpublish' | 'archive' | 'unarchive' | 'delete'
   const [bulkSaving, setBulkSaving] = useState(false);
-  const [bulkNotice, setBulkNotice] = useState('');
-
-  useEffect(() => {
-    if (!bulkNotice) return undefined;
-    const t = setTimeout(() => setBulkNotice(''), 4000);
-    return () => clearTimeout(t);
-  }, [bulkNotice]);
+  const [bulkResult, setBulkResult] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingPaper, setDeletingPaper] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Details modal (no hash)
   const [detailsPaper, setDetailsPaper] = useState(null);
@@ -126,12 +122,22 @@ export default function TestLibraryView() {
   const [editAnswer, setEditAnswer] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
 
+  const visiblePapers = useMemo(
+    () => papers.filter((p) => p.level !== 'B1'),
+    [papers]
+  );
+
+  const visibleCategories = useMemo(
+    () => categories.filter((c) => c.level !== 'B1'),
+    [categories]
+  );
+
   const availableLevels = useMemo(() => {
     const set = new Set();
-    for (const c of categories) if (c.level) set.add(c.level);
-    for (const p of papers) if (p.level) set.add(p.level);
+    for (const c of visibleCategories) if (c.level) set.add(c.level);
+    for (const p of visiblePapers) if (p.level) set.add(p.level);
     return Array.from(set).sort();
-  }, [categories, papers]);
+  }, [visibleCategories, visiblePapers]);
 
   const loadCategories = async () => {
     try {
@@ -156,16 +162,16 @@ export default function TestLibraryView() {
     const page = Number(pagination.page || 1);
     const limit = Number(pagination.limit || pageSize);
     const from = total ? (page - 1) * limit + 1 : 0;
-    const to = total ? from + papers.length - 1 : 0;
+    const to = total ? from + visiblePapers.length - 1 : 0;
     return {
-      rows: papers,
+      rows: visiblePapers,
       page,
       pages: Number(pagination.totalPages || 1),
       total,
       from,
       to,
     };
-  }, [papers, pagination, pageSize]);
+  }, [visiblePapers, pagination, pageSize]);
 
   useEffect(() => {
     libraryRef.current?.closest('.portal-main')?.scrollTo({ top: 0 });
@@ -241,39 +247,68 @@ export default function TestLibraryView() {
     if (selectedIds.length === 0) return;
     setBulkSaving(true);
     setError('');
-    setBulkNotice('');
     try {
       const res = await libraryApi.bulkLibraryAction({ ids: selectedIds, action, ...extra });
       const okCount = res.summary?.succeeded ?? 0;
       const failCount = res.summary?.failed ?? 0;
-      const failDetails =
-        failCount > 0
-          ? ` (${failCount} skipped: ${res.failed
-              .map((f) => `${f.name || f.id}: ${f.error}`)
-              .slice(0, 2)
-              .join('; ')})`
-          : '';
       let summaryText = `Updated ${okCount} paper(s)`;
       if (action === 'publish') {
-        summaryText = `Published ${okCount} paper(s)`;
+        summaryText =
+          okCount === 0
+            ? 'No papers were published'
+            : `Published ${okCount} paper(s)`;
       } else if (action === 'unpublish') {
-        summaryText = `Unpublished ${okCount} paper(s) (moved to draft)`;
+        summaryText =
+          okCount === 0
+            ? 'No papers were unpublished'
+            : `Unpublished ${okCount} paper(s) (moved to draft)`;
+      } else if (action === 'unarchive') {
+        summaryText =
+          okCount === 0
+            ? 'No papers were unarchived'
+            : `Unarchived ${okCount} paper(s) (moved to draft)`;
       } else if (action === 'archive') {
-        summaryText = `Archived ${okCount} paper(s)`;
+        summaryText =
+          okCount === 0
+            ? 'No papers were archived'
+            : `Archived ${okCount} paper(s)`;
+      } else if (action === 'delete') {
+        summaryText =
+          okCount === 0
+            ? 'No papers were deleted'
+            : `Permanently deleted ${okCount} paper(s)`;
       } else if (action === 'update_durations') {
         const parts = Object.entries(extra.durations || {})
           .map(([m, mins]) => `${m.charAt(0).toUpperCase() + m.slice(1)}: ${mins}m`)
           .join(', ');
-        summaryText = `Updated timings (${parts}) for ${okCount} paper(s)`;
+        summaryText =
+          okCount === 0
+            ? 'No timings were updated'
+            : `Updated timings (${parts}) for ${okCount} paper(s)`;
       }
-      setBulkNotice(`${summaryText}${failDetails}`);
+      setBulkResult({
+        action,
+        okCount,
+        failCount,
+        summaryText,
+        failed: Array.isArray(res.failed) ? res.failed : [],
+      });
       setSelectedIds([]);
       setBulkTimingsOpen(false);
       setBulkTimingsConfirmStep(false);
       setBulkConfirmAction(null);
       await loadLibrary();
     } catch (err) {
-      setError(err.message || 'Bulk action failed');
+      setBulkResult({
+        action,
+        okCount: 0,
+        failCount: selectedIds.length,
+        summaryText: 'Bulk update failed',
+        failed: [{ id: 'request', name: 'Request error', error: err.message || 'Bulk action failed' }],
+      });
+      setBulkTimingsOpen(false);
+      setBulkTimingsConfirmStep(false);
+      setBulkConfirmAction(null);
     } finally {
       setBulkSaving(false);
     }
@@ -284,6 +319,7 @@ export default function TestLibraryView() {
     try {
       const res = await libraryApi.publishPaper(id);
       setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
+      await loadLibrary();
     } catch (err) {
       setError(err.message);
     }
@@ -294,6 +330,18 @@ export default function TestLibraryView() {
     try {
       const res = await libraryApi.unpublishPaper(id);
       setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
+      await loadLibrary();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleUnarchive = async (id) => {
+    setError('');
+    try {
+      const res = await libraryApi.unarchivePaper(id);
+      setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
+      await loadLibrary();
     } catch (err) {
       setError(err.message);
     }
@@ -304,8 +352,26 @@ export default function TestLibraryView() {
     try {
       const res = await libraryApi.archivePaper(id);
       setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
+      await loadLibrary();
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingPaper(true);
+    setDeleteError('');
+    try {
+      await libraryApi.deletePaper(deleteTarget.id);
+      const deletedId = deleteTarget.id;
+      setDeleteTarget(null);
+      setSelectedIds((prev) => prev.filter((id) => id !== deletedId));
+      await loadLibrary();
+    } catch (err) {
+      setDeleteError(err.message || 'Failed to delete test paper');
+    } finally {
+      setDeletingPaper(false);
     }
   };
 
@@ -365,7 +431,6 @@ export default function TestLibraryView() {
       }
       setTimingsPaper(null);
       setTimingsConfirmStep(false);
-      setBulkNotice(`Updated test "${editMeta.name.trim()}".`);
       loadLibrary();
     } catch (err) {
       setError(err.message);
@@ -554,7 +619,12 @@ export default function TestLibraryView() {
         timings: () => openTimingsModal(paper),
         publish: () => handlePublish(paper.id),
         unpublish: () => handleUnpublish(paper.id),
+        unarchive: () => handleUnarchive(paper.id),
         archive: () => handleArchive(paper.id),
+        delete: () => {
+          setDeleteError('');
+          setDeleteTarget(paper);
+        },
       };
       await handlers[action]?.();
     } finally {
@@ -617,7 +687,7 @@ export default function TestLibraryView() {
             onChange={(event) => setCategoryFilter(event.target.value)}
           >
             <option value="">All categories</option>
-            {categories.map((category) => (
+            {visibleCategories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.level} — {category.name}
               </option>
@@ -641,11 +711,6 @@ export default function TestLibraryView() {
           >
             Retry
           </button>
-        </div>
-      )}
-      {bulkNotice && (
-        <div className="portal-alert portal-alert-success" style={{ marginBottom: 12 }}>
-          {bulkNotice}
         </div>
       )}
 
@@ -721,6 +786,22 @@ export default function TestLibraryView() {
             >
               <Archive size={14} /> Archive
             </button>
+            {canDelete && (
+              <button
+                type="button"
+                className="portal-btn-outline"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.8rem',
+                  color: '#b91c1c',
+                  borderColor: '#fecaca',
+                }}
+                disabled={bulkSaving}
+                onClick={() => setBulkConfirmAction('delete')}
+              >
+                <Trash2 size={14} /> Delete permanently
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -737,6 +818,7 @@ export default function TestLibraryView() {
         quickSelect={paperQuickSelectOptions}
         onSelect={toggleSelectOne}
         busy={actionBusy || bulkSaving}
+        canDelete={canDelete}
         onAction={handleRowAction}
       />
       <Pagination
@@ -1126,14 +1208,108 @@ export default function TestLibraryView() {
         </form>
       </Modal>
 
-      {/* Bulk Publish / Unpublish / Archive Confirmation Modal */}
+      {/* Bulk Publish / Unpublish / Archive / Delete Confirmation Modal */}
       <Modal
         open={Boolean(bulkConfirmAction)}
         onClose={() => !bulkSaving && setBulkConfirmAction(null)}
         title="Confirm Test Library Update"
         maxWidth={480}
       >
-        {bulkConfirmAction && (
+        {bulkConfirmAction && (() => {
+          const isDanger = bulkConfirmAction === 'archive' || bulkConfirmAction === 'delete';
+          const IconComponent = bulkConfirmAction === 'delete' ? Trash2 : CheckCircle2;
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontWeight: 700,
+                    fontSize: '0.95rem',
+                    color: 'var(--text-primary)',
+                    marginBottom: 6,
+                  }}
+                >
+                  <IconComponent
+                    size={18}
+                    color={isDanger ? '#b91c1c' : 'var(--accent-blue)'}
+                  />
+                  {bulkConfirmAction === 'delete'
+                    ? 'Permanently delete selected papers?'
+                    : 'Are you sure you want to apply these changes?'}
+                </div>
+                <p
+                  style={{
+                    margin: '0 0 12px 0',
+                    fontSize: '0.84rem',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {bulkConfirmAction === 'delete'
+                    ? 'Only unpublished (draft) or archived papers without exam history will be deleted. Published papers and papers with exam sessions or attempts will be skipped.'
+                    : `Review the bulk update for ${selectedIds.length} selected test paper(s):`}
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="manage-modal-diff-row">
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Action</span>
+                    <strong
+                      style={{
+                        color: isDanger ? '#b91c1c' : 'var(--accent-blue)',
+                      }}
+                    >
+                      {bulkConfirmAction === 'publish' && 'Publish Selected Papers'}
+                      {bulkConfirmAction === 'unpublish' && 'Unpublish (Move to Draft)'}
+                      {bulkConfirmAction === 'unarchive' && 'Unarchive (Move to Draft)'}
+                      {bulkConfirmAction === 'archive' && 'Archive Selected Papers'}
+                      {bulkConfirmAction === 'delete' && 'Delete Permanently'}
+                    </strong>
+                  </div>
+                  <div className="manage-modal-diff-row">
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Selected Papers
+                    </span>
+                    <span>{selectedIds.length} paper(s)</span>
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  className="portal-btn-outline"
+                  disabled={bulkSaving}
+                  onClick={() => setBulkConfirmAction(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="portal-btn-primary"
+                  style={isDanger ? { background: '#b91c1c' } : undefined}
+                  disabled={bulkSaving}
+                  onClick={() => runBulkAction(bulkConfirmAction)}
+                >
+                  {bulkSaving
+                    ? 'Applying...'
+                    : bulkConfirmAction === 'delete'
+                      ? 'Yes, Delete Permanently'
+                      : 'Yes, Apply Changes'}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Single-Paper Permanent Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deletingPaper && setDeleteTarget(null)}
+        title="Delete Test Permanently"
+        maxWidth={460}
+      >
+        {deleteTarget && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
               <div
@@ -1143,68 +1319,109 @@ export default function TestLibraryView() {
                   gap: 8,
                   fontWeight: 700,
                   fontSize: '0.95rem',
-                  color: 'var(--text-primary)',
+                  color: '#b91c1c',
                   marginBottom: 6,
                 }}
               >
-                <CheckCircle2
-                  size={18}
-                  color={bulkConfirmAction === 'archive' ? '#b91c1c' : 'var(--accent-blue)'}
-                />
-                Are you sure you want to apply these changes?
+                <Trash2 size={18} />
+                Permanently delete &ldquo;{deleteTarget.name}&rdquo;?
               </div>
-              <p
-                style={{
-                  margin: '0 0 12px 0',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                Review the bulk update for{' '}
-                <strong>{selectedIds.length} selected test paper(s)</strong>:
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                This action cannot be undone. Only draft or archived tests without existing exam
+                sessions or student attempts can be deleted permanently.
               </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div className="manage-modal-diff-row">
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Action</span>
-                  <strong
-                    style={{
-                      color: bulkConfirmAction === 'archive' ? '#b91c1c' : 'var(--accent-blue)',
-                    }}
-                  >
-                    {bulkConfirmAction === 'publish' && 'Publish Selected Papers'}
-                    {bulkConfirmAction === 'unpublish' && 'Unpublish (Move to Draft)'}
-                    {bulkConfirmAction === 'archive' && 'Archive Selected Papers'}
-                  </strong>
-                </div>
-                <div className="manage-modal-diff-row">
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Selected Papers
-                  </span>
-                  <span>{selectedIds.length} paper(s)</span>
-                </div>
-              </div>
             </div>
+            {deleteError && (
+              <div className="portal-alert-error" role="alert">
+                {deleteError}
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button
                 type="button"
                 className="portal-btn-outline"
-                disabled={bulkSaving}
-                onClick={() => setBulkConfirmAction(null)}
+                disabled={deletingPaper}
+                onClick={() => setDeleteTarget(null)}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className="portal-btn-primary"
-                style={bulkConfirmAction === 'archive' ? { background: '#b91c1c' } : undefined}
-                disabled={bulkSaving}
-                onClick={() => runBulkAction(bulkConfirmAction)}
+                style={{ background: '#b91c1c' }}
+                disabled={deletingPaper}
+                onClick={handleConfirmDelete}
               >
-                {bulkSaving ? 'Applying...' : 'Yes, Apply Changes'}
+                {deletingPaper ? 'Deleting...' : 'Delete Permanently'}
               </button>
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Bulk Action Result Modal (replaces separate green banner) */}
+      <Modal
+        open={Boolean(bulkResult)}
+        onClose={() => setBulkResult(null)}
+        title="Test Library Update Result"
+        maxWidth={500}
+      >
+        {bulkResult && (() => {
+          const allFailed = bulkResult.okCount === 0 && bulkResult.failCount > 0;
+          const partial = bulkResult.okCount > 0 && bulkResult.failCount > 0;
+          const StatusIcon = allFailed ? XCircle : partial ? AlertTriangle : CheckCircle2;
+          const iconColor = allFailed ? '#b91c1c' : partial ? '#d97706' : '#047857';
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontWeight: 700,
+                    fontSize: '0.95rem',
+                    color: 'var(--text-primary)',
+                    marginBottom: bulkResult.failCount > 0 ? 10 : 0,
+                  }}
+                >
+                  <StatusIcon size={18} color={iconColor} />
+                  <span>
+                    {bulkResult.summaryText}
+                    {bulkResult.failCount > 0 ? ` (${bulkResult.failCount} skipped)` : ''}
+                  </span>
+                </div>
+                {bulkResult.failed.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {bulkResult.failed.map((item, idx) => (
+                      <div
+                        key={`${item.id}-${idx}`}
+                        className="manage-modal-diff-row"
+                        style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
+                      >
+                        <strong style={{ color: 'var(--text-primary)', fontSize: '0.84rem' }}>
+                          {item.name || item.id}
+                        </strong>
+                        <span style={{ color: '#b91c1c', fontSize: '0.8rem' }}>
+                          {item.error}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="portal-btn-primary"
+                  onClick={() => setBulkResult(null)}
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
 
       {detailsPaper && (

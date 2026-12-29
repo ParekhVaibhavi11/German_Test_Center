@@ -102,14 +102,14 @@ test('module display retains Grammar and pending writing', () => {
   assert.equal(modules[0].percentage, 0);
   assert.equal(modules[1].percentage, null);
 });
-test('result batches keep unavailable aggregates distinct from zero', async () => {
+test('result batches keep numeric aggregates with zero fallback', async () => {
   responses.fetchSessionBatches = {
     batches: [{ id: 10, name: 'A1', student_count: 0, exam_count: 2 }],
   };
   const [batch] = await api.loadResultBatches();
   assert.equal(batch.students, 0);
   assert.equal(batch.exams, 2);
-  assert.equal(batch.pending, '—');
+  assert.equal(batch.pending, 0);
   assert.equal(batch.latest_exam_at, null);
 });
 test('staff session lookup uses the actual selected batch id', async () => {
@@ -119,7 +119,8 @@ test('staff session lookup uses the actual selected batch id', async () => {
   const [session] = await api.loadResultSessions({ id: 10, name: 'A1' });
   assert.deepEqual(calls, [{ name: 'fetchBatchSessions', args: [10] }]);
   assert.equal(session.total_students, 7);
-  assert.equal(session.completed, '—');
+  assert.equal(session.completed, 0);
+  assert.equal(session.pending, 0);
   assert.equal(session.batch_name, 'A1');
 });
 test('student results use owned endpoints and retain historical sessions', async () => {

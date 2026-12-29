@@ -49,7 +49,7 @@ export async function readJsonClean(filePath) {
   return JSON.parse(raw.replace(/^\uFEFF/, ''));
 }
 
-export async function validatePackage(dirPath, catalogId = path.basename(dirPath)) {
+export async function validatePackage(dirPath, catalogId = path.basename(dirPath), paperUid = catalogId) {
   const errors = [];
   const modules = {};
   const read = async relative => {
@@ -64,8 +64,12 @@ export async function validatePackage(dirPath, catalogId = path.basename(dirPath
   } catch {
     return { passed: false, errors: ['Missing or invalid config.json'], modules };
   }
-  const identity = config.testId ?? config.id;
-  if (identity !== catalogId) errors.push('config.json testId or id must match ' + catalogId);
+  // A versioned database ID can change while the package keeps its permanent paperId.
+  if (config.paperId != null) {
+    if (config.paperId !== paperUid) errors.push('config.json paperId must match ' + paperUid);
+  } else if ((config.testId ?? config.id) !== catalogId) {
+    errors.push('config.json testId or id must match ' + catalogId);
+  }
   const declared = config.sections ?? ['listening', 'reading', 'writing'];
   if (!Array.isArray(declared) || !declared.length || new Set(declared).size !== declared.length ||
       declared.some(mod => !VALID_TIMED_MODULES.includes(mod))) {

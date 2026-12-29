@@ -44,9 +44,13 @@ Migration 018 adds attempt_papers with one private JSONB bundle per attempt. Del
 | `018_attempt_papers.sql` | Private paper JSON and grading data for each attempt |
 | `019_german_search_normalization.sql` | German search normalization |
 | `019_paper_versioning_and_immutability.sql` | Permanent paper IDs, content versions and publication constraints |
+| `020_allow_metadata_edit_on_published_papers.sql` | Allows metadata edits on published papers |
+| `021_search_ignore_hyphens_and_spaces.sql` | Search normalization ignoring hyphens and spaces |
+| `022_allow_paper_lifecycle_transitions.sql` | Updates `immutable_published_paper()` trigger so published papers can unpublish to `draft`, archived papers can unarchive to `draft` or re-publish to `published`, and non-published papers can be deleted |
+| `023_notification_targeting_and_expiry.sql` | Adds `target_roles TEXT[]` and `expires_at TIMESTAMPTZ` to `notifications` |
 
 The runner identifies applied migrations by full filename. Preserve both 019 names.
-Use 020 for the next migration. Database scripts live in `backend/scripts/db/`.
+Use 024 for the next migration. Database scripts live in `backend/scripts/db/`.
 
 ## Core Tables (Verified from `001_init.sql` & `005_test_papers_hybrid.sql`)
 

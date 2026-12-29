@@ -40,8 +40,21 @@ function formatRelativeTime(dateStr) {
   return new Date(dateStr).toLocaleDateString();
 }
 
+const ROLE_LABELS = {
+  admin: 'Admins',
+  teacher: 'Teachers',
+  student: 'Students',
+};
+
 function getAudienceLabel(item) {
   if (item.target_user_id) return 'Direct';
+  const roles = Array.isArray(item.target_roles) && item.target_roles.length > 0
+    ? item.target_roles
+    : null;
+  if (roles) {
+    if (roles.length >= 3) return 'For Everyone';
+    return `For ${roles.map((r) => ROLE_LABELS[r] || r).join(' & ')}`;
+  }
   if (item.target_role === 'all') return 'For Everyone';
   if (item.target_role === 'teacher') return 'For Teachers';
   return 'For Students';
@@ -50,6 +63,7 @@ function getAudienceLabel(item) {
 export default function NotificationsPage({ user }) {
   const canSend = user?.role === 'admin' || user?.role === 'teacher';
   const isAdmin = user?.role === 'admin';
+  const isStudent = user?.role === 'student';
 
   const [items, setItems] = useState([]);
   const [sentItems, setSentItems] = useState([]);
@@ -104,6 +118,10 @@ export default function NotificationsPage({ user }) {
   };
 
   const unreadCount = useMemo(() => items.filter((item) => !item.is_read).length, [items]);
+  const clearableCount = useMemo(
+    () => items.filter((item) => !item.expires_at || item.created_by === user?.id).length,
+    [items, user?.id]
+  );
   const isSentTab = canSend && filter === 'sent';
 
   const tabs = useMemo(() => {
@@ -159,14 +177,16 @@ export default function NotificationsPage({ user }) {
             <CheckCheck size={16} />
             Mark all as read
           </button>
-          <button
-            type="button"
-            className="notif-btn notif-btn-secondary"
-            disabled={busy || items.length === 0}
-            onClick={() => mutate(notificationsApi.dismissAll)}
-          >
-            Clear all
-          </button>
+          {!isStudent && (
+            <button
+              type="button"
+              className="notif-btn notif-btn-secondary"
+              disabled={busy || clearableCount === 0}
+              onClick={() => mutate(notificationsApi.dismissAll)}
+            >
+              Clear all
+            </button>
+          )}
           {canSend && (
             <button
               type="button"
@@ -256,7 +276,10 @@ export default function NotificationsPage({ user }) {
               const SevIcon = sev.Icon;
               const isUnread = !isSentTab && !item.is_read;
               const isOpen = expandedId === item.id;
-              const canDeleteSent = isSentTab && (isAdmin || item.created_by === user?.id);
+              const isSender = item.created_by === user?.id;
+              const canDeleteSent = isSentTab && (item.expires_at ? isSender : isAdmin || isSender);
+              const canClearItem = !isSentTab && !isStudent && (!item.expires_at || isSender);
+              const isExpired = Boolean(item.expires_at && Date.parse(item.expires_at) <= Date.now());
 
               return (
                 <li
@@ -281,6 +304,13 @@ export default function NotificationsPage({ user }) {
                       <span className="notif-card-meta">
                         <span className={`notif-chip ${sev.cls}`}>{sev.label}</span>
                         {item.category && <span className="notif-chip">{item.category}</span>}
+                        {item.expires_at && (
+                          <span className={`notif-chip ${isExpired ? 'is-critical' : ''}`}>
+                            {isExpired
+                              ? 'Expired'
+                              : `Expires ${new Date(item.expires_at).toLocaleDateString()}`}
+                          </span>
+                        )}
                         {item.requires_confirmation && !isSentTab && (
                           <span
                             className={`notif-chip ${item.is_confirmed ? 'is-success' : 'is-warning'}`}
@@ -324,15 +354,17 @@ export default function NotificationsPage({ user }) {
                         </button>
                       )
                     ) : (
-                      <button
-                        type="button"
-                        className="notif-text-btn"
-                        disabled={busy}
-                        onClick={() => mutate(() => notificationsApi.dismiss(item.id))}
-                      >
-                        <X size={14} />
-                        Clear
-                      </button>
+                      canClearItem && (
+                        <button
+                          type="button"
+                          className="notif-text-btn"
+                          disabled={busy}
+                          onClick={() => mutate(() => notificationsApi.dismiss(item.id))}
+                        >
+                          <X size={14} />
+                          Clear
+                        </button>
+                      )
                     )}
                   </div>
                 </li>

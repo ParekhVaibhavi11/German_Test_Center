@@ -61,7 +61,7 @@ export async function getPaperDetails(id) {
 
 export async function getModuleQuestions(id, module) {
   try {
-    return await packages.readQuestions(id, module);
+    return await packages.readQuestions(id, module, await repo.getPaperName(id));
   } catch {
     throw new NotFoundError('Module questions not found');
   }

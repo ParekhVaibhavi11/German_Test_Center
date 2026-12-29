@@ -192,12 +192,13 @@ export function BatchPicker({
   pager = null,
   loading = false,
 }) {
-  const total = pager ? pager.total : rows.length;
+  const validRows = rows.filter((row) => row?.batch);
+  const total = pager ? pager.total : validRows.length;
   return (
     <BrowseScreen
       rootRef={rootRef}
-      rows={rows}
-      keyOf={(row) => row.batch.id}
+      rows={validRows}
+      keyOf={(row) => row.batch?.id}
       term={term}
       onTerm={onTerm}
       pager={pager}
@@ -270,11 +271,12 @@ export function StudentPicker({
   rootRef,
   loading = false,
 }) {
+  const validRows = rows.filter((row) => row?.user);
   return (
     <BrowseScreen
       rootRef={rootRef}
-      rows={rows}
-      keyOf={(row) => row.user.id}
+      rows={validRows}
+      keyOf={(row) => row.user?.id}
       term={term}
       onTerm={onTerm}
       onBack={onBack}
@@ -282,9 +284,9 @@ export function StudentPicker({
       title={batch?.name || 'Students'}
       sub={sub}
       count={
-        loading && !rows.length
+        loading && !validRows.length
           ? 'Loading students…'
-          : `${rows.length} student${rows.length === 1 ? '' : 's'}`
+          : `${validRows.length} student${validRows.length === 1 ? '' : 's'}`
       }
       placeholder="Search students"
       empty={

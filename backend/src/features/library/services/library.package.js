@@ -23,7 +23,7 @@ export async function withModules(rows) {
       }
       try {
         // A directory missing from the listing index previously yielded no detected modules.
-        const dir = dirMap.get(normalizeSlug(paper.id));
+        const dir = dirMap.get(normalizeSlug(paper.id)) ?? dirMap.get(normalizeSlug(paper.paper_uid || paper.name || ''));
         if (!dir) return { ...paper, modules: [] };
         const modules = [];
         if (
@@ -63,8 +63,8 @@ export async function getDurations(paper) {
   return readModuleDurations(dir).catch(() => ({}));
 }
 
-export async function readQuestions(id, module) {
-  const modDir = path.join(TESTS_ROOT, id, module);
+export async function readQuestions(id, module, name) {
+  const modDir = path.join(await resolvePaperDir(id, name), module);
   const qFile = module === 'writing' ? 'tasks.json' : 'questions.json';
   const qPath = path.join(modDir, qFile);
   const aPath = path.join(modDir, 'answers.json');

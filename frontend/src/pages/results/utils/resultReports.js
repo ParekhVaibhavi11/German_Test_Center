@@ -11,12 +11,10 @@ function downloadFile(filename, content, type) {
   URL.revokeObjectURL(url);
 }
 
-export function exportModuleJson(moduleKey, payload, attemptId) {
-  downloadFile(
-    `german-result-${attemptId || 'attempt'}-${moduleKey}.json`,
-    JSON.stringify(payload, null, 2),
-    'application/json'
-  );
+function rowStatusLabel(ok, given) {
+  if (typeof ok !== 'boolean') return 'Recorded';
+  if (ok) return 'Correct';
+  return given && String(given).trim() !== '' ? 'Wrong' : 'Empty';
 }
 
 export function completeReport({
@@ -28,9 +26,10 @@ export function completeReport({
   overallMax = 0,
 }) {
   if (!attempt) return;
+  const overallPct = percentage(overallScore, overallMax);
   const lines = [
-    `BFF German CBT — Result Report`,
-    `================================`,
+    'BFF German CBT — Complete Result Report',
+    '=========================================',
     `Student: ${attempt.student_name || '—'}`,
     `Batch: ${attempt.batch_name || '—'}`,
     `Paper: ${attempt.paper_name || attempt.paper_id || '—'}`,
@@ -39,10 +38,10 @@ export function completeReport({
     `Started: ${dateTimeText(attempt.started_at)}`,
     `Submitted: ${dateTimeText(attempt.submitted_at)}`,
     `Warnings: ${Number(attempt.warning_count || 0)}`,
-    `Overall: ${overallMax > 0 ? `${overallScore}/${overallMax} (${percentage(overallScore, overallMax)}%)` : '—'}`,
-    ``,
-    `Modules`,
-    `-------`,
+    `Overall: ${overallMax > 0 ? `${overallScore}/${overallMax}${overallPct !== null ? ` (${overallPct}%)` : ''}` : '—'}`,
+    '',
+    'Module Summary',
+    '--------------',
   ];
 
   for (const mod of moduleBreakdowns) {
@@ -55,17 +54,59 @@ export function completeReport({
   if (attempt.writing_score !== null && attempt.writing_score !== undefined) {
     lines.push(`Writing: ${attempt.writing_score}/${attempt.writing_max ?? 25}`);
   } else if (writingDetails.formRows.length || writingDetails.freeTextTasks.length) {
-    lines.push(`Writing: Pending evaluation`);
-  }
-  if (attempt.writing_feedback) {
-    lines.push(`Writing feedback: ${attempt.writing_feedback}`);
+    lines.push('Writing: Pending evaluation');
   }
 
   if (speakingData && speakingData.score !== null && speakingData.score !== undefined) {
     lines.push(`Speaking: ${speakingData.score}/${speakingData.maxScore ?? 25}`);
   }
-  if (speakingData?.feedback) {
-    lines.push(`Speaking feedback: ${speakingData.feedback}`);
+
+  for (const mod of moduleBreakdowns) {
+    lines.push('', `${mod.label} (${mod.obtained ?? '—'}/${mod.max ?? '—'})`, '-'.repeat(40));
+    if (!mod.rows?.length) {
+      lines.push('No question detail recorded.');
+      continue;
+    }
+    for (const row of mod.rows) {
+      const given = row.student && String(row.student).trim() !== '' ? String(row.student) : '';
+      const status = rowStatusLabel(row.ok, given);
+      const marksText =
+        row.marksObtained !== null && row.maxMarks !== null
+          ? ` | Marks: ${row.marksObtained}/${row.maxMarks}`
+          : '';
+      lines.push(
+        `Q${row.q} | ${row.questionText || '—'} | Given: ${given || 'No answer'} | Correct: ${row.correct || '—'} | Result: ${status}${marksText}`
+      );
+    }
+  }
+
+  if (writingDetails.formRows.length || writingDetails.freeTextTasks.length || attempt.writing_feedback) {
+    lines.push('', 'Writing Detail', '-'.repeat(40));
+    if (writingDetails.formRows.length) {
+      lines.push('Form Answers (Teil 1):');
+      for (const row of writingDetails.formRows) {
+        const status = rowStatusLabel(row.ok, row.given);
+        lines.push(
+          `Q${row.q} | ${row.label || '—'} | Given: ${row.given || 'No answer'} | Correct: ${row.correct || '—'} | Result: ${status}`
+        );
+      }
+    }
+    for (const task of writingDetails.freeTextTasks) {
+      lines.push('', `[${task.title}]`, task.text || 'No response submitted.');
+    }
+    if (attempt.writing_feedback) {
+      lines.push('', `Writing feedback: ${attempt.writing_feedback}`);
+    }
+  }
+
+  if (speakingData) {
+    lines.push('', 'Speaking Detail', '-'.repeat(40));
+    lines.push(
+      `Score: ${speakingData.score !== null && speakingData.score !== undefined ? `${speakingData.score}/${speakingData.maxScore ?? 25}` : 'Pending evaluation'}`
+    );
+    if (speakingData.feedback) {
+      lines.push(`Speaking feedback: ${speakingData.feedback}`);
+    }
   }
 
   const slug = String(attempt.student_name || attempt.paper_id || 'result')

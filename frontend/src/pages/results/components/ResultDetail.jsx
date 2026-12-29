@@ -22,7 +22,7 @@ import { ScoreRing, StatusBadge } from './ScoreBadges.jsx';
 import { ResultOverview } from './ResultOverview.jsx';
 import { SpeakingMark, WritingMark } from './MarkingPanel.jsx';
 import { ObjectiveQuestionReview, WritingQuestionReview } from './QuestionReview.jsx';
-import { completeReport, exportModuleJson } from '../utils/resultReports.js';
+import { completeReport } from '../utils/resultReports.js';
 
 export function formatElapsedDuration(startedAt, submittedAt) {
   if (!startedAt) return '—';
@@ -61,6 +61,8 @@ export default function ResultDetail({
   const [tab, setTab] = useState(initialTab || 'overview');
   const [bundle, setBundle] = useState(initialBundle);
   const [loadingBundle, setLoadingBundle] = useState(false);
+  const [bundleError, setBundleError] = useState('');
+  const [bundleReloadKey, setBundleReloadKey] = useState(0);
   const [reviewing, setReviewing] = useState(initialReview);
 
   useEffect(() => {
@@ -75,13 +77,16 @@ export default function ResultDetail({
     if (initialBundle || !attempt?.paper_id) return;
     let active = true;
     setLoadingBundle(true);
+    setBundleError('');
     testService
       .getTestById(attempt.paper_id, attempt.attempt_id ?? attempt.id)
       .then((loaded) => {
         if (active) setBundle(loaded);
       })
-      .catch(() => {
-        // Keep rendering attempt summary even if paper files are unavailable
+      .catch((err) => {
+        if (active) {
+          setBundleError(err?.message || 'Could not load paper questions and answer key.');
+        }
       })
       .finally(() => {
         if (active) setLoadingBundle(false);
@@ -89,7 +94,7 @@ export default function ResultDetail({
     return () => {
       active = false;
     };
-  }, [attempt?.paper_id, attempt?.id, attempt?.attempt_id, initialBundle]);
+  }, [attempt?.paper_id, attempt?.id, attempt?.attempt_id, initialBundle, bundleReloadKey]);
 
   const responses = attempt?.responses_json || {};
 
@@ -444,10 +449,26 @@ export default function ResultDetail({
         </div>
 
         {loadingBundle && (
-          <div className="perf-section">
+          <div className="perf-section no-print">
             <p className="perf-chart-note">Loading question-by-question answer breakdown…</p>
           </div>
         )}
+        {bundleError && !loadingBundle && (
+          <div className="perf-section no-print" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span className="perf-chart-note" style={{ margin: 0, color: 'var(--dark-danger, #b42318)' }}>
+              {bundleError}
+            </span>
+            <button
+              type="button"
+              className="perf-btn perf-btn-ghost"
+              onClick={() => setBundleReloadKey((n) => n + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        <div className="perf-screen-only">
 
         {tab === 'overview' && (
           <ResultOverview
@@ -530,27 +551,6 @@ export default function ResultDetail({
                 </small>
               </h3>
               {staff && attempt?.id && <WritingMark attempt={attempt} onSaved={handleSavedMark} />}
-              <div className="perf-head-actions no-print">
-                <button
-                  type="button"
-                  className="perf-btn perf-btn-ghost"
-                  onClick={() =>
-                    exportModuleJson(
-                      'writing',
-                      {
-                        attemptId: attempt.id,
-                        writingScore: attempt.writing_score,
-                        writingMax: attempt.writing_max,
-                        writingFeedback: attempt.writing_feedback,
-                        responses: responses?.writing || null,
-                      },
-                      attempt.id
-                    )
-                  }
-                >
-                  <Download size={15} /> Export this module (JSON)
-                </button>
-              </div>
             </div>
             <WritingQuestionReview
               writingDetails={writingDetails}
@@ -570,30 +570,57 @@ export default function ResultDetail({
                   {dateTimeText(attempt.submitted_at || attempt.started_at)}
                 </small>
               </h3>
-              <div className="perf-head-actions no-print">
-                <button
-                  type="button"
-                  className="perf-btn perf-btn-ghost"
-                  onClick={() =>
-                    exportModuleJson(
-                      activeObjective.key,
-                      {
-                        attemptId: attempt.id,
-                        obtained: activeObjective.obtained,
-                        max: activeObjective.max,
-                        rows: activeObjective.rows,
-                      },
-                      attempt.id
-                    )
-                  }
-                >
-                  <Download size={15} /> Export this module (JSON)
-                </button>
-              </div>
             </div>
             <ObjectiveQuestionReview rows={activeObjective.rows} />
           </>
         )}
+        </div>
+
+        <div className="perf-print-only">
+          <div className="perf-print-section">
+            <ResultOverview
+              attempt={attempt}
+              moduleBreakdowns={moduleBreakdowns}
+              hasWritingScore={hasWritingScore}
+              hasSpeakingScore={hasSpeakingScore}
+              speakingData={speakingData}
+              timeTaken={timeTaken}
+            />
+          </div>
+          {moduleBreakdowns.map((mod) => (
+            <div className="perf-section perf-print-section" key={`print-${mod.key}`}>
+              <h3 className="perf-print-module-title">
+                {mod.label} ({mod.obtained ?? '—'}/{mod.max ?? '—'})
+              </h3>
+              <ObjectiveQuestionReview rows={mod.rows} printMode />
+            </div>
+          ))}
+          {hasWritingModule && (
+            <div className="perf-section perf-print-section">
+              <h3 className="perf-print-module-title">
+                Writing ({hasWritingScore ? `${attempt.writing_score}/${attempt.writing_max ?? 25}` : 'Pending'})
+              </h3>
+              <WritingQuestionReview
+                writingDetails={writingDetails}
+                writingQuestionMarks={writingQuestionMarks}
+                feedback={attempt.writing_feedback}
+              />
+            </div>
+          )}
+          {(hasSpeakingScore || speakingData?.feedback) && (
+            <div className="perf-section perf-print-section">
+              <h3 className="perf-print-module-title">
+                Speaking ({hasSpeakingScore ? `${speakingData.score}/${speakingData.maxScore ?? 25}` : 'Pending'})
+              </h3>
+              {speakingData?.feedback && (
+                <article className="perf-essay">
+                  <h5>Examiner feedback</h5>
+                  <p className="perf-essay-body">{speakingData.feedback}</p>
+                </article>
+              )}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

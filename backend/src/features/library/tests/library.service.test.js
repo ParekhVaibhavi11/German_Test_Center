@@ -96,14 +96,14 @@ for (const state of ['assigned', 'cancelled', 'inactive', 'nonmember']) {
 }
 
 test('details prefer configured duration and staff module reads preserve payloads', async t => {
-  queries(t, [paper], [], [paper]);
+  queries(t, [paper], [], [paper], [paper]);
   assert.deepEqual(await service.getPaperDetails(paper.id), { paper, corrections: [], durations: { reading: 17 } });
   assert.deepEqual(await service.getModuleQuestions(paper.id, 'writing'), { questions: { tasks: [] }, answers: {} });
   assert.deepEqual(await service.getModuleBundle(paper.id, 'reading'), { config, data: { durationMinutes: 11 }, answers: {} });
 });
 
 test('missing paper, missing config and missing modules return distinct errors', async t => {
-  queries(t, [], [{ ...paper, id: 'missing' }], []);
+  queries(t, [], [{ ...paper, id: 'missing' }], [], []);
   const admin = { role: 'admin' };
   await assert.rejects(service.getPaperBundle(admin, 'missing'), { message: 'Test paper not found', statusCode: 404 });
   await assert.rejects(service.getPaperBundle(admin, 'missing'), { message: 'Test paper bundle not found', statusCode: 404 });
