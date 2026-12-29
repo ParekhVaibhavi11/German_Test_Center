@@ -78,13 +78,7 @@
   color: var(--color-warning);
 }
 .listening-start-overlay {
-  backdrop-filter: blur(6px);
-}
-.listening-start-card {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
+  backdrop-filter: blur(4px);
 }
 .portal-profile-link {
   text-decoration: none;

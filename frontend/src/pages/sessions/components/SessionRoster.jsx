@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   CalendarDays,
@@ -38,9 +39,19 @@ function sessionStatusMeta(status) {
   return { key: 'ended', label: 'Completed' };
 }
 
+function isCompletedAttemptStatus(status) {
+  return ['submitted', 'pending_review', 'graded'].includes(status);
+}
+
 function attemptStatusMeta(participant) {
   if (!participant.attempt_id) {
     return { key: 'absent', label: 'Not started', mark: 'is-ended', Icon: MinusCircle };
+  }
+  if (participant.attempt_status === 'graded') {
+    return { key: 'submitted', label: 'Graded', mark: 'is-live', Icon: CheckCircle2 };
+  }
+  if (participant.attempt_status === 'pending_review') {
+    return { key: 'submitted', label: 'Pending review', mark: 'is-live', Icon: CheckCircle2 };
   }
   if (participant.attempt_status === 'submitted') {
     return { key: 'submitted', label: 'Submitted', mark: 'is-live', Icon: CheckCircle2 };
@@ -68,8 +79,10 @@ export default function SessionRoster({
   const state = sessionStatusMeta(session.status);
   const assignedCount = participants.length;
   const startedCount = participants.filter((p) => Boolean(p.attempt_id)).length;
-  const submittedCount = participants.filter((p) => p.attempt_status === 'submitted').length;
+  const submittedCount = participants.filter((p) => isCompletedAttemptStatus(p.attempt_status)).length;
   const notStartedCount = Math.max(0, assignedCount - startedCount);
+  const totalWarnings = participants.reduce((sum, p) => sum + Number(p.warning_count || 0), 0);
+  const flaggedStudents = participants.filter((p) => Number(p.warning_count || 0) > 0).length;
 
   return (
     <div className="perf">
@@ -125,6 +138,15 @@ export default function SessionRoster({
             value={notStartedCount}
             foot={state.key === 'upcoming' ? 'Session has not opened' : 'No attempt on record'}
           />
+          <Metric
+            label="Warnings"
+            value={totalWarnings}
+            foot={
+              flaggedStudents
+                ? `${flaggedStudents} ${flaggedStudents === 1 ? 'student' : 'students'} flagged`
+                : 'No violations recorded'
+            }
+          />
         </div>
       </section>
 
@@ -157,7 +179,7 @@ export default function SessionRoster({
           ) : (
             participants.map((p) => {
               const status = attemptStatusMeta(p);
-              const isSubmitted = p.attempt_status === 'submitted';
+              const isSubmitted = isCompletedAttemptStatus(p.attempt_status);
 
               return (
                 <div className="perf-session" key={p.student_id}>
@@ -179,18 +201,24 @@ export default function SessionRoster({
                               ? `Took ${durationText(p.started_at, p.submitted_at)}`
                               : `${durationText(p.started_at, now)} elapsed`}
                           </span>
-                          {Number(p.warning_count || 0) > 0 && (
-                            <span>
-                              {p.warning_count}{' '}
-                              {Number(p.warning_count) === 1 ? 'warning' : 'warnings'}
-                            </span>
-                          )}
                         </>
                       ) : (
                         <span>No attempt recorded</span>
                       )}
                     </div>
                   </div>
+                  {p.attempt_id && (
+                    <span
+                      className={`perf-status ${
+                        Number(p.warning_count || 0) > 0 ? 'is-cancelled' : 'is-ended'
+                      }`}
+                      title="Fullscreen / tab-switch warnings recorded during exam"
+                    >
+                      <AlertTriangle size={12} />
+                      {Number(p.warning_count || 0)}{' '}
+                      {Number(p.warning_count || 0) === 1 ? 'warning' : 'warnings'}
+                    </span>
+                  )}
                   <span className={`perf-status is-${status.key}`}>{status.label}</span>
                   <div className="perf-head-actions">
                     {isSubmitted && (

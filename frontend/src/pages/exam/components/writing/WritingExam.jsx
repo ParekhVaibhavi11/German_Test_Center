@@ -29,6 +29,7 @@ export function WritingExam({
   );
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [leavePracticeOpen, setLeavePracticeOpen] = useState(false);
 
   const submitExam = () => {
     if (isPreview) return;
@@ -67,14 +68,23 @@ export function WritingExam({
     warningReason,
     triggerLeaveAttempt,
     dismissLeaveWarning,
-  } = useFullscreenWarning({ isExamMode, disabled: isPreview, onWarning });
+  } = useFullscreenWarning({
+    isExamMode,
+    disabled: isPreview,
+    exitOnUnmount: isPreview,
+    onWarning,
+  });
 
   const handleBackClick = () => {
+    if (isPreview) {
+      onBack();
+      return;
+    }
     if (isExamMode) {
       triggerLeaveAttempt();
       return;
     }
-    onBack();
+    setLeavePracticeOpen(true);
   };
 
   const updatePart1 = (q, value) =>
@@ -102,21 +112,25 @@ export function WritingExam({
 
   return (
     <div className="exam-shell writing-shell german-writing-shell">
-      {(fullscreenExited || leaveWarningOpen) && (
+      {(fullscreenExited || (leaveWarningOpen && warningReason !== 'leave_attempt')) && (
         <FullscreenLock
+          isExamMode={isExamMode}
           isLeaveWarning={leaveWarningOpen}
           warningReason={warningReason}
           warningCount={warningCount}
           onDismiss={dismissLeaveWarning}
+          onAutoSubmit={() => onComplete('autoSubmitted', responses)}
         />
       )}
       <header className="exam-header branded-header">
         <div className="exam-header-navigation">
           <img src="/assets/bff-logo.png" alt="BFF Logo" style={{ height: 32 }} />
           <ThemeToggle />
-          <button className="link-button" onClick={handleBackClick}>
-            <ArrowLeft size={18} /> Home
-          </button>
+          {!isExamMode && (
+            <button className="link-button" onClick={handleBackClick}>
+              <ArrowLeft size={18} /> Home
+            </button>
+          )}
         </div>
         <div className="exam-title">
           <h1>German Assessment - Level {testBundle?.level || test.level || 'A1'}</h1>
@@ -223,6 +237,31 @@ export function WritingExam({
         confirmLabel="Submit"
         onCancel={() => setConfirmSubmitOpen(false)}
         onConfirm={handleConfirmSubmit}
+      />
+      <AttemptConfirmDialog
+        open={!isExamMode && !isPreview && leavePracticeOpen}
+        title="Leave practice?"
+        message="Discard this practice and return to the list? Any answers from this attempt will be lost."
+        confirmLabel="Discard and go back"
+        confirmTone="danger"
+        onCancel={() => setLeavePracticeOpen(false)}
+        onConfirm={() => {
+          setLeavePracticeOpen(false);
+          onBack();
+        }}
+      />
+      <AttemptConfirmDialog
+        open={isExamMode && !isPreview && leaveWarningOpen && warningReason === 'leave_attempt'}
+        title="Submit & leave exam?"
+        message="Leaving an active exam requires submitting your current answers. Once submitted, you cannot resume this attempt."
+        cancelLabel="Stay in exam"
+        confirmLabel="Submit & leave"
+        confirmTone="danger"
+        onCancel={dismissLeaveWarning}
+        onConfirm={() => {
+          dismissLeaveWarning();
+          onComplete('submitted', responses);
+        }}
       />
     </div>
   );

@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '../../components/common/BrandMark.jsx';
 import { blockSlots } from '../../utils/paperSlots.js';
+import { useFullscreenWarning } from './hooks/useFullscreenEnforcement.js';
+import { FullscreenLock } from './components/dialogs/FullscreenLock.jsx';
+import { AttemptConfirmDialog } from './components/dialogs/AttemptConfirmDialog.jsx';
 import './components/exam-presentation.css';
 
 const MODULE_LABELS = {
@@ -84,6 +87,11 @@ export default function ModuleTransitionPage({
   backLabel = 'Back to Practice',
   sessionTitle = null,
   batchName = null,
+  isAttemptActive = false,
+  warningCount = 0,
+  onWarning,
+  onAutoSubmit,
+  onSubmitAndLeave,
   onBack,
   onStart,
   isStarting = false,
@@ -93,6 +101,20 @@ export default function ModuleTransitionPage({
   const germanLabel = MODULE_GERMAN_LABELS[moduleName];
   const modData = testBundle?.[moduleName] || null;
   const isListening = moduleName === 'listening';
+  const isExamMode = mode === 'exam';
+  const [leavePracticeOpen, setLeavePracticeOpen] = useState(false);
+
+  const {
+    isExited: fullscreenExited,
+    leaveWarningOpen,
+    warningReason,
+    dismissLeaveWarning,
+  } = useFullscreenWarning({
+    isExamMode,
+    disabled: !isAttemptActive,
+    exitOnUnmount: false,
+    onWarning,
+  });
 
   const { itemCount, maxMarks } = useMemo(
     () => getModuleStats(moduleName, modData),
@@ -179,13 +201,37 @@ export default function ModuleTransitionPage({
     sessionTitle || testBundle?.name || testBundle?.title || testBundle?.id || 'German CBT';
   const moduleList = sequence.length > 0 ? sequence : [moduleName];
   const level = testBundle?.level;
+  const showBackButton = Boolean(onBack) && (!isExamMode || !isAttemptActive);
+
+  const handleBackClick = () => {
+    stopSampleSound();
+    if (!isExamMode && isAttemptActive) {
+      setLeavePracticeOpen(true);
+      return;
+    }
+    onBack?.();
+  };
 
   return (
     <div className="ready-shell">
+      {isAttemptActive &&
+        (fullscreenExited || (leaveWarningOpen && warningReason !== 'leave_attempt')) && (
+          <FullscreenLock
+            isExamMode={isExamMode}
+            isLeaveWarning={leaveWarningOpen}
+            warningReason={warningReason}
+            warningCount={warningCount}
+            onDismiss={dismissLeaveWarning}
+            onAutoSubmit={() => {
+              stopSampleSound();
+              onAutoSubmit?.();
+            }}
+          />
+        )}
       <header className="ready-topbar">
         <div className="ready-topbar-left">
-          {onBack && (
-            <button type="button" className="ready-back-btn" onClick={onBack}>
+          {showBackButton && (
+            <button type="button" className="ready-back-btn" onClick={handleBackClick}>
               <ArrowLeft size={14} />
               {backLabel}
             </button>
@@ -332,6 +378,32 @@ export default function ModuleTransitionPage({
           </p>
         </section>
       </main>
+
+      <AttemptConfirmDialog
+        open={!isExamMode && isAttemptActive && leavePracticeOpen}
+        title="Leave practice?"
+        message="Discard this practice and return to the list? Any answers from this attempt will be lost."
+        confirmLabel="Discard and go back"
+        confirmTone="danger"
+        onCancel={() => setLeavePracticeOpen(false)}
+        onConfirm={() => {
+          setLeavePracticeOpen(false);
+          onBack?.();
+        }}
+      />
+      <AttemptConfirmDialog
+        open={isExamMode && isAttemptActive && leaveWarningOpen && warningReason === 'leave_attempt'}
+        title="Submit & leave exam?"
+        message="Leaving an active exam requires submitting your current answers. Once submitted, you cannot resume this attempt."
+        cancelLabel="Stay in exam"
+        confirmLabel="Submit & leave"
+        confirmTone="danger"
+        onCancel={dismissLeaveWarning}
+        onConfirm={() => {
+          dismissLeaveWarning();
+          onSubmitAndLeave?.();
+        }}
+      />
     </div>
   );
 }

@@ -67,6 +67,7 @@ export function ObjectiveExam({
   );
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [leavePracticeOpen, setLeavePracticeOpen] = useState(false);
 
   const submitExam = () => {
     if (isPreview) return;
@@ -79,14 +80,28 @@ export function ObjectiveExam({
     onComplete('submitted', answers);
   };
 
-  const [listeningStarted, setListeningStarted] = useState(false);
+  const [startedListeningKeys, setStartedListeningKeys] = useState(() => new Set());
   const [playedAudioSrcs, setPlayedAudioSrcs] = useState(() => new Set());
   const [readingRemaining, setReadingRemaining] = useState({});
   const [readingDone, setReadingDone] = useState(() => new Set());
 
-  const listeningNotStarted = test.type === 'listening' && !listeningStarted;
   const perTaskAudio = test.type === 'listening' && test.audioMode === 'perTask';
   const timerDurationMinutes = test.durationMinutes;
+  const section = test.sections[active];
+  const isLastSection = active === test.sections.length - 1;
+
+  const activeSectionAudioSrcs = useMemo(
+    () => (perTaskAudio ? collectAudioSources(section) : []),
+    [perTaskAudio, section]
+  );
+
+  const activeHasUnplayedAudio = activeSectionAudioSrcs.some((src) => !playedAudioSrcs.has(src));
+  const currentListeningKey = perTaskAudio ? String(active) : 'single';
+  const partStarted = startedListeningKeys.has(currentListeningKey);
+  const listeningNotStarted =
+    test.type === 'listening' &&
+    !partStarted &&
+    (perTaskAudio ? activeSectionAudioSrcs.length > 0 && activeHasUnplayedAudio : Boolean(test.audio));
 
   const handleTimeExpired = () => {
     if (isPreview) return;
@@ -103,8 +118,6 @@ export function ObjectiveExam({
     isPreview || listeningNotStarted,
     handleTimeExpired
   );
-  const section = test.sections[active];
-  const isLastSection = active === test.sections.length - 1;
   const hasDocuments = Array.isArray(section?.documents) && section.documents.length > 0;
   const singleColumn = test.type === 'listening' || (test.type === 'grammar' && !hasDocuments);
   const questionNumbers = useMemo(
@@ -135,15 +148,9 @@ export function ObjectiveExam({
     setPlayedAudioSrcs((previous) => (previous.has(src) ? previous : new Set(previous).add(src)));
   };
 
-  const activeSectionAudioSrcs = useMemo(
-    () => (perTaskAudio ? collectAudioSources(section) : []),
-    [perTaskAudio, section]
-  );
-
-  const activeHasUnplayedAudio = activeSectionAudioSrcs.some((src) => !playedAudioSrcs.has(src));
   let readingKey = null;
-  if (listeningStarted && perTaskAudio && activeHasUnplayedAudio) readingKey = String(active);
-  else if (listeningStarted && test.type === 'listening' && !perTaskAudio && test.audio)
+  if (partStarted && perTaskAudio && activeHasUnplayedAudio) readingKey = String(active);
+  else if (partStarted && test.type === 'listening' && !perTaskAudio && test.audio)
     readingKey = 'single';
   const readingActive = readingKey != null && !readingDone.has(readingKey);
   const readingInitial =
@@ -167,11 +174,11 @@ export function ObjectiveExam({
   }, [readingActive, readingKey, readingLeft]);
 
   const currentAudioSrc = useMemo(() => {
-    if (!perTaskAudio || !listeningStarted || !readingDone.has(String(active))) return null;
+    if (!perTaskAudio || !partStarted || !readingDone.has(String(active))) return null;
     return activeSectionAudioSrcs.find((src) => !playedAudioSrcs.has(src)) ?? null;
   }, [
     perTaskAudio,
-    listeningStarted,
+    partStarted,
     readingDone,
     active,
     activeSectionAudioSrcs,
@@ -188,14 +195,23 @@ export function ObjectiveExam({
     warningReason,
     triggerLeaveAttempt,
     dismissLeaveWarning,
-  } = useFullscreenWarning({ isExamMode, disabled: isPreview, onWarning });
+  } = useFullscreenWarning({
+    isExamMode,
+    disabled: isPreview,
+    exitOnUnmount: isPreview,
+    onWarning,
+  });
 
   const handleBackClick = () => {
+    if (isPreview) {
+      onBack();
+      return;
+    }
     if (isExamMode) {
       triggerLeaveAttempt();
       return;
     }
-    onBack();
+    setLeavePracticeOpen(true);
   };
 
   const setAnswer = (q, value) => setAnswers((previous) => ({ ...previous, [q]: value }));
@@ -210,23 +226,35 @@ export function ObjectiveExam({
   return (
     <ExamFlagContext.Provider value={{ flags, toggleFlag }}>
       <div className="exam-shell">
-      {(fullscreenExited || leaveWarningOpen) && (
+      {(fullscreenExited || (leaveWarningOpen && warningReason !== 'leave_attempt')) && (
         <FullscreenLock
+          isExamMode={isExamMode}
           isLeaveWarning={leaveWarningOpen}
           warningReason={warningReason}
           warningCount={warningCount}
           onDismiss={dismissLeaveWarning}
+          onAutoSubmit={() => onComplete('autoSubmitted', answers)}
         />
       )}
-      {listeningNotStarted && <ListeningStartOverlay onStart={() => setListeningStarted(true)} />}
+      {listeningNotStarted && (
+        <ListeningStartOverlay
+          onStart={() =>
+            setStartedListeningKeys((prev) =>
+              prev.has(currentListeningKey) ? prev : new Set(prev).add(currentListeningKey)
+            )
+          }
+        />
+      )}
 
       <header className="exam-header branded-header">
         <div className="exam-header-navigation">
           <img src="/assets/bff-logo.png" alt="BFF Logo" style={{ height: 32 }} />
           <ThemeToggle />
-          <button className="link-button" onClick={handleBackClick}>
-            <ArrowLeft size={18} /> Home
-          </button>
+          {!isExamMode && (
+            <button className="link-button" onClick={handleBackClick}>
+              <ArrowLeft size={18} /> Home
+            </button>
+          )}
         </div>
         <div className="exam-title">
           <h1>German Assessment - Level {testBundle?.level || test.level || 'A1'}</h1>
@@ -267,7 +295,7 @@ export function ObjectiveExam({
       {test.type === 'listening' && !perTaskAudio && (
         <RestrictedAudioPlayer
           src={test.audio}
-          started={listeningStarted && readingDone.has('single')}
+          started={partStarted && readingDone.has('single')}
         />
       )}
 
@@ -394,6 +422,31 @@ export function ObjectiveExam({
         confirmLabel="Submit"
         onCancel={() => setConfirmSubmitOpen(false)}
         onConfirm={handleConfirmSubmit}
+      />
+      <AttemptConfirmDialog
+        open={!isExamMode && !isPreview && leavePracticeOpen}
+        title="Leave practice?"
+        message="Discard this practice and return to the list? Any answers from this attempt will be lost."
+        confirmLabel="Discard and go back"
+        confirmTone="danger"
+        onCancel={() => setLeavePracticeOpen(false)}
+        onConfirm={() => {
+          setLeavePracticeOpen(false);
+          onBack();
+        }}
+      />
+      <AttemptConfirmDialog
+        open={isExamMode && !isPreview && leaveWarningOpen && warningReason === 'leave_attempt'}
+        title="Submit & leave exam?"
+        message="Leaving an active exam requires submitting your current answers. Once submitted, you cannot resume this attempt."
+        cancelLabel="Stay in exam"
+        confirmLabel="Submit & leave"
+        confirmTone="danger"
+        onCancel={dismissLeaveWarning}
+        onConfirm={() => {
+          dismissLeaveWarning();
+          onComplete('submitted', answers);
+        }}
       />
     </div>
     </ExamFlagContext.Provider>

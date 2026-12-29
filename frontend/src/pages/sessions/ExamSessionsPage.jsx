@@ -503,14 +503,68 @@ export default function ExamSessionsView() {
                 </p>
               ) : (
                 <div className="sr-participants-list">
-                  {participantsModal.rows.map((p) => (
-                    <p key={p.student_id}>{p.student_name} · Eligible</p>
-                  ))}
+                  {participantsModal.rows.map((p) => {
+                    const warnings = Number(p.warning_count || 0);
+                    const statusLabel = !p.attempt_id
+                      ? 'Not started'
+                      : p.attempt_status === 'in_progress'
+                        ? 'In progress'
+                        : p.attempt_status === 'graded'
+                          ? 'Graded'
+                          : p.attempt_status === 'pending_review'
+                            ? 'Pending review'
+                            : 'Submitted';
+                    return (
+                      <p
+                        key={p.student_id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span>
+                          <strong>{p.student_name}</strong> · {statusLabel}
+                        </span>
+                        {p.attempt_id && (
+                          <span
+                            className={`perf-status ${warnings > 0 ? 'is-cancelled' : 'is-ended'}`}
+                          >
+                            {warnings} {warnings === 1 ? 'warning' : 'warnings'}
+                          </span>
+                        )}
+                      </p>
+                    );
+                  })}
                 </div>
               )}
-              <p className="sr-participants-foot">
-                Whole-batch participants are captured when the session is created.
-              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  marginTop: 12,
+                }}
+              >
+                <p className="sr-participants-foot" style={{ margin: 0 }}>
+                  Whole-batch participants are captured when the session is created.
+                </p>
+                <button
+                  type="button"
+                  className="portal-btn-outline"
+                  onClick={() => {
+                    const targetSession = participantsModal.session;
+                    setParticipantsModal(null);
+                    if (targetSession) openAttemptsView(targetSession);
+                  }}
+                >
+                  View attempts
+                </button>
+              </div>
             </div>
           </div>
         )}

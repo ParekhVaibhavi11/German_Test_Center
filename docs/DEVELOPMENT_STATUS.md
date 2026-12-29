@@ -1,5 +1,30 @@
 # Development Status — BFF German CBT
 
+## Fullscreen & Warning Enforcement on Between-Module Cards — 2026-12-29
+
+- Updated `frontend/src/pages/exam/hooks/useFullscreenEnforcement.js` (`exitOnUnmount`), `ExamRunner.jsx`, `WritingExam.jsx`, and `ExamWorkspace.jsx` so fullscreen stays active across module transitions and exits cleanly on `'result'` or `'select'`.
+- Updated `frontend/src/pages/exam/ModuleTransitionPage.jsx` so active-attempt transition cards enforce fullscreen and show `FullscreenLock` (**Warning: Cheating Attempt Detected**, 10s auto-submit countdown) on Esc/tab switch, show a **Home** button (**Leave practice?**) in practice mode, and hide the Back/Home button (**Submit & leave exam?** on back navigation) in exam mode.
+- Verified with `npm.cmd --prefix frontend test` (`108/108` passed) and `npm.cmd --prefix frontend run build`.
+
+## Unified 10s Warning Card & Staff Completed-Attempt Warnings — 2026-12-29
+
+- Unified `frontend/src/pages/exam/components/dialogs/FullscreenLock.jsx` and `frontend/src/pages/exam/hooks/useFullscreenEnforcement.js` so both **practice** and **exam** modes show the **Warning: Cheating Attempt Detected** modal (`Warning X of 3` + 10s auto-submit countdown) on fullscreen exit or tab switch.
+- Fixed `frontend/src/pages/sessions/components/SessionRoster.jsx` to recognize `submitted`, `pending_review`, and `graded` as completed attempts (restoring the **Submitted** count, **Ended** time, **Results** button, and **Warnings** badges after exam completion), and updated the **Participants** modal in `frontend/src/pages/sessions/ExamSessionsPage.jsx` to show each student's attempt status, `warning_count` badge, and a **View attempts** button.
+- Verified with `npm.cmd --prefix frontend test` (`108/108` passed) and `npm.cmd --prefix frontend run build`.
+
+## Fullscreen Warning, Leave/Submit Flows & Roster Warnings — 2026-12-29
+
+- Updated `frontend/src/pages/exam/components/dialogs/FullscreenLock.jsx` and `frontend/src/shared/styles/exam.css` to render the **Warning: Cheating Attempt Detected** modal (`Warning X of 3` + uninterrupted 10s auto-submit countdown via ref-stabilized `onAutoSubmit` in exam mode, or fullscreen-required resume prompt in practice mode).
+- Updated `frontend/src/pages/exam/hooks/useFullscreenEnforcement.js` to keep the warning card visible on fullscreen exit until the user clicks resume, plus `AttemptConfirmDialog.jsx`, `ExamRunner.jsx`, and `WritingExam.jsx` so practice mode shows a **Leave practice?** (`Discard and go back`) modal on Home, while exam mode removes the Home button and intercepts back navigation with a **Submit & leave exam?** confirmation.
+- Updated `frontend/src/pages/sessions/components/SessionRoster.jsx` to highlight per-student `warning_count` badges and a **Warnings** summary metric for Admin and assigned Teacher views.
+- Verified with `npm.cmd --prefix frontend test` (`108/108` passed) and `npm.cmd --prefix frontend run build`.
+
+## Per-Part Listening Audio Overlay — 2026-12-29
+
+- Updated `frontend/src/pages/exam/components/runner/ExamRunner.jsx` to track listening start state per part (`startedListeningKeys` keyed by active part index for `perTaskAudio`, or `'single'` for single-audio tests), so `ListeningStartOverlay` appears for each part that has its own unplayed audio without re-appearing once started/played.
+- Updated `frontend/src/pages/exam/components/audio/ListeningStartOverlay.jsx`, `frontend/src/shared/styles/exam.css`, and `frontend/src/shared/styles/parity.css` to match the dark translucent full-screen audio prompt with white headphone icon, notice copy, and indigo **Play** pill button.
+- Verified with `npm.cmd --prefix frontend test` (`108/108` passed) and `npm.cmd --prefix frontend run build`.
+
 ## Exam Ready to Begin Card & Instruction Page Removal — 2026-12-29
 
 - Removed `TestInstructionsPage` from the exam launch flow in `frontend/src/pages/exam/hooks/useExamFlow.js` and `frontend/src/pages/exam/ExamWorkspace.jsx`; both `practice` and `exam` modes now route through `ModuleTransitionPage` (`screen = 'transition'`) before each module (and between modules in full tests), while Library preview (`isPreview`) remains untouched.

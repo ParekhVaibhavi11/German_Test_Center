@@ -1,37 +1,87 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertOctagon, Clock } from 'lucide-react';
 import { enterFullscreen } from '../../utils/fullscreen.js';
 
+const MAX_WARNINGS = 3;
+const AUTO_SUBMIT_SECONDS = 10;
+
 export function FullscreenLock({
+  isExamMode = false,
   isLeaveWarning = false,
   warningReason = 'fullscreen_exit',
   warningCount = 0,
   onDismiss,
+  onAutoSubmit,
 }) {
-  const title = isLeaveWarning ? 'Leaving Exam Is Not Allowed' : 'Full-Screen Required';
-  const message =
-    warningReason === 'tab_switch'
-      ? 'Switching tabs or leaving the exam window is not allowed during an active exam. A warning has been recorded.'
-      : warningReason === 'leave_attempt'
-        ? 'You are not allowed to leave an active exam before submitting. A warning has been recorded.'
-        : 'You have exited full-screen mode. Leaving or exiting full-screen is not allowed during an active exam.';
+  const [secondsLeft, setSecondsLeft] = useState(AUTO_SUBMIT_SECONDS);
+  const submittedRef = useRef(false);
+  const onAutoSubmitRef = useRef(onAutoSubmit);
 
-  const handleAction = () => {
+  useEffect(() => {
+    onAutoSubmitRef.current = onAutoSubmit;
+  }, [onAutoSubmit]);
+
+  useEffect(() => {
+    setSecondsLeft(AUTO_SUBMIT_SECONDS);
+    submittedRef.current = false;
+  }, [warningCount, warningReason, isLeaveWarning]);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) {
+      if (!submittedRef.current) {
+        submittedRef.current = true;
+        onAutoSubmitRef.current?.();
+      }
+      return undefined;
+    }
+    const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [secondsLeft]);
+
+  const handleResume = () => {
     enterFullscreen();
     onDismiss?.();
   };
 
+  const displayWarningCount = Math.min(MAX_WARNINGS, Math.max(1, Number(warningCount || 1)));
+
   return (
-    <div className="fullscreen-lock-overlay" style={{ zIndex: 9999 }}>
+    <div
+      className="fullscreen-lock-overlay"
+      style={{ zIndex: 9999 }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Warning: Cheating Attempt Detected"
+    >
       <div className="fullscreen-lock-card">
-        <h2 style={{ color: '#991b1b' }}>{title}</h2>
-        <p>{message}</p>
-        {warningCount > 0 && (
-          <p style={{ fontWeight: 700, color: '#991b1b', marginTop: 8 }}>
-            Warnings recorded: {warningCount}
-          </p>
-        )}
-        <button type="button" className="primary-button" onClick={handleAction}>
-          Return to Exam (Full-Screen)
+        <div className="fullscreen-lock-icon" aria-hidden="true">
+          <AlertOctagon size={44} strokeWidth={1.9} />
+        </div>
+
+        <h2>Warning: Cheating Attempt Detected</h2>
+
+        <div className="fullscreen-lock-timer" role="status">
+          <Clock size={16} />
+          <span>
+            Auto-submitting in <strong>{secondsLeft}s</strong>
+          </span>
+        </div>
+
+        <p className="fullscreen-lock-desc">
+          You have exited full-screen mode, switched tabs, or minimized the window. This is a strict
+          violation of the {isExamMode ? 'exam' : 'test'} rules.
+        </p>
+
+        <div className="fullscreen-lock-badge">
+          Warning {displayWarningCount} of {MAX_WARNINGS}
+        </div>
+        <p className="fullscreen-lock-note">
+          If you repeat this action, your {isExamMode ? 'exam' : 'test'} will be{' '}
+          <strong>automatically submitted and terminated.</strong>
+        </p>
+
+        <button type="button" className="fullscreen-lock-btn" onClick={handleResume}>
+          {isExamMode ? 'I Understand, Resume Exam' : 'I Understand, Resume Practice'}
         </button>
       </div>
     </div>

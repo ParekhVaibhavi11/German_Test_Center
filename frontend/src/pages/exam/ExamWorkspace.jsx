@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { TopBarLayout } from '../../layouts/TopBarLayout.jsx';
+import { exitFullscreen } from './utils/fullscreen.js';
 import { testService } from '../../services/testService.js';
 import { TestSelectionPage } from '../practice/TestSelectionPage.jsx';
 import { RegistrationPage } from '../auth/RegistrationPage';
@@ -16,6 +17,12 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
     nextModule, startSelectedTest, saveProfile, proceed, startNext, exitToLibrary,
     returnFromResult, handleExamWarning, completeModule, retrySubmission, clearSubmissionError,
   } = flow;
+
+  useEffect(() => {
+    if (screen === 'result' || screen === 'select' || screen === 'home') {
+      exitFullscreen();
+    }
+  }, [screen]);
 
   const submissionBanner = submissionError ? (
     <div
@@ -87,21 +94,30 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
       (modData?.durationSeconds ? Math.round(modData.durationSeconds / 60) : null) ??
       (nextModule === 'writing' ? 20 : 25);
     const needsExamStart = examFlow?.mode === 'exam' && !activeAttempt?.id;
+    const isAttemptActive = Boolean(activeAttempt?.id);
     return (
-      <ModuleTransitionPage
-        moduleName={nextModule}
-        testBundle={currentTest}
-        durationMinutes={durationMinutes}
-        mode={examFlow?.mode || 'practice'}
-        sequence={examFlow?.sequence || []}
-        backLabel={examFlow?.mode === 'exam' ? 'Back to Exam sessions' : 'Back to Practice'}
-        sessionTitle={examFlow?.sessionTitle}
-        batchName={examFlow?.batchName}
-        onBack={exitToLibrary}
-        onStart={needsExamStart ? proceed : startNext}
-        isStarting={flow.isStarting}
-        startError={flow.startError}
-      />
+      <>
+        {submissionBanner}
+        <ModuleTransitionPage
+          moduleName={nextModule}
+          testBundle={currentTest}
+          durationMinutes={durationMinutes}
+          mode={examFlow?.mode || 'practice'}
+          sequence={examFlow?.sequence || []}
+          backLabel={examFlow?.mode === 'exam' ? 'Back to Exam sessions' : 'Home'}
+          sessionTitle={examFlow?.sessionTitle}
+          batchName={examFlow?.batchName}
+          isAttemptActive={isAttemptActive}
+          warningCount={activeAttempt?.warning_count || 0}
+          onWarning={handleExamWarning}
+          onAutoSubmit={() => completeModule(nextModule, 'autoSubmitted', {})}
+          onSubmitAndLeave={() => completeModule(nextModule, 'submitted', {})}
+          onBack={exitToLibrary}
+          onStart={needsExamStart ? proceed : startNext}
+          isStarting={flow.isStarting}
+          startError={flow.startError}
+        />
+      </>
     );
   }
 
