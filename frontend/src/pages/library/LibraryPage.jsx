@@ -83,8 +83,9 @@ export default function TestLibraryView() {
   const [uploadModules, setUploadModules] = useState([]);
   const [uploading, setUploading] = useState(false);
 
-  // Edit timings modal
+  // Edit test (metadata + timings) modal
   const [timingsPaper, setTimingsPaper] = useState(null);
+  const [editMeta, setEditMeta] = useState({ name: '', level: 'A1', categoryId: '' });
   const [editDurations, setEditDurations] = useState({});
   const [editDurationModules, setEditDurationModules] = useState([]);
   const [timingsConfirmStep, setTimingsConfirmStep] = useState(false);
@@ -315,6 +316,11 @@ export default function TestLibraryView() {
     setError('');
     setTimingsPaper(paper);
     setTimingsConfirmStep(false);
+    setEditMeta({
+      name: paper.name || '',
+      level: paper.level || 'A1',
+      categoryId: paper.category_id ? String(paper.category_id) : '',
+    });
     const mods = Object.keys(paper.validation?.modules || {});
     setEditDurationModules(mods);
     setEditDurations({});
@@ -323,6 +329,13 @@ export default function TestLibraryView() {
       setEditDurations(res.durations || {});
       const detailMods = Object.keys(res.paper?.validation?.modules || {});
       if (detailMods.length > 0) setEditDurationModules(detailMods);
+      if (res.paper) {
+        setEditMeta({
+          name: res.paper.name || paper.name || '',
+          level: res.paper.level || paper.level || 'A1',
+          categoryId: res.paper.category_id ? String(res.paper.category_id) : '',
+        });
+      }
     } catch (err) {
       setError(err.message);
     }
@@ -331,6 +344,10 @@ export default function TestLibraryView() {
   const handleSaveTimings = async (e) => {
     e.preventDefault();
     if (!timingsPaper) return;
+    if (!editMeta.name.trim()) {
+      setError('Test name is required.');
+      return;
+    }
     if (!timingsConfirmStep) {
       setTimingsConfirmStep(true);
       return;
@@ -338,13 +355,17 @@ export default function TestLibraryView() {
     setSavingTimings(true);
     setError('');
     try {
-      await libraryApi.updatePaperDurations(timingsPaper.id, editDurations);
+      await libraryApi.updatePaper(timingsPaper.id, {
+        name: editMeta.name.trim(),
+        level: editMeta.level,
+        category_id: editMeta.categoryId ? Number(editMeta.categoryId) : null,
+      });
+      if (Object.keys(editDurations || {}).length > 0) {
+        await libraryApi.updatePaperDurations(timingsPaper.id, editDurations);
+      }
       setTimingsPaper(null);
       setTimingsConfirmStep(false);
-      const parts = Object.entries(editDurations || {})
-        .map(([m, mins]) => `${m.charAt(0).toUpperCase() + m.slice(1)}: ${mins}m`)
-        .join(', ');
-      setBulkNotice(`Updated timings (${parts}) for ${timingsPaper.name}.`);
+      setBulkNotice(`Updated test "${editMeta.name.trim()}".`);
       loadLibrary();
     } catch (err) {
       setError(err.message);
@@ -837,7 +858,7 @@ export default function TestLibraryView() {
         </form>
       </Modal>
 
-      {/* Edit Module Timings Modal */}
+      {/* Edit Test (Metadata + Timings) Modal */}
       <Modal
         open={Boolean(timingsPaper)}
         onClose={() => {
@@ -846,8 +867,8 @@ export default function TestLibraryView() {
             setTimingsConfirmStep(false);
           }
         }}
-        title={`Edit timings — ${timingsPaper?.name || ''}`}
-        maxWidth={520}
+        title={`Edit test — ${timingsPaper?.name || ''}`}
+        maxWidth={560}
       >
         <form
           onSubmit={handleSaveTimings}
@@ -855,15 +876,63 @@ export default function TestLibraryView() {
         >
           {!timingsConfirmStep ? (
             <>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                Update the time limit (in minutes) for each test part. Changes are saved directly to{' '}
-                <code>config.json</code> and each module&apos;s JSON file.
-              </p>
-              <ModuleDurationsEditor
-                durations={editDurations}
-                modules={editDurationModules}
-                onChange={setEditDurations}
-              />
+              <div className="manage-modal-section">
+                <div className="manage-modal-section-title">Paper Metadata</div>
+                <div className="manage-modal-grid">
+                  <div className="auth-field manage-modal-full">
+                    <label>Test Name *</label>
+                    <input
+                      className="portal-input"
+                      style={{ width: '100%' }}
+                      required
+                      value={editMeta.name}
+                      onChange={(e) => setEditMeta((p) => ({ ...p, name: e.target.value }))}
+                      placeholder="e.g. a1-full-test-1"
+                    />
+                  </div>
+                  <div className="auth-field">
+                    <label>Level *</label>
+                    <select
+                      className="portal-select"
+                      style={{ width: '100%' }}
+                      value={editMeta.level}
+                      onChange={(e) => setEditMeta((p) => ({ ...p, level: e.target.value }))}
+                    >
+                      <option value="A1">A1</option>
+                      <option value="A2">A2</option>
+                      <option value="B1">B1</option>
+                    </select>
+                  </div>
+                  <div className="auth-field">
+                    <label>Category</label>
+                    <select
+                      className="portal-select"
+                      style={{ width: '100%' }}
+                      value={editMeta.categoryId}
+                      onChange={(e) => setEditMeta((p) => ({ ...p, categoryId: e.target.value }))}
+                    >
+                      <option value="">Uncategorized</option>
+                      {categories
+                        .filter((c) => !editMeta.level || c.level === editMeta.level)
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} ({c.level})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="manage-modal-section" style={{ background: 'var(--bg-subtle)' }}>
+                <div className="manage-modal-section-title">Module Timings (minutes)</div>
+                <ModuleDurationsEditor
+                  durations={editDurations}
+                  modules={editDurationModules}
+                  onChange={setEditDurations}
+                />
+              </div>
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                 <button
                   type="button"
@@ -902,9 +971,17 @@ export default function TestLibraryView() {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  Review the updated timings below for <strong>{timingsPaper?.name}</strong>:
+                  Review the updated details below for <strong>{editMeta.name}</strong>:
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="manage-modal-diff-row">
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Name</span>
+                    <strong style={{ color: 'var(--accent-blue)' }}>{editMeta.name}</strong>
+                  </div>
+                  <div className="manage-modal-diff-row">
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Level</span>
+                    <strong style={{ color: 'var(--accent-blue)' }}>{editMeta.level}</strong>
+                  </div>
                   {Object.entries(editDurations).map(([mod, mins]) => (
                     <div key={mod} className="manage-modal-diff-row">
                       <span
@@ -931,7 +1008,7 @@ export default function TestLibraryView() {
                   Back
                 </button>
                 <button type="submit" className="portal-btn-primary" disabled={savingTimings}>
-                  {savingTimings ? 'Saving...' : 'Yes, Save Timings'}
+                  {savingTimings ? 'Saving...' : 'Yes, Save Changes'}
                 </button>
               </div>
             </>

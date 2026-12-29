@@ -55,25 +55,54 @@ async function requireDraftPaper(id, db = pool) {
 export async function updateDraftPaper(req, res) {
   try {
     const { id } = req.params;
-    const guard = await requireDraftPaper(id);
-    if (guard.error) {
-      return res.status(guard.errorStatus).json({ error: guard.error });
+    const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'Test paper not found' });
     }
-    const { name, level, category_id } = req.body;
+    const paper = existing[0];
+    const { name, level, category_id } = req.body || {};
+    const nextName = name?.trim() || null;
+    const nextLevel = level ? String(level).trim().toUpperCase() : null;
+    const nextCategoryId = category_id !== undefined && category_id !== '' && category_id !== null
+      ? Number(category_id)
+      : null;
+
     const { rows } = await pool.query(
       `UPDATE test_papers
        SET name = COALESCE($1, name),
            level = COALESCE($2, level),
            category_id = COALESCE($3, category_id),
            updated_at = NOW()
-       WHERE id = $4 AND status = 'draft'
+       WHERE id = $4
        RETURNING *`,
-      [name?.trim() || null, level || null, category_id ? Number(category_id) : null, id]
+      [nextName, nextLevel, nextCategoryId, id]
     );
+
+    try {
+      const dirPath = await resolvePaperDir(id, rows[0].name || paper.name || '');
+      const cfgPath = path.join(dirPath, 'config.json');
+      const rawCfg = await fs.readFile(cfgPath, 'utf8');
+      const cfg = JSON.parse(rawCfg.replace(/^\uFEFF/, ''));
+      if (nextName) {
+        cfg.title = nextName;
+        cfg.name = nextName;
+      }
+      if (nextLevel) cfg.level = nextLevel;
+      if (nextCategoryId) {
+        const catRes = await pool.query('SELECT slug FROM test_categories WHERE id = $1', [nextCategoryId]);
+        if (catRes.rows[0]?.slug) {
+          cfg.categorySlug = catRes.rows[0].slug;
+        }
+      }
+      await fs.writeFile(cfgPath, JSON.stringify(cfg, null, 2), 'utf8');
+    } catch {
+      // Ignore if local package folder or config.json is not writable/present
+    }
+
     return res.json({ paper: rows[0] });
   } catch (err) {
-    console.error('Update draft paper error:', err);
-    return res.status(500).json({ error: 'Failed to update draft paper' });
+    console.error('Update paper error:', err);
+    return res.status(500).json({ error: 'Failed to update test paper' });
   }
 }
 
@@ -84,11 +113,11 @@ export async function updatePaperDurations(req, res) {
     if (!durations || typeof durations !== 'object') {
       return res.status(400).json({ error: 'durations object is required' });
     }
-    const guard = await requireDraftPaper(id);
-    if (guard.error) {
-      return res.status(guard.errorStatus).json({ error: guard.error });
+    const { rows: existing } = await pool.query('SELECT id, name FROM test_papers WHERE id = $1', [id]);
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'Test paper not found' });
     }
-    const dirPath = await resolvePaperDir(id, guard.paper.name || '');
+    const dirPath = await resolvePaperDir(id, existing[0].name || '');
     const updated = await updatePackageDurations(dirPath, durations);
     await pool.query('UPDATE test_papers SET updated_at = NOW() WHERE id = $1', [id]);
     return res.json({ durations: updated });

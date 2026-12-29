@@ -62,6 +62,17 @@
 - Updated `backend/package.json` `"test"` to run `tests/*.test.js` and `tests/integration/*.test.js`.
 - Recorded pre-restructuring baseline in `docs/SECURITY_TESTING.md` and added regression tests in `backend/tests/integration/regression.test.js` and `frontend/src/pages/exam/tests/`.
 
+## Search Normalization: Ignore Hyphens & Spaces - 2026-12-29
+
+- Updated `normalizeGermanSearch` in `backend/src/core/utils/searchNormalize.js` and `frontend/src/utils/searchNormalize.js` plus PostgreSQL `normalize_german_search` via `backend/db/migrations/021_search_ignore_hyphens_and_spaces.sql` to strip spaces and hyphens (`-`) during search.
+
+## Test Library: Edit Test (Metadata + Timings) & Duplicate Version Fix - 2026-12-29
+
+- Updated `backend/src/features/library/services/seedService.js` to use `pkg.folderName` as the default paper name and skip creating `-v2`/`-v3` duplicates when `package_hash` matches an existing `published` or `archived` paper.
+- Replaced `dedupePapersAndSyncNames.js` with `backend/scripts/db/syncLibraryFromIndex.js` and ran it against `backend/data/tests/index.json`: synced all `107` canonical entries (`paperId`, `name`, `level`, `category_id`) and removed `33` `-v2`/`-v3` duplicate rows.
+- Updated `PATCH /api/library/:id` and `PATCH /api/library/:id/durations` in `backend/src/features/library/controllers/library.controller.js` so Admin/Teacher can edit metadata (`name`, `level`, `category_id`, synced to `config.json`) and timings on any paper (draft or published).
+- Renamed **Edit timings** to **Edit test** in `frontend/src/pages/library/components/PapersTable.jsx` and upgraded the modal in `frontend/src/pages/library/LibraryPage.jsx` to edit both paper metadata and module timings. Verification left to user.
+
 ## Test Library & Users Selection Highlight + Sticky Bulk Bar - 2026-12-28
 
 - Fixed partial-cell selection highlighting in `frontend/src/pages/library/components/PapersTable.jsx` and `frontend/src/pages/library/LibraryPage.css` by using `is-selected` (matching `UsersTable.jsx` and `directory.css`), wrapping `<div className="ud-cell-user">` inside `<td>`, and keeping `.ud-row.is-selected:hover td` uniform in `frontend/src/shared/styles/directory.css`.

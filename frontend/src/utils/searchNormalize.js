@@ -13,7 +13,7 @@ export function normalizeGermanSearch(value) {
     .replace(/ü/g, 'ue')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
+    .replace(/[\s-]+/g, '')
     .trim();
 }
 

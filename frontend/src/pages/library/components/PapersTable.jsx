@@ -58,7 +58,7 @@ export default function LibraryPapersTable({
     preview: ['Preview', Eye],
     details: ['Details', Info],
     corrections: ['Correct a question', Pencil],
-    timings: ['Edit timings', Clock],
+    timings: ['Edit test', Pencil],
     publish: ['Publish', Send],
     unpublish: ['Unpublish', RotateCcw],
     archive: ['Archive', Archive],

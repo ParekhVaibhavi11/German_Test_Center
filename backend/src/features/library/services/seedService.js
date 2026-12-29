@@ -132,7 +132,7 @@ export function validateConfiguration(pkg, entry, categoriesByKey) {
   }
 
   const title = String(
-    config.title || config.name || (typeof entry === 'object' ? entry?.name : '') || pkg.folderName
+    pkg.folderName || config.title || config.name || (typeof entry === 'object' ? entry?.name : '')
   ).trim();
   if (!title) {
     errors.push('Paper title/name is required');
@@ -325,7 +325,7 @@ export async function upsertAndPublishInTransaction(
   if (existing) {
     const sameHash = existing.package_hash === packageHash;
 
-    if (existing.status === 'published' && sameHash && publish) {
+    if (sameHash && (existing.status === 'published' || existing.status === 'archived')) {
       return {
         action: 'skipped',
         paperId: existing.id,
