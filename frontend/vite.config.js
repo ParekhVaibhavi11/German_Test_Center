@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       fs: {
-        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/backend/**', '**/tests/*/**'],
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/backend/**', '**/German-tests/**', '**/tests/*/**'],
       },
       host: env.VITE_DEV_SERVER_HOST || '0.0.0.0',
       port: Number(env.VITE_DEV_SERVER_PORT) || 5173,

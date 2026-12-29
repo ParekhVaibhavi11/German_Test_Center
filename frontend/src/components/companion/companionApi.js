@@ -13,10 +13,6 @@ export async function loadStudy() {
   };
 }
 
-export async function loadReaction(attempt, results) {
-  try {
-    return 'rainbow';
-  } catch {
-    return 'rainbow'; // Finishing is still worth a rainbow when earlier results cannot be read.
-  }
+export async function loadReaction() {
+  return 'rainbow';
 }

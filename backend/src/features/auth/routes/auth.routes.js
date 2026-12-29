@@ -25,7 +25,7 @@ import {
   resetPasswordSchema,
   updateProfileSchema,
   changePasswordSchema,
-} from '../schemas/auth.schema.js';
+} from '../validators/auth.schema.js';
 
 const router = Router();
 

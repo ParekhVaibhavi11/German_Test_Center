@@ -20,6 +20,8 @@ export default function UsersTable({
   rows,
   loading,
   search,
+  showActivity = false,
+  batchLabel = 'Batch',
   selectedSet,
   allVisibleSelected,
   someVisibleSelected,
@@ -46,9 +48,9 @@ export default function UsersTable({
             </th>
             <th scope="col">User</th>
             <th scope="col">Role</th>
-            <th scope="col">Batch</th>
+            <th scope="col">{batchLabel}</th>
             <th scope="col">Status</th>
-            <th scope="col">Last activity</th>
+            {showActivity && <th scope="col">Last activity</th>}
             <th scope="col">
               <span className="ud-sr">Actions</span>
             </th>
@@ -57,7 +59,7 @@ export default function UsersTable({
         <tbody>
           {rows.map((u) => {
             const status = userStatusMeta(u.status);
-            const batchLabel =
+            const rowBatchLabel =
               u.batches?.length > 0 ? u.batches.map((b) => b.name).join(', ') : '';
 
             return (
@@ -93,23 +95,28 @@ export default function UsersTable({
                         {u.name}
                       </button>
                       <span className="ud-email">{u.email}</span>
+                      {!showActivity && u.is_online && <span className="ud-online">Online now</span>}
                     </div>
                   </div>
                 </td>
-                <td className="ud-cell-batch">{formatUserRole(u)}</td>
+                <td className="ud-cell-batch" style={{ whiteSpace: 'nowrap' }}>
+                  {formatUserRole(u)}
+                </td>
                 <td className="ud-cell-batch">
-                  {batchLabel || <span className="ud-muted">—</span>}
+                  {rowBatchLabel || <span className="ud-muted">—</span>}
                 </td>
                 <td>
                   <span className={`ud-status ${status.cls}`}>{status.label}</span>
                 </td>
-                <td className="ud-cell-batch">
-                  {u.is_online ? (
-                    <span className="ud-online">Online now</span>
-                  ) : (
-                    formatRelativeActivity(u.last_activity_at)
-                  )}
-                </td>
+                {showActivity && (
+                  <td className="ud-cell-batch" style={{ whiteSpace: 'nowrap' }}>
+                    {u.is_online ? (
+                      <span className="ud-online">Online now</span>
+                    ) : (
+                      formatRelativeActivity(u.last_activity_at)
+                    )}
+                  </td>
+                )}
                 <td className="ud-cell-actions">
                   <RowMenu
                     label={u.name}

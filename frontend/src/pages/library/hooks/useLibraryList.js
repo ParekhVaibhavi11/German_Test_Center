@@ -1,5 +1,5 @@
+import * as libraryApi from '../api/libraryApi.js';
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest } from '../../../shared/api/client.js';
 import { isAbortError } from '../../../shared/api/errorHandler.js';
 import { useDebouncedSearch } from '../../../hooks/useDebounce.js';
 
@@ -36,7 +36,7 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
       setLoading(true);
       setError('');
       try {
-        const res = await apiRequest('/library', {
+        const res = await libraryApi.fetchLibrary({
           params: {
             ...(debouncedSearch ? { search: debouncedSearch } : {}),
             ...(tab !== 'all' ? { status: tab } : {}),
@@ -110,6 +110,7 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
 
   return {
     papers,
+    setPapers,
     counts,
     pagination,
     tab,

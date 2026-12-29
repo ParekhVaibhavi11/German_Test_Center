@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireApproved, requireRole } from '../../../core/middleware/authMiddleware.js';
 import { validate } from '../../../core/middleware/validate.js';
 import * as controller from '../controllers/notifications.controller.js';
-import { createNotificationSchema, notificationIdParamSchema } from '../schemas/notifications.schema.js';
+import { createNotificationSchema, notificationIdParamSchema } from '../validators/notifications.schema.js';
 
 const router = Router();
 

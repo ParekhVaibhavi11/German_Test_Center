@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { isAnyModalOpen } from '../components/common/RefreshButton';
 import { testService } from '../services/testService';
-import { apiRequest, getAuthToken, setAuthToken } from '../shared/api/client.js';
+import { fetchProfile } from '../pages/profile/api/profileApi.js';
+import { getAuthToken, setAuthToken } from '../shared/api/client.js';
 import AuthPage from '../pages/auth/AuthPage';
 import AppShell from './AppShell/AppShell.jsx';
-import ExamWorkspace from '../features/exam/ExamWorkspace.jsx';
-import { useExamFlow } from '../features/exam/hooks/useExamFlow.js';
+import ExamWorkspace from '../pages/exam/ExamWorkspace.jsx';
+import { useExamFlow } from '../pages/exam/hooks/useExamFlow.js';
 import { StatusState } from '../components/common/StatusState.jsx';
 import { setGreetingDue } from '../components/companion/companionPreference.js';
+import { sayFarewell } from '../components/companion/companionFarewell.js';
+import LogoutConfirmModal from '../components/LogoutConfirmModal.jsx';
 
 function StudentSession({ user, onLogout, onUserUpdated }) {
   const flow = useExamFlow(user);
@@ -36,6 +39,8 @@ function App() {
   const [authChecking, setAuthChecking] = useState(() => Boolean(getAuthToken()));
   const [approvalCheckResult, setApprovalCheckResult] = useState(null);
   const [checkingApproval, setCheckingApproval] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     const token = getAuthToken();
@@ -43,7 +48,7 @@ function App() {
       setAuthChecking(false);
       return;
     }
-    apiRequest('/auth/me')
+    fetchProfile()
       .then((data) => setAuthUser(data.user))
       .catch(() => setAuthToken(null))
       .finally(() => setAuthChecking(false));
@@ -64,7 +69,7 @@ function App() {
     if (!authUser?.id || authUser?.status !== 'approved') return undefined;
     const ping = () => {
       if (document.visibilityState === 'visible') {
-        apiRequest('/auth/me', { skipCache: true }).catch(() => {});
+        fetchProfile({ skipCache: true }).catch(() => {});
       }
     };
     const timer = setInterval(ping, 25000);
@@ -76,10 +81,24 @@ function App() {
   }, [authUser?.id, authUser?.status]);
 
   const handleLogout = () => {
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    const displayName = authUser?.studentName || authUser?.name || authUser?.username || '';
+    setShowLogoutModal(false);
     setAuthToken(null);
-    setAuthUser(null);
-    setApprovalCheckResult(null);
     window.history.replaceState({}, '', '/');
+    sayFarewell({
+      name: displayName,
+      onCovered: () => {
+        setIsLoggingOut(false);
+        setAuthUser(null);
+        setApprovalCheckResult(null);
+      },
+    });
   };
 
   if (authChecking) {
@@ -108,9 +127,10 @@ function App() {
     );
   }
 
-  if (authUser.role === 'admin') {
-    return <AppShell user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />;
-  }
+  const renderAuthenticatedView = () => {
+    if (authUser.role === 'admin') {
+      return <AppShell user={authUser} onUserUpdated={setAuthUser} onLogout={handleLogout} />;
+    }
 
   if (authUser.status === 'pending' || authUser.status === 'rejected') {
     const checkedUser = approvalCheckResult;
@@ -251,7 +271,7 @@ function App() {
                   disabled={checkingApproval}
                   onClick={() => {
                     setCheckingApproval(true);
-                    apiRequest('/auth/me', { skipBuffer: true })
+                    fetchProfile({ skipBuffer: true })
                       .then((data) => {
                         if (data?.user) setApprovalCheckResult(data.user);
                       })
@@ -288,7 +308,21 @@ function App() {
     );
   }
 
-  return <StatusState type="error" title="Portal unavailable" message="Unsupported role." />;
+    return <StatusState type="error" title="Portal unavailable" message="Unsupported role." />;
+  };
+
+  return (
+    <>
+      {renderAuthenticatedView()}
+      <LogoutConfirmModal
+        isOpen={showLogoutModal}
+        userName={authUser.studentName || authUser.name || authUser.username}
+        isLoggingOut={isLoggingOut}
+        onCancel={() => !isLoggingOut && setShowLogoutModal(false)}
+        onConfirm={confirmLogout}
+      />
+    </>
+  );
 }
 
 export default App;

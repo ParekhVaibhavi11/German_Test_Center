@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as usersApi from './api/usersApi.js';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpDown,
@@ -21,7 +22,6 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
 import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
@@ -32,8 +32,9 @@ import {
   Pagination,
   countText,
 } from '../../components/DirectoryUI.jsx';
-import BulkUploadUsersModal from '../../features/users/components/BulkUploadUsersModal.jsx';
-import CreateUserModal from '../../features/users/components/CreateUserModal.jsx';
+import BulkUploadUsersModal from './components/BulkUploadUsersModal.jsx';
+import CreateUserModal from './components/CreateUserModal.jsx';
+import Modal from '../../components/common/Modal.jsx';
 import UsersTable from './components/UsersTable.jsx';
 import { useUsersList } from './hooks/useUsersList.js';
 import { STATUS_OPTIONS, USER_TABS } from './constants.js';
@@ -96,12 +97,15 @@ export default function UsersView({
   const [manageErrors, setManageErrors] = useState({});
   const [manageConfirmStep, setManageConfirmStep] = useState(false);
   const [manageSaving, setManageSaving] = useState(false);
+  const manageBodyRef = useRef(null);
   const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
   const [batchSearch, setBatchSearch] = useState('');
   const debouncedBatchSearch = useDebounce(batchSearch);
   const [pickerBatches, setPickerBatches] = useState([]);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [approveTarget, setApproveTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectSaving, setRejectSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkModal, setBulkModal] = useState(null);
   const [bulkSaving, setBulkSaving] = useState(false);
@@ -119,8 +123,8 @@ export default function UsersView({
   const loadMeta = useCallback(async () => {
     try {
       const [bData, brData] = await Promise.all([
-        apiRequest('/admin/batches', { params: { limit: 100 } }),
-        apiRequest('/admin/branches'),
+        usersApi.fetchAdminBatches({ params: { limit: 100 } }),
+        usersApi.fetchAdminBranches(),
       ]);
       setBatches(bData.batches || []);
       setBranches(brData.branches || []);
@@ -151,7 +155,7 @@ export default function UsersView({
     const controller = new AbortController();
     const term = debouncedBatchSearch.trim();
     setPickerLoading(true);
-    apiRequest('/admin/batches', {
+    usersApi.fetchAdminBatches({
       params: { ...(term ? { search: term } : {}), limit: 50 },
       signal: controller.signal,
       skipCache: true,
@@ -261,17 +265,14 @@ export default function UsersView({
     setError('');
     setBulkNotice('');
     try {
-      const res = await apiRequest('/admin/users/bulk-action', {
-        method: 'POST',
-        body: JSON.stringify({
-          userIds: selectedIds,
-          action: bulkModal.action,
-          role: bulkModal.role,
-          courseLevel: bulkModal.courseLevel,
-          batchIds: bulkModal.batchIds,
-          mode: bulkModal.mode,
-          reason: bulkModal.reason,
-        }),
+      const res = await usersApi.bulkUserAction({
+        userIds: selectedIds,
+        action: bulkModal.action,
+        role: bulkModal.role,
+        courseLevel: bulkModal.courseLevel,
+        batchIds: bulkModal.batchIds,
+        mode: bulkModal.mode,
+        reason: bulkModal.reason,
       });
       const okCount = res.summary?.succeeded ?? 0;
       const failCount = res.summary?.failed ?? 0;
@@ -333,10 +334,7 @@ export default function UsersView({
     if (courseLevel !== undefined) {
       body.courseLevel = courseLevel || null;
     }
-    const res = await apiRequest(`/admin/users/${userId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
+    const res = await usersApi.updateUserStatus(userId, body);
     applyRowUpdate(userId, {
       status,
       ...(res?.user?.role ? { role: res.user.role } : {}),
@@ -368,10 +366,7 @@ export default function UsersView({
 
   const handleRoleChange = async (userId, role) => {
     setOpenMenuId(null);
-    await apiRequest(`/admin/users/${userId}/role`, {
-      method: 'PATCH',
-      body: JSON.stringify({ role }),
-    });
+    await usersApi.updateUserRole(userId, { role });
     applyRowUpdate(userId, { role, status: 'approved' });
     loadUsers();
   };
@@ -509,8 +504,9 @@ export default function UsersView({
 
     const errs = validateManageForm();
     if (Object.keys(errs).length > 0) {
-      setManageErrors(errs);
+      setManageErrors({ ...errs, _form: Object.values(errs)[0] });
       setManageConfirmStep(false);
+      manageBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -537,10 +533,7 @@ export default function UsersView({
         roleChangeReason: isStudentTeacherSwitch ? manageUser.roleChangeReason.trim() : undefined,
         batchChangeReason: isBatchChanged ? manageUser.batchChangeReason.trim() : undefined,
       };
-      const res = await apiRequest(`/admin/users/${manageUser.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      });
+      const res = await usersApi.updateUser(manageUser.id, payload);
       const updatedBatches = batches.filter((b) => manageUser.batchIds.includes(b.id));
       applyRowUpdate(manageUser.id, { ...res.user, batches: updatedBatches });
       setManageUser(null);
@@ -549,8 +542,9 @@ export default function UsersView({
       setManageConfirmStep(false);
       loadUsers();
     } catch (err) {
-      setError(err.message);
+      setManageErrors({ _form: err.message || 'Failed to save changes.' });
       setManageConfirmStep(false);
+      manageBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setManageSaving(false);
     }
@@ -793,6 +787,8 @@ export default function UsersView({
         rows={pagedUsers}
         loading={loading}
         search={debouncedSearch}
+        showActivity={tab === 'student'}
+        batchLabel={tab === 'teacher' ? 'Assigned batches' : 'Batch'}
         selectedSet={selectedSet}
         allVisibleSelected={allVisibleSelected}
         someVisibleSelected={someVisibleSelected}
@@ -811,7 +807,7 @@ export default function UsersView({
             confirmStep: false,
           })
         }
-        onReject={(u) => handleStatusChange(u.id, 'rejected')}
+        onReject={(u) => setRejectTarget(u)}
       />
 
       <Pagination
@@ -884,8 +880,8 @@ export default function UsersView({
               </div>
             </div>
 
-            <form onSubmit={handleSaveManage} className="manage-modal-form">
-              <div className="manage-modal-body">
+            <form onSubmit={handleSaveManage} className="manage-modal-form" noValidate>
+              <div className="manage-modal-body" ref={manageBodyRef}>
                 {manageOriginal?.lastRoleChangeReason && !manageConfirmStep && (
                   <div
                     style={{
@@ -1442,6 +1438,52 @@ export default function UsersView({
         onClose={() => setShowCreate(false)}
         onSuccess={loadUsers}
       />
+
+      <Modal
+        open={Boolean(rejectTarget)}
+        portal
+        title="Deactivate user?"
+        onClose={rejectSaving ? undefined : () => setRejectTarget(null)}
+      >
+        {rejectTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+              Are you sure you want to deactivate{' '}
+              <strong>{rejectTarget.name || rejectTarget.username}</strong>? They will no longer be
+              able to log in until reactivated.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                disabled={rejectSaving}
+                onClick={() => setRejectTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="portal-btn-danger"
+                disabled={rejectSaving}
+                onClick={async () => {
+                  setRejectSaving(true);
+                  try {
+                    await handleStatusChange(rejectTarget.id, 'rejected');
+                    setRejectTarget(null);
+                  } catch (err) {
+                    setError(err.message || 'Failed to deactivate user');
+                    setRejectTarget(null);
+                  } finally {
+                    setRejectSaving(false);
+                  }
+                }}
+              >
+                {rejectSaving ? 'Deactivating…' : 'Deactivate user'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <BulkUploadUsersModal
         open={showBulkUpload}

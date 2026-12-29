@@ -36,19 +36,16 @@ export function parseUsersUploadFile(formData) {
   return request('/admin/users/parse-file', {
     method: 'POST',
     body: formData,
-    timeoutMs: 60000,
   });
 }
 
 export function bulkCreateUsers(payload) {
-  return mutate('/admin/users/bulk', 'POST', payload, { timeoutMs: 60000 });
+  return mutate('/admin/users/bulk', 'POST', payload);
 }
 
 export function fetchTeacherBatches(options = {}) {
   return request('/teacher/batches', options);
 }
 
-export function fetchTeacherStudents(batchId, options = {}) {
-  const qs = batchId ? `?batchId=${encodeURIComponent(batchId)}` : '';
-  return request(`/teacher/students${qs}`, options);
-}
+export const fetchTeacherStudents = (options = {}) => request('/teacher/students', options);
+export const createStudent = payload => mutate('/teacher/students', 'POST', payload);

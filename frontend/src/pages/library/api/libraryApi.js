@@ -33,17 +33,17 @@ export function archivePaper(paperId) {
 }
 
 export function updatePaperDurations(paperId, durations) {
-  return mutate(`/library/${encodeURIComponent(paperId)}/durations`, 'PATCH', durations);
+  return mutate(`/library/${encodeURIComponent(paperId)}/durations`, 'PATCH', { durations });
 }
 
 export function updateSectionMeta(paperId, moduleName, payload) {
-  return mutate(`/library/${encodeURIComponent(paperId)}/sections/${moduleName}`, 'PATCH', payload);
+  return mutate(`/library/${encodeURIComponent(paperId)}/sections/${moduleName}`, 'PUT', payload);
 }
 
 export function updateQuestionCorrection(paperId, moduleName, questionId, payload) {
   return mutate(
     `/library/${encodeURIComponent(paperId)}/questions/${moduleName}/${encodeURIComponent(questionId)}`,
-    'PATCH',
+    'PUT',
     payload
   );
 }
@@ -52,26 +52,5 @@ export function uploadTestPackage(formData) {
   return request('/admin/upload-test', {
     method: 'POST',
     body: formData,
-    timeoutMs: 120000,
   });
-}
-
-export function fetchAdminCategories(options = {}) {
-  return request('/admin/categories', options);
-}
-
-export function createCategory(payload) {
-  return mutate('/admin/categories', 'POST', payload);
-}
-
-export function renameCategory(categoryId, payload) {
-  return mutate(`/admin/categories/${categoryId}`, 'PATCH', payload);
-}
-
-export function deleteCategory(categoryId) {
-  return mutate(`/admin/categories/${categoryId}`, 'DELETE');
-}
-
-export function assignCategoryTests(categoryId, testIds) {
-  return mutate(`/admin/categories/${categoryId}/tests`, 'PUT', { testIds });
 }

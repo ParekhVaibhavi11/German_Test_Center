@@ -13,7 +13,7 @@ import {
   saveRevisionSchema,
   startAttemptSchema,
   submitModuleSchema,
-} from '../schemas/attempts.schema.js';
+} from '../validators/attempts.schema.js';
 
 const router = Router();
 

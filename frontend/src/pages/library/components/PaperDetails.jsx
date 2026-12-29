@@ -1,6 +1,6 @@
+import * as libraryApi from '../api/libraryApi.js';
 import React, { useEffect, useState } from 'react';
 import Modal from '../../../components/common/Modal.jsx';
-import { apiRequest } from '../../../shared/api/client.js';
 import { ChecksBadge } from './PapersTable.jsx';
 import { audioLabel, checksOf, dateLabel, moduleLabel } from '../utils/libraryPresentation.js';
 
@@ -12,7 +12,7 @@ export default function LibraryDetailsDialog({ paper, onClose }) {
     let active = true;
     setData(null);
     setError('');
-    apiRequest(`/library/${paper.id}/details`)
+    libraryApi.fetchPaperDetails(paper.id)
       .then((result) => {
         if (!result?.paper) throw new Error('Paper details are unavailable.');
         if (active) setData(result);

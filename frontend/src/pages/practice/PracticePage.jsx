@@ -1,6 +1,6 @@
+import * as libraryApi from '../library/api/libraryApi.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Clock } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
 import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
 import { DirectorySearch, DirectoryTabs, countText } from '../../components/DirectoryUI.jsx';
 import Modal from '../../components/common/Modal.jsx';
@@ -33,8 +33,8 @@ export default function StudentTestLibraryView({
     try {
       setError('');
       const [paperRes, catRes] = await Promise.all([
-        apiRequest('/library'),
-        apiRequest('/library/categories'),
+        libraryApi.fetchLibrary(),
+        libraryApi.fetchLibraryCategories(),
       ]);
       const loadedPapers = paperRes.papers || [];
       setPapers(loadedPapers);

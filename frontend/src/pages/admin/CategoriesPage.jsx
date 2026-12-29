@@ -1,6 +1,7 @@
+import * as categoriesApi from './api/categoriesApi.js';
+import * as libraryApi from '../library/api/libraryApi.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
 import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useDebouncedSearch } from '../../hooks/useDebounce.js';
 import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
@@ -62,7 +63,7 @@ export default function CategoriesView() {
     setLoading(true);
     setError('');
     try {
-      const catData = await apiRequest('/admin/categories', {
+      const catData = await categoriesApi.fetchAdminCategories({
         params: {
           ...(debouncedSearch ? { search: debouncedSearch } : {}),
           ...(levelFilter !== 'all' ? { level: levelFilter } : {}),
@@ -95,10 +96,10 @@ export default function CategoriesView() {
   }, [loadCategories, reloadToken]);
 
   useEffect(() => {
-    apiRequest('/library')
+    libraryApi.fetchLibrary()
       .then((libData) => setPapers(libData.papers || []))
       .catch(() => {});
-    apiRequest('/admin/courses/levels')
+    categoriesApi.fetchCourseLevels()
       .then((res) => {
         if (Array.isArray(res.levels) && res.levels.length > 0) {
           setCourseLevels(res.levels);
@@ -165,10 +166,7 @@ export default function CategoriesView() {
     setSavingCreate(true);
     setError('');
     try {
-      await apiRequest('/admin/categories', {
-        method: 'POST',
-        body: JSON.stringify({ level: newLevel, name: newName.trim() }),
-      });
+      await categoriesApi.createCategory({ level: newLevel, name: newName.trim() });
       setCreateOpen(false);
       setNewName('');
       await loadCategories();
@@ -191,10 +189,7 @@ export default function CategoriesView() {
     setSavingRename(true);
     setError('');
     try {
-      await apiRequest(`/admin/categories/${renameTarget.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ name: renameValue.trim() }),
-      });
+      await categoriesApi.renameCategory(renameTarget.id, { name: renameValue.trim() });
       setRenameTarget(null);
       await loadCategories();
     } catch (err) {
@@ -209,7 +204,7 @@ export default function CategoriesView() {
     setDeleting(true);
     setError('');
     try {
-      await apiRequest(`/admin/categories/${deleteTarget.id}`, { method: 'DELETE' });
+      await categoriesApi.deleteCategory(deleteTarget.id);
       setDeleteTarget(null);
       await loadCategories();
     } catch (err) {
@@ -236,10 +231,7 @@ export default function CategoriesView() {
     setSavingAssign(true);
     setError('');
     try {
-      await apiRequest(`/admin/categories/${assignCat.id}/tests`, {
-        method: 'PUT',
-        body: JSON.stringify({ testIds: selectedTestIds }),
-      });
+      await categoriesApi.assignCategoryTests(assignCat.id, selectedTestIds);
       setAssignCat(null);
       await loadCategories();
     } catch (err) {

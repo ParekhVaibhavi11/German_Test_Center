@@ -1,6 +1,6 @@
+import { batchesApi } from './api/batchesApi.js';
 import React, { useCallback, useEffect, useState } from 'react';
 import { BarChart3, Layers, Users2 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
 import { matchesAnyGermanSearch } from '../../utils/searchNormalize.js';
 import {
   DirectorySearch,
@@ -22,7 +22,7 @@ export default function TeacherBatchesView({ onSelectBatch, onNavigate }) {
   const loadBatches = useCallback(async () => {
     try {
       setError('');
-      const data = await apiRequest('/teacher/batches');
+      const data = await batchesApi.fetchTeacherBatches();
       setBatches(data.batches || []);
     } catch (err) {
       setError(err.message || 'Failed to load assigned batches');

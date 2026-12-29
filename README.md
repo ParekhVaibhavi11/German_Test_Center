@@ -20,9 +20,21 @@ Computer-Based Testing (CBT) platform for **Bright Future Foundation (BFF)** bui
 Install once from the project root with `npm ci`. The root `package-lock.json` is
 the authoritative lock for both workspaces. Use `npm.cmd` in PowerShell if local
 execution policy blocks `npm.ps1`. Do not create separate workspace lockfiles.
-Private test papers are excluded from Git. Provision the authorized
-`frontend/tests/index.json` catalog for builds and `backend/data/tests/` for the API.
-Full frontend paper copies are used only by offline validation scripts.
+Private packages stay outside Git and the frontend bundle. Provision the authorized
+catalog at `German-tests/index.json` with its package directories for grading tests,
+validation and seeding. The API stores uploaded and imported packages under
+`backend/data/tests/` by default. Preserve this directory across deployments.
+
+From the root, run `npm run validate-test` and `npm run seed-tests -- --dry-run`
+after migrating. Check the report for failed entries before importing. Use
+`npm run seed-tests -- --source <absolute-path> --dry-run` for another catalog.
+Compose mounts the source read-only at `/app/German-tests` and live storage at
+`/tests`. For a running stack use `docker compose exec backend npm run seed-tests -- --dry-run`.
+
+Run `npm test`, `npm run lint` and `npm run build:frontend` from the root.
+On Windows, if esbuild cannot remove temporary files, point TEMP and TMP to a
+writable local directory for the build. See [project layout](docs/ARCHITECTURE.md).
+
 Run `npm run migrate` before deploying both services. Remove old static paper assets from hosting.
 
 ```bash
@@ -36,7 +48,7 @@ npm run dev
 Available backend scripts (`backend/package.json`):
 - `npm run dev` — Start server with `node --watch src/server.js`
 - `npm start` — Start production server
-- `npm run migrate` — Run `database/migrations/001` through `016` on the configured database
+- `npm run migrate` — Apply pending SQL files in `backend/db/migrations/` on the configured database
 - `npm run seed-tests` — Seed test packages from disk
 - `npm run seed-admin` — Supply ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD (12+ characters) in the process environment. Creates an approved administrator only when the email is absent. Existing accounts are unchanged.
 - `npm run seed-data` — Destructive demo reset with shared fixture credentials. Never use for setup or on an existing database.
@@ -59,12 +71,7 @@ Available frontend scripts (`frontend/package.json`):
 - `npm run build` — Production build
 - `npm run preview` — Preview production build
 - `npm run validate-test` — Validate test package structure
-- `npm test` — Run restored grading and exam-flow tests. Current content baseline has eight grading failures; do not treat a nonzero exit as a successful release check.
-
-The six restored frontend scripts come from commit `c85be38^`. Optional directory
-presentation tests run with `node --test scripts/libraryPresentation.test.mjs
-scripts/performancePresentation.test.mjs`. Validation currently reports 1,529
-diagnostics. Package and grading corrections are tracked in Modules 4 and 5.
+- `npm test` runs the page and shared suites, including the grading and presentation tests.
 
 ## Documentation
 

@@ -5,6 +5,8 @@ import {
   createStudentForTeacher,
   findBatchesByTeacherId,
   findStudentsByTeacherId,
+  updateStudentForTeacher,
+  updateStudentStatusForTeacher,
 } from '../repositories/teacher.repository.js';
 
 export const listTeacherBatches = asyncHandler(async (req, res) => {
@@ -43,6 +45,34 @@ export const createTeacherStudent = asyncHandler(async (req, res) => {
   try {
     const student = await createStudentForTeacher(req.user.id, req.body);
     return res.status(201).json({ student, data: student });
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message });
+    }
+    throw err;
+  }
+});
+
+export const updateTeacherStudent = asyncHandler(async (req, res) => {
+  try {
+    const student = await updateStudentForTeacher(req.user.id, Number(req.params.id), req.body);
+    return res.json({ student, data: student });
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message });
+    }
+    throw err;
+  }
+});
+
+export const updateTeacherStudentStatus = asyncHandler(async (req, res) => {
+  try {
+    const student = await updateStudentStatusForTeacher(
+      req.user.id,
+      Number(req.params.id),
+      req.body.status
+    );
+    return res.json({ student, data: student });
   } catch (err) {
     if (err.status) {
       return res.status(err.status).json({ error: err.message });

@@ -1,3 +1,4 @@
+import * as libraryApi from './api/libraryApi.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
@@ -14,7 +15,6 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
 import SharedModal from '../../components/common/Modal.jsx';
 import { DirectorySearch, DirectoryTabs, Pagination } from '../../components/DirectoryUI.jsx';
 import LibraryPapersTable from './components/PapersTable.jsx';
@@ -23,7 +23,7 @@ import { useLibraryList } from './hooks/useLibraryList.js';
 import './LibraryPage.css';
 import ModuleDurationsEditor, {
   extractDurationsFromFiles,
-} from '../../features/library/components/ModuleDurationsEditor.jsx';
+} from './components/ModuleDurationsEditor.jsx';
 import { ObjectiveExam } from '../exam/components/runner/ExamRunner.jsx';
 import { WritingExam } from '../exam/components/writing/WritingExam.jsx';
 import { buildModulePreviewBundle } from '../../services/loadTest.js';
@@ -42,6 +42,7 @@ function Modal(props) {
 export default function TestLibraryView() {
   const {
     papers,
+    setPapers,
     counts,
     pagination,
     tab,
@@ -133,7 +134,7 @@ export default function TestLibraryView() {
 
   const loadCategories = async () => {
     try {
-      const catData = await apiRequest('/library/categories');
+      const catData = await libraryApi.fetchLibraryCategories();
       setCategories(catData.categories || []);
     } catch {
       // handled by library list if offline
@@ -241,10 +242,7 @@ export default function TestLibraryView() {
     setError('');
     setBulkNotice('');
     try {
-      const res = await apiRequest('/library/bulk-action', {
-        method: 'POST',
-        body: JSON.stringify({ ids: selectedIds, action, ...extra }),
-      });
+      const res = await libraryApi.bulkLibraryAction({ ids: selectedIds, action, ...extra });
       const okCount = res.summary?.succeeded ?? 0;
       const failCount = res.summary?.failed ?? 0;
       const failDetails =
@@ -283,7 +281,7 @@ export default function TestLibraryView() {
   const handlePublish = async (id) => {
     setError('');
     try {
-      const res = await apiRequest(`/library/${id}/publish`, { method: 'POST' });
+      const res = await libraryApi.publishPaper(id);
       setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
     } catch (err) {
       setError(err.message);
@@ -293,7 +291,7 @@ export default function TestLibraryView() {
   const handleUnpublish = async (id) => {
     setError('');
     try {
-      const res = await apiRequest(`/library/${id}/unpublish`, { method: 'POST' });
+      const res = await libraryApi.unpublishPaper(id);
       setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
     } catch (err) {
       setError(err.message);
@@ -303,7 +301,7 @@ export default function TestLibraryView() {
   const handleArchive = async (id) => {
     setError('');
     try {
-      const res = await apiRequest(`/library/${id}/archive`, { method: 'POST' });
+      const res = await libraryApi.archivePaper(id);
       setPapers((prev) => prev.map((p) => (p.id === id ? { ...p, ...res.paper } : p)));
     } catch (err) {
       setError(err.message);
@@ -321,7 +319,7 @@ export default function TestLibraryView() {
     setEditDurationModules(mods);
     setEditDurations({});
     try {
-      const res = await apiRequest(`/library/${paper.id}/details`);
+      const res = await libraryApi.fetchPaperDetails(paper.id);
       setEditDurations(res.durations || {});
       const detailMods = Object.keys(res.paper?.validation?.modules || {});
       if (detailMods.length > 0) setEditDurationModules(detailMods);
@@ -340,10 +338,7 @@ export default function TestLibraryView() {
     setSavingTimings(true);
     setError('');
     try {
-      await apiRequest(`/library/${timingsPaper.id}/durations`, {
-        method: 'PATCH',
-        body: JSON.stringify({ durations: editDurations }),
-      });
+      await libraryApi.updatePaperDurations(timingsPaper.id, editDurations);
       setTimingsPaper(null);
       setTimingsConfirmStep(false);
       const parts = Object.entries(editDurations || {})
@@ -371,7 +366,7 @@ export default function TestLibraryView() {
     setPreviewLoading(true);
     setPreviewError('');
     try {
-      const res = await apiRequest(`/library/${previewPaper.id}/bundle/${mod}`);
+      const res = await libraryApi.fetchPaperModuleBundle(previewPaper.id, mod);
       const bundle = await buildModulePreviewBundle({
         testId: previewPaper.id,
         level: previewPaper.level,
@@ -403,7 +398,7 @@ export default function TestLibraryView() {
     setCorrectModule(mod);
     setSelectedQuestion(null);
     try {
-      const res = await apiRequest(`/library/${paperId}/bundle/${mod}`);
+      const res = await libraryApi.fetchPaperModuleBundle(paperId, mod);
       setModuleData(res.data || null);
       setModuleAnswers(res.answers || {});
     } catch {
@@ -422,10 +417,7 @@ export default function TestLibraryView() {
 
   const handleSectionAction = async (action, sectionIndex, sectionData = null) => {
     if (!correctPaper) return;
-    await apiRequest(`/library/${correctPaper.id}/sections/${correctModule}`, {
-      method: 'PUT',
-      body: JSON.stringify({ action, sectionIndex, sectionData }),
-    });
+    await libraryApi.updateSectionMeta(correctPaper.id, correctModule, { action, sectionIndex, sectionData });
     await loadModuleForCorrection(correctPaper.id, correctModule);
   };
 
@@ -452,12 +444,9 @@ export default function TestLibraryView() {
         // keep as string
       }
 
-      await apiRequest(`/library/${correctPaper.id}/questions/${correctModule}/${qId}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          updatedQuestion,
-          updatedAnswer: correctModule !== 'writing' ? parsedAnswer : undefined,
-        }),
+      await libraryApi.updateQuestionCorrection(correctPaper.id, correctModule, qId, {
+        updatedQuestion,
+        updatedAnswer: correctModule !== 'writing' ? parsedAnswer : undefined,
       });
       setSelectedQuestion(null);
       await loadModuleForCorrection(correctPaper.id, correctModule);
@@ -518,10 +507,7 @@ export default function TestLibraryView() {
         formData.append('files', file, rel);
       }
 
-      await apiRequest('/admin/upload-test', {
-        method: 'POST',
-        body: formData,
-      });
+      await libraryApi.uploadTestPackage(formData);
       setShowUpload(false);
       setUploadForm({ id: '', name: '', level: 'A1', categoryId: '', replacesTestId: '' });
       setUploadFiles([]);

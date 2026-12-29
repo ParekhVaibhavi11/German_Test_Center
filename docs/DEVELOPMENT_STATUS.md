@@ -1,5 +1,14 @@
 # Development Status — BFF German CBT
 
+## Page and backend feature ownership — 2026-12-29
+
+- Consolidated frontend features under pages, moved shared configuration to src/config.js and routed page requests through domain API modules. Fixed missing library state and announcement handler references.
+- Split admin subrouters under the existing access checks, colocated validators and tests, and moved database commands under the backend. Both 019 migrations retain their full filenames.
+- Copied 107 indexed packages to the ignored German-tests seed source and verified 2,306 files by SHA-256. Runtime uploads remain in backend/data/tests. Removed 31 empty directories.
+- On disposable PostgreSQL 18, all 20 migrations passed concurrency, repeat, rollback and retry checks. All 70 backend and 108 frontend tests passed. Lint passed with 87 warnings. The production build passed with workspace-local TEMP and TMP.
+- Chrome smoke checks rendered login and all three portals with mock API responses. Full browser workflows remain unverified. Compose mounts and Dockerfile copy sources passed static inspection. Docker was unavailable.
+- Offline validation reported issues in 30 packages. The database seed dry run accepted 77 of 107 packages and wrote no records. Review unsupported question blocks, empty answer keys and missing category mappings before importing.
+
 ## Database-Driven Filters & Explicit Unassigned States - 2026-12-28
 
 - Removed hardcoded `'Nadiad'` branch fallbacks in `ExamSessionsPage.jsx`, `sessions.service.js`, `BatchDetailsPage.jsx`, and `BatchFormModal.jsx`, displaying explicit `'Unassigned'` when `branch_name` is missing.

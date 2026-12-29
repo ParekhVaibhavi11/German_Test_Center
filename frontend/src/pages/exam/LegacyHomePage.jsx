@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Download, Eye, FileText, GraduationCap, UserRound } from 'lucide-react';
-import { MODULE_META } from '../../app/config';
+import { MODULE_META } from '../../config';
 import { BrandMark } from '../../components/common/BrandMark';
 import { TestCard } from '../../components/common/TestCard';
-import { InteractiveReportModal } from '../../features/reports/InteractiveReportModal';
+import { InteractiveReportModal } from './components/InteractiveReportModal';
 import { downloadCompleteReport } from '../../utils/report';
 
 export function HomePage({ profile, selectedTest, moduleStatuses, onStart, onChangeStudent, onChangeTest }) {

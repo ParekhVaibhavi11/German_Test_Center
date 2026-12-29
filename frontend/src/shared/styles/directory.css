@@ -358,7 +358,10 @@
 .ud-cell-batch {
   font-size: 13.5px;
   color: var(--ud-ink);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  max-width: 320px;
 }
 
 .ud-muted {

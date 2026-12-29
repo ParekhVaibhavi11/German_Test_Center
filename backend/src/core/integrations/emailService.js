@@ -1,5 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const logoPath = path.resolve(__dirname, '../../../assets/email-logo.png');
 
 let transporter = null;
 
@@ -20,16 +27,125 @@ function getTransporter() {
   return transporter;
 }
 
+function renderOtpEmailHtml({ subject, heading, intro, otp, hasLogo }) {
+  const digits = String(otp).trim().split('');
+  const digitBoxesHtml = digits
+    .map(
+      (digit) => `
+    <td style="padding: 0 4px;">
+      <div style="
+        width: 44px;
+        height: 52px;
+        line-height: 52px;
+        text-align: center;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-size: 26px;
+        font-weight: 800;
+        color: #1e1b4b;
+        background-color: #f8faff;
+        border: 2px solid #e0e7ff;
+        border-radius: 12px;
+      ">${digit}</div>
+    </td>
+  `
+    )
+    .join('');
+
+  const brandHeader = hasLogo
+    ? `<img src="cid:bff-logo" alt="Bright Future Foundation" width="240" style="display: block; width: 240px; max-width: 100%; height: auto; border: 0; outline: none; text-decoration: none;" />`
+    : `<div style="font-size: 22px; font-weight: 800; color: #b91c1c; letter-spacing: 0.04em;">BFF <span style="color: #0f172a; font-weight: 700;">| Bright Future Foundation</span></div>`;
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 540px; background-color: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05); border: 1px solid #e2e8f0;">
+          <tr>
+            <td align="center" style="padding: 36px 32px 24px 32px; background-color: #ffffff; border-bottom: 1px solid #f1f5f9;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr>
+                  <td align="center">
+                    ${brandHeader}
+                  </td>
+                </tr>
+              </table>
+              <p style="margin: 12px 0 0 0; font-size: 13px; font-weight: 700; color: #4338ca; letter-spacing: 0.08em; text-transform: uppercase;">
+                German Computer-Delivered Testing
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding: 36px 36px 30px 36px;">
+              <h2 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 800; color: #0f172a; text-align: center; letter-spacing: -0.02em;">
+                ${heading}
+              </h2>
+              <p style="margin: 0 0 28px 0; font-size: 14.5px; line-height: 24px; color: #475569; text-align: center;">
+                ${intro}
+              </p>
+
+              <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 28px auto;">
+                <tr>
+                  ${digitBoxesHtml}
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px; margin-bottom: 26px;">
+                <tr>
+                  <td style="padding: 12px 16px; text-align: center;">
+                    <span style="font-size: 13px; font-weight: 600; color: #b45309;">
+                      &#9201; Valid for <strong>10 minutes</strong>. Do not share this code.
+                    </span>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin: 0 0 8px 0; font-size: 13px; line-height: 20px; color: #64748b; text-align: center;">
+                Bright Future Foundation staff will never ask you for your verification code.
+              </p>
+              <p style="margin: 0; font-size: 12.5px; line-height: 18px; color: #94a3b8; text-align: center;">
+                If you did not initiate this request, you can safely disregard this email or notify your academy administrator.
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding: 22px 36px 26px 36px; text-align: center; background-color: #f8fafc; border-top: 1px solid #f1f5f9;">
+              <p style="margin: 0 0 4px 0; font-size: 12px; font-weight: 600; color: #64748b;">
+                Bright Future Foundation &middot; German CBT Platform
+              </p>
+              <p style="margin: 0; font-size: 11px; color: #94a3b8; line-height: 16px;">
+                This automated security email was sent to your registered account.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `.trim();
+}
+
 export async function sendOtpEmail({ to, name, otp, purpose }) {
   const isReset = purpose === 'password_reset';
   const subject = isReset
-    ? 'Reset Your Password - BFF German CBT'
+    ? 'Reset Your Password - Bright Future Foundation'
     : 'Your Verification Code - Bright Future Foundation';
 
-  const heading = isReset ? 'Password Reset Request' : 'Verify Your Email Address';
+  const heading = isReset ? 'Password Reset Code' : 'Verification Code';
   const intro = isReset
-    ? 'We received a request to reset your password for your BFF German CBT account. Use the 6-digit code below to set a new password:'
-    : 'Thank you for registering with Bright Future Foundation (BFF) German CBT. Please use the 6-digit verification code below to complete your sign-up:';
+    ? 'Use the following 6-digit one-time password (OTP) to reset your password for the German CBT testing system:'
+    : 'Use the following 6-digit one-time password (OTP) to complete your registration for the German CBT testing system:';
 
   const text = [
     `Hello ${name || 'Student'},`,
@@ -38,54 +154,14 @@ export async function sendOtpEmail({ to, name, otp, purpose }) {
     '',
     `Verification Code: ${otp}`,
     '',
-    'This code will expire in 10 minutes. If you did not request this, you can safely ignore this email.',
+    'Valid for 10 minutes. Do not share this code.',
+    'If you did not initiate this request, you can safely disregard this email or notify your academy administrator.',
     '',
-    'Regards,',
-    'Bright Future Foundation - German CBT Team',
+    'Bright Future Foundation · German CBT Platform',
   ].join('\n');
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${subject}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2937;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f5f7;padding:32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
-          <tr>
-            <td style="padding:24px 32px;background-color:#4f46e5;color:#ffffff;">
-              <div style="font-size:20px;font-weight:700;letter-spacing:0.5px;">BFF | Bright Future Foundation</div>
-              <div style="font-size:13px;opacity:0.9;margin-top:4px;">German CBT Test Center</div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:32px;">
-              <h2 style="margin:0 0 12px 0;font-size:20px;font-weight:600;color:#111827;">${heading}</h2>
-              <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#4b5563;">Hello ${name || 'Student'},</p>
-              <p style="margin:0 0 24px 0;font-size:14px;line-height:1.6;color:#4b5563;">${intro}</p>
-              <div style="background-color:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:20px;text-align:center;margin:0 0 24px 0;">
-                <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#6d28d9;margin-bottom:8px;font-weight:600;">6-Digit Code</div>
-                <div style="font-size:32px;font-weight:700;letter-spacing:8px;color:#4f46e5;font-family:monospace;">${otp}</div>
-              </div>
-              <p style="margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#6b7280;">This code expires in <strong>10 minutes</strong>.</p>
-              <p style="margin:0;font-size:13px;line-height:1.5;color:#6b7280;">If you did not request this, please ignore this email.</p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:16px 32px;background-color:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#9ca3af;text-align:center;">
-              Bright Future Foundation &bull; German A1 &amp; A2 CBT Platform
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  const hasLogo = fs.existsSync(logoPath);
+  const html = renderOtpEmailHtml({ subject, heading, intro, otp, hasLogo });
 
   if (!env.isProduction) {
     console.log(`[OTP] ${to} (${purpose}): ${otp}`);
@@ -107,6 +183,17 @@ export async function sendOtpEmail({ to, name, otp, purpose }) {
       subject,
       text,
       html,
+      ...(hasLogo
+        ? {
+            attachments: [
+              {
+                filename: 'bright-future-foundation-logo.png',
+                path: logoPath,
+                cid: 'bff-logo',
+              },
+            ],
+          }
+        : {}),
     });
 
     return { delivered: true };

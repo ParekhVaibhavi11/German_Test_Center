@@ -12,11 +12,11 @@ import {
   Users,
 } from 'lucide-react';
 import { batchesApi } from './api/batchesApi.js';
-import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
-import BatchMembersTab from '../../features/batches/components/BatchMembersTab.jsx';
-import BatchCoursesTab from '../../features/batches/components/BatchCoursesTab.jsx';
-import BatchScheduleTab from '../../features/batches/components/BatchScheduleTab.jsx';
-import BatchActivityTab from '../../features/batches/components/BatchActivityTab.jsx';
+import BatchFormModal from './components/BatchFormModal.jsx';
+import BatchMembersTab from './components/BatchMembersTab.jsx';
+import BatchCoursesTab from './components/BatchCoursesTab.jsx';
+import BatchScheduleTab from './components/BatchScheduleTab.jsx';
+import BatchActivityTab from './components/BatchActivityTab.jsx';
 
 const TABS = [
   { id: 'students', label: 'Students', icon: Users },

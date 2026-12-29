@@ -1,6 +1,6 @@
 # Database Schema — BFF German CBT
 
-Raw PostgreSQL managed via sequential SQL migrations in `database/migrations/`.
+Raw PostgreSQL managed via sequential SQL migrations in `backend/db/migrations/`.
 
 ## Module 2 migration verification
 
@@ -12,7 +12,7 @@ is released. Imported runners never connect or execute automatically.
 Run `npm run test:migrations` from the project root with MIGRATION_TEST_URL set
 to a disposable server with CREATE DATABASE permission. The verifier creates a
 unique database and drops only that database in cleanup. PostgreSQL 18 verified
-all 18 migrations, concurrent runners, repeat execution, retained fixture data,
+all 20 migrations, concurrent runners, repeat execution, retained fixture data,
 DDL/ledger rollback, retry, and non-overwriting administrator setup. No existing
 application database was accessed.
 
@@ -42,6 +42,11 @@ Migration 018 adds attempt_papers with one private JSONB bundle per attempt. Del
 | `016_attempt_revisions.sql` | `attempt_revisions` table storing non-destructive student revision answers, revealed question locks, and revised scores |
 | `017_notification_enhancements.sql` | Adds `severity`, `category`, and `requires_confirmation` to `notifications`, plus nullable `read_at`, `dismissed_at`, and `confirmed_at` on `notification_reads` |
 | `018_attempt_papers.sql` | Private paper JSON and grading data for each attempt |
+| `019_german_search_normalization.sql` | German search normalization |
+| `019_paper_versioning_and_immutability.sql` | Permanent paper IDs, content versions and publication constraints |
+
+The runner identifies applied migrations by full filename. Preserve both 019 names.
+Use 020 for the next migration. Database scripts live in `backend/scripts/db/`.
 
 ## Core Tables (Verified from `001_init.sql` & `005_test_papers_hybrid.sql`)
 
@@ -111,5 +116,5 @@ exam_sessions 1──* attempts
 
 ## Migration Strategy
 
-- Add new numbered `.sql` files in `backend/src/db/migrations/` (never edit already-applied migrations).
+- Add new numbered `.sql` files in `backend/db/migrations/` (never edit already-applied migrations).
 - Run `npm run migrate` inside `backend/`.

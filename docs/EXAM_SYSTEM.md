@@ -51,12 +51,12 @@ Synthetic browser checks also verify reading answer selection, flagging, reset c
 - Modules rendered via `HomePage` → `ObjectiveExam` (Listening, Reading, Grammar) and `WritingExam` (Writing Part 1 / Part 2 / Structured).
 - Listening includes `ListeningStartOverlay`, `ReadingTimeBanner`, and `RestrictedAudioPlayer`.
 - Countdown timer via `hooks/useCountdownTimer.js`.
-- Fullscreen enforcement via `components/common/FullscreenLock.jsx` and `features/exam/hooks/useFullscreenEnforcement.js`.
+- Fullscreen enforcement via `components/common/FullscreenLock.jsx` and `pages/exam/hooks/useFullscreenEnforcement.js`.
 - Client-side persistence currently handled via `services/attemptService.js` (`storageAdapter.js`).
-- `features/exam/hooks/useExamFlow.js` coordinates selection and returns. `useExamAttempt` starts or resumes practice on selection and scheduled attempts on instruction confirmation. It also synchronizes warnings.
+- `pages/exam/hooks/useExamFlow.js` coordinates selection and returns. `useExamAttempt` starts or resumes practice on selection and scheduled attempts on instruction confirmation. It also synchronizes warnings.
 - The runner waits for a matching server receipt before advancing. Failed saves retain answers for retry.
 
-## Question Types (`frontend/src/features/questions/components/`)
+## Question Types (`frontend/src/pages/exam/components/questions/`)
 Registered in `questionRegistry.js` and rendered by `QuestionBlock.jsx`:
 - `ChoiceQuestion`
 - `ConversationOrderingQuestion`
@@ -80,4 +80,4 @@ Registered in `questionRegistry.js` and rendered by `QuestionBlock.jsx`:
 ## Pending Exam System Specifications
 - Server-side attempt submission, answer auto-save, and result release APIs.
 - Writing evaluation workflow & rubric scoring.
-- Exact ZIP manifest schema documentation (validate against `backend/src/modules/library/packageUtils.js` when updating).
+- Exact ZIP manifest schema documentation (validate against `backend/src/features/library/services/packageUtils.js` when updating).

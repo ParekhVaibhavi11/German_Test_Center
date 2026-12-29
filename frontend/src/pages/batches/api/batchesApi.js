@@ -1,6 +1,7 @@
 import { mutate, request } from '../../../shared/api/client.js';
 
 export const batchesApi = {
+  fetchTeacherBatches: () => request('/teacher/batches'),
   getBranches: (options = {}) => request('/admin/branches', options),
   getCourseLevels: (options = {}) => request('/admin/courses/levels', options),
   listBatches: (params = {}, options = {}) => {

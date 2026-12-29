@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { TESTS_ROOT } from './features/library/services/packageUtils.js';
 import { pool } from './core/config/db.js';
-import { runMigrations } from '../../database/migrate.js';
+import { runMigrations } from '../db/migrate.js';
 
 try {
   await fs.mkdir(TESTS_ROOT, { recursive: true });

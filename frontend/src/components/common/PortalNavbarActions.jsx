@@ -9,7 +9,7 @@ import {
   Megaphone,
   X,
 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
+import * as notificationsApi from '../../pages/notifications/api/notificationsApi.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import RefreshButton from './RefreshButton.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
@@ -50,7 +50,7 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
 
   const loadNotifications = useCallback(async () => {
     try {
-      const data = await apiRequest('/notifications');
+      const data = await notificationsApi.fetchNotifications();
       setNotifications(data.notifications || []);
       setUnreadCount(Number(data.unreadCount || 0));
       window.dispatchEvent(new CustomEvent('german-notifications-data', { detail: data }));
@@ -86,7 +86,7 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
   const handleMarkRead = async (n) => {
     if (n.is_read) return;
     try {
-      await apiRequest(`/notifications/${n.id}/read`, { method: 'POST' });
+      await notificationsApi.markRead(n.id);
       setNotifications((prev) =>
         prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item))
       );
@@ -100,7 +100,7 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
   const handleMarkAllRead = async () => {
     if (unreadCount === 0) return;
     try {
-      await apiRequest('/notifications/read-all', { method: 'POST' });
+      await notificationsApi.markAllRead();
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
       setUnreadCount(0);
       await loadNotifications();
@@ -113,11 +113,11 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
     setClearing(true);
     try {
       if (id == null) {
-        await apiRequest('/notifications/dismiss-all', { method: 'POST' });
+        await notificationsApi.dismissAll();
         setNotifications([]);
         setUnreadCount(0);
       } else {
-        await apiRequest(`/notifications/${id}/dismiss`, { method: 'POST' });
+        await notificationsApi.dismiss(id);
         setNotifications((prev) => {
           const target = prev.find((item) => item.id === id);
           if (target && !target.is_read) {

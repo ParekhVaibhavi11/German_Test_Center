@@ -8,7 +8,7 @@ import { env } from '../../src/core/config/env.js';
 import {
   batchIdParamSchema,
   listBatchesQuerySchema,
-} from '../../src/features/batches/schemas/batches.schema.js';
+} from '../../src/features/batches/validators/batches.schema.js';
 
 function runMiddleware(middleware, req) {
   return new Promise((resolve) => {

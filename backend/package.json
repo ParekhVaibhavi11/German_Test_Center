@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/start.js",
-    "test": "node --test tests/*.test.js tests/integration/*.test.js",
-    "migrate": "node ../database/migrate.js",
-    "test:migrations": "node ../database/verifyMigrations.js",
-    "seed-admin": "node ../database/seedAdmin.js",
-    "seed-data": "node ../database/seedData.js",
-    "seed-tests": "node ../database/seedTests.js"
+    "test": "node ../scripts/run-tests.mjs",
+    "migrate": "node db/migrate.js",
+    "test:migrations": "node scripts/db/verifyMigrations.js",
+    "seed-admin": "node scripts/db/seedAdmin.js",
+    "seed-data": "node scripts/db/seedData.js",
+    "seed-tests": "node scripts/db/seedTests.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

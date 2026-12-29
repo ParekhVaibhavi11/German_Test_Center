@@ -10,7 +10,7 @@ import {
   sessionIdParamSchema,
   sessionStudentParamSchema,
   updateSessionSchema,
-} from '../schemas/sessions.schema.js';
+} from '../validators/sessions.schema.js';
 
 const router = Router();
 

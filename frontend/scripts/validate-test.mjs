@@ -1,15 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import process from 'node:process';
 import { readJsonFile, validateTest } from './package-checks.mjs';
 
-const testsDir = path.join(process.cwd(), 'tests');
+const testsDir = fileURLToPath(new URL('../../German-tests/', import.meta.url));
 const errors = [];
 let index = [];
 
 try {
   index = readJsonFile(path.join(testsDir, 'index.json'));
 } catch (error) {
-  errors.push(`tests/index.json could not be read (${error.message})`);
+  errors.push(`German-tests/index.json could not be read (${error.message})`);
 }
 
 for (const entry of index) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BRAND_LOGO } from '../../app/config';
+import { BRAND_LOGO } from '../../config';
 
 export function BrandMark({ compact = false }) {
   return (

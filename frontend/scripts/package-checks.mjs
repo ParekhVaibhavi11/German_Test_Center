@@ -3,14 +3,14 @@ import path from 'node:path';
 import { answerKeyProblems, collectAssets, collectQuestions } from '../src/utils/paperValidation.js';
 export { collectQuestions, answerKeyProblems } from '../src/utils/paperValidation.js';
 
-const INVISIBLE_CHARACTER = /[­​-‍⁠﻿]/;
+const INVISIBLE_CHARACTER = /[\u00ad\u200b-\u200d\u2060\ufeff]/;
 // UTF-8 umlauts re-read as Windows-1252/Latin-1, e.g. "Ã¤" (ä), "Ã¼" (ü), "ÃŸ" (ß), "Ã–" (Ö).
 const MOJIBAKE = /[ÃÂ][\u0080-¿ŒœŸ–—‘-„]/;
 
 
 // Notepad's "UTF-8 with BOM" starts the file with U+FEFF; Vite strips it on import, so do the same.
 export function parseJsonText(text) {
-  return JSON.parse(String(text).replace(/^﻿/, ''));
+  return JSON.parse(String(text).replace(/^\ufeff/, ''));
 }
 
 export function readJsonFile(file) {
@@ -38,7 +38,7 @@ export function textProblems(value, where = '') {
 
 
 
-// Validates tests/<testId> the way src/services/loadTest.js loads it.
+// Validates German-tests/<testId> the way src/services/loadTest.js loads it.
 export function validateTest(testsDir, testId) {
   const dir = path.join(testsDir, testId);
   const errors = [];
@@ -51,7 +51,7 @@ export function validateTest(testsDir, testId) {
   };
   const read = (relative) => {
     if (!exists(relative)) {
-      errors.push(`Missing file: tests/${testId}/${relative}`);
+      errors.push(`Missing file: German-tests/${testId}/${relative}`);
       return null;
     }
     try {
@@ -60,7 +60,7 @@ export function validateTest(testsDir, testId) {
       errors.push(...textProblems(data, relative));
       return data;
     } catch (error) {
-      errors.push(`Invalid JSON in tests/${testId}/${relative} (${error.message})`);
+      errors.push(`Invalid JSON in German-tests/${testId}/${relative} (${error.message})`);
       return null;
     }
   };
@@ -96,7 +96,7 @@ export function validateTest(testsDir, testId) {
     const assets = collectAssets(questions);
     if (module === 'listening' && questions.audioMode !== 'perTask' && config.audio !== null) assets.push(config.audio || 'listening/audio.mp3');
     assets.filter((ref) => !/^(https?:|data:|blob:)/i.test(ref)).forEach((ref) => {
-      if (!exists(ref.replace(/^\.?\//, ''))) errors.push(`${module}: missing asset tests/${testId}/${ref}`);
+      if (!exists(ref.replace(/^\.?\//, ''))) errors.push(`${module}: missing asset German-tests/${testId}/${ref}`);
     });
 
     const answerKey = { ...(answers.answers || {}) };

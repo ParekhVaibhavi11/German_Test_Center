@@ -60,15 +60,15 @@ Verification uses approval.routes.test.js with a mocked PostgreSQL pool and real
 
 ## Testing Strategy
 
-Module 2 restored six frontend scripts from `c85be38^`, without changing assertions
-or private paper content. Backend tests pass 42/42, also with clean workspace
-dependencies. Frontend flow passes 5/5, grading remains 5/13 (eight failures),
-presentation tests pass 13/13, and the restored package validator reports 1,529
-diagnostics. These failures remain release issues for Modules 4/5. The build
-passes using workspace-local TEMP/TMP on Windows. Installed dependencies were
-verified with lifecycle scripts disabled. A code-only build still needs the
-authorized ignored paper tree required by loadTest.js.
-- `npm --prefix frontend test` runs grading and exam-flow tests. Run `node --test frontend/scripts/examFlow.test.mjs` for the isolated Vite hook tests with in-memory storage and API doubles.
+Run `npm test` at the root. The shared runner discovers sorted .test.js and
+.test.mjs files under backend features and tests, and frontend src and scripts.
+Use `npm run test:backend` or `npm run test:frontend` for one workspace.
+HTTP tests live in `backend/tests/integration/`, shared tests in `backend/tests/unit/`
+and domain tests in `backend/src/features/<feature>/tests/`. Set MIGRATION_TEST_URL
+only for a disposable PostgreSQL instance with database creation privileges.
+Grading needs the private German-tests catalog. Run the isolated hook suite with
+`node --test frontend/src/pages/exam/tests/examFlow.test.mjs`.
+
 - **Test package validation:** `cd frontend && npm run validate-test` (runs `node scripts/validate-test.mjs`).
 - `npm --prefix backend test` includes library service and HTTP tests for both API prefixes, with temporary packages and a mocked PostgreSQL pool. These tests check SQL predicates without executing them against PostgreSQL.
 

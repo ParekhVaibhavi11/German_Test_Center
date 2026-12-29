@@ -1,5 +1,5 @@
 import React from 'react';
-import { enterFullscreen } from '../../../../utils/fullscreen.js';
+import { enterFullscreen } from '../../utils/fullscreen.js';
 
 export function FullscreenLock({
   isLeaveWarning = false,

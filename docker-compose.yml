@@ -40,6 +40,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-German CBT <no-reply@germancbt.local>}
     volumes:
       - ./backend/data/tests:/tests
+      - ./German-tests:/app/German-tests:ro
     depends_on:
       db:
         condition: service_healthy

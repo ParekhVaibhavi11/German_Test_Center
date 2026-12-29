@@ -1,5 +1,5 @@
 export function stripLeadingNumber(text) {
-  return String(text || '').replace(/^\d+[\.\)]\s*/, '').trim();
+  return String(text || '').replace(/^\d+[.)]\s*/, '').trim();
 }
 
 export function formatRelativeActivity(value) {

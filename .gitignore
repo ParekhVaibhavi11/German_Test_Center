@@ -9,7 +9,9 @@ frontend/.build-temp/
 Thumbs.db
 
 # Test paper assets and local data
-frontend/tests/
+/German-tests/
+backend/scripts/db/reports/*.json
+!backend/scripts/db/reports/seed-report.json
 backend/data/
 
 # Local Antigravity skill creator and generated skills

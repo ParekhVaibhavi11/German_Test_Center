@@ -1,5 +1,5 @@
+import * as usersApi from '../api/usersApi.js';
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest } from '../../../shared/api/client.js';
 import { isAbortError } from '../../../shared/api/errorHandler.js';
 import { useDebouncedSearch } from '../../../hooks/useDebounce.js';
 
@@ -53,7 +53,7 @@ export function useUsersList({ refreshKey, initialTab = 'all', initialBatchId = 
         setError('');
       }
       try {
-        const res = await apiRequest('/admin/users', {
+        const res = await usersApi.fetchUsers({
           params: {
             ...(debouncedSearch ? { search: debouncedSearch } : {}),
             ...(tab !== 'all' ? { tab } : {}),

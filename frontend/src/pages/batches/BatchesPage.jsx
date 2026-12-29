@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import { batchesApi } from './api/batchesApi.js';
 import { useBatchesList } from './hooks/useBatchesList.js';
-import BatchFormModal from '../../features/batches/components/BatchFormModal.jsx';
-import TeacherAssignmentsModal from '../../features/batches/components/TeacherAssignmentsModal.jsx';
+import BatchFormModal from './components/BatchFormModal.jsx';
+import TeacherAssignmentsModal from './components/TeacherAssignmentsModal.jsx';
 import {
   DirectorySearch,
   DirectoryTabs,

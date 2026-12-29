@@ -15,11 +15,13 @@
     "test:frontend": "npm --workspace=frontend run test",
     "test:backend": "npm --workspace=backend run test",
     "test:migrations": "npm --workspace=backend run test:migrations",
-    "lint": "eslint backend frontend eslint.config.mjs",
+    "lint": "eslint backend frontend scripts eslint.config.mjs",
     "format:check": "prettier --check .",
     "seed-admin": "npm --workspace=backend run seed-admin",
     "migrate": "npm --workspace=backend run migrate",
-    "seed-tests": "npm --workspace=backend run seed-tests"
+    "seed-tests": "npm --workspace=backend run seed-tests --",
+    "seed-data": "npm --workspace=backend run seed-data",
+    "validate-test": "npm --workspace=frontend run validate-test"
   },
   "dependencies": {
     "express-rate-limit": "^8.7.6",

@@ -78,8 +78,13 @@ export async function findStudentsByTeacherId(
 
   const { rows } = await pool.query(
     `SELECT u.id,
+            u.username,
             u.name,
             u.email,
+            u.mobile,
+            u.qualification,
+            u.address,
+            u.course_level,
             u.status,
             (
               SELECT MAX(GREATEST(a.submitted_at, a.started_at))
@@ -227,6 +232,159 @@ export async function createStudentForTeacher(
       ...student,
       batches: [{ id: assignedBatch.id, name: assignedBatch.name, level: assignedBatch.level }],
     };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function assertTeacherOwnsStudent(client, teacherId, studentId) {
+  const res = await client.query(
+    `SELECT u.id, u.role, u.status
+     FROM users u
+     INNER JOIN batch_members sbm
+       ON sbm.user_id = u.id
+      AND sbm.member_role = 'student'
+     INNER JOIN batch_members tbm
+       ON tbm.batch_id = sbm.batch_id
+      AND tbm.user_id = $1
+     WHERE u.id = $2
+       AND u.role = 'student'
+     LIMIT 1`,
+    [teacherId, studentId]
+  );
+  if (res.rows.length === 0) {
+    const err = new Error('Student not found in your assigned batches');
+    err.status = 404;
+    throw err;
+  }
+  return res.rows[0];
+}
+
+export async function updateStudentForTeacher(
+  teacherId,
+  studentId,
+  { name, username, email, mobile, qualification, address, courseLevel, status, batchIds }
+) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await assertTeacherOwnsStudent(client, teacherId, studentId);
+
+    const trimmedName = String(name || '').trim();
+    const trimmedUsername = String(username || '').trim().toLowerCase();
+    const trimmedEmail = String(email || '').trim().toLowerCase();
+    const trimmedMobile = mobile ? String(mobile).trim() : '';
+
+    const dup = await client.query(
+      'SELECT id FROM users WHERE (email = $1 OR username = $2) AND id <> $3',
+      [trimmedEmail, trimmedUsername, studentId]
+    );
+    if (dup.rows.length > 0) {
+      await client.query('ROLLBACK');
+      const err = new Error('Email or username is already in use by another user');
+      err.status = 409;
+      throw err;
+    }
+
+    const normalizedCourseLevel =
+      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
+
+    const { rows } = await client.query(
+      `UPDATE users
+       SET name = $1,
+           username = $2,
+           email = $3,
+           mobile = $4,
+           qualification = $5,
+           address = $6,
+           course_level = $7,
+           status = COALESCE($8, status),
+           updated_at = NOW()
+       WHERE id = $9 AND role = 'student'
+       RETURNING id, username, name, email, mobile, qualification, address, course_level, status`,
+      [
+        trimmedName,
+        trimmedUsername,
+        trimmedEmail,
+        trimmedMobile || null,
+        qualification ? String(qualification).trim() : null,
+        address ? String(address).trim() : null,
+        normalizedCourseLevel,
+        status || null,
+        studentId,
+      ]
+    );
+
+    if (Array.isArray(batchIds)) {
+      const teacherBatchesRes = await client.query(
+        'SELECT batch_id FROM batch_members WHERE user_id = $1',
+        [teacherId]
+      );
+      const allowedSet = new Set(teacherBatchesRes.rows.map((r) => Number(r.batch_id)));
+      const nextIds = [...new Set(batchIds.map(Number).filter((id) => allowedSet.has(id)))];
+      if (nextIds.length === 0) {
+        await client.query('ROLLBACK');
+        const err = new Error('Student must remain in at least one of your assigned batches');
+        err.status = 400;
+        throw err;
+      }
+
+      const allowedArr = [...allowedSet];
+      await client.query(
+        `DELETE FROM batch_members
+         WHERE user_id = $1
+           AND member_role = 'student'
+           AND batch_id = ANY($2::int[])
+           AND NOT (batch_id = ANY($3::int[]))`,
+        [studentId, allowedArr, nextIds]
+      );
+
+      for (const bid of nextIds) {
+        await client.query(
+          `INSERT INTO batch_members (batch_id, user_id, member_role)
+           VALUES ($1, $2, 'student')
+           ON CONFLICT (batch_id, user_id) DO NOTHING`,
+          [bid, studentId]
+        );
+      }
+    }
+
+    const batchesRes = await client.query(
+      `SELECT b.id, b.name, b.level
+       FROM batches b
+       INNER JOIN batch_members bm ON bm.batch_id = b.id AND bm.user_id = $1
+       INNER JOIN batch_members tbm ON tbm.batch_id = b.id AND tbm.user_id = $2
+       ORDER BY b.name ASC`,
+      [studentId, teacherId]
+    );
+
+    await client.query('COMMIT');
+    return { ...rows[0], batches: batchesRes.rows };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function updateStudentStatusForTeacher(teacherId, studentId, status) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await assertTeacherOwnsStudent(client, teacherId, studentId);
+    const { rows } = await client.query(
+      `UPDATE users
+       SET status = $1, updated_at = NOW()
+       WHERE id = $2 AND role = 'student'
+       RETURNING id, username, name, email, status`,
+      [status, studentId]
+    );
+    await client.query('COMMIT');
+    return rows[0];
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     throw err;

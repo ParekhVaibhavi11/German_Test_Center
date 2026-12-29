@@ -47,7 +47,7 @@ const server = await createServer({
   ],
 });
 
-const { useCountdownTimer } = await server.ssrLoadModule('/src/hooks/useCountdownTimer.js');
+const { useCountdownTimer } = await server.ssrLoadModule('/src/pages/exam/hooks/useCountdownTimer.js');
 
 after(() => server.close());
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from '../shared/api/client.js';
+import { fetchTeacherStudents } from '../pages/users/api/usersApi.js';
 import { isAbortError } from '../shared/api/errorHandler.js';
 import { fetchAttemptsHistory } from '../pages/exam/api/attemptsApi.js';
 import { fetchSessionBatches } from '../pages/sessions/api/sessionsApi.js';
@@ -84,7 +84,7 @@ export default function PerformanceBrowse({
       }
       const [studentsList, practiceRes] = await Promise.all([
         role === 'teacher'
-          ? apiRequest('/teacher/students', {
+          ? fetchTeacherStudents({
               params: {
                 batchId: batch.id,
                 ...(debouncedTerm ? { search: debouncedTerm } : {}),

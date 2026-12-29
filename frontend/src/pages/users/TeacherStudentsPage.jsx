@@ -1,10 +1,13 @@
+import * as usersApi from './api/usersApi.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BarChart3, FileSpreadsheet, UserPlus } from 'lucide-react';
+import { CheckCircle2, FileSpreadsheet, Trash2, TrendingUp, UserCog, UserPlus } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
 import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useDebouncedSearch } from '../../hooks/useDebounce.js';
 import { DirectorySearch, Pagination, RowMenu, countText } from '../../components/DirectoryUI.jsx';
-import CreateUserModal from '../../features/users/components/CreateUserModal.jsx';
+import CreateUserModal from './components/CreateUserModal.jsx';
+import ManageTeacherStudentModal from '../../features/users/components/ManageTeacherStudentModal.jsx';
+import Modal from '../../components/common/Modal.jsx';
 import { exportToCsv } from '../../utils/exportCsv.js';
 import { formatRelativeActivity } from '../../utils/formatters.js';
 import { STATUS_OPTIONS, formatUserRole, userStatusMeta } from './constants.js';
@@ -16,6 +19,25 @@ const TEACHER_STATUS_OPTIONS = [
 ];
 
 function getInitials(name = '') {
+  const handleConfirmStatusChange = async () => {
+    if (!statusTarget || statusSaving) return;
+    const nextStatus = statusTarget.status === 'approved' ? 'rejected' : 'approved';
+    setStatusSaving(true);
+    try {
+      await apiRequest(`/teacher/students/${statusTarget.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setStatusTarget(null);
+      setReloadToken((n) => n + 1);
+    } catch (err) {
+      setError(err.message || 'Failed to update student status');
+      setStatusTarget(null);
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
   return (
     name
       .split(/\s+/)
@@ -44,6 +66,9 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
+  const [managingStudent, setManagingStudent] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
+  const [statusSaving, setStatusSaving] = useState(false);
 
   const resetPage = useCallback(() => setPage(1), []);
   const {
@@ -59,7 +84,7 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
   }, [initialBatchId]);
 
   useEffect(() => {
-    apiRequest('/teacher/batches')
+    usersApi.fetchTeacherBatches()
       .then((res) => setBatches(res.batches || []))
       .catch(() => {});
   }, []);
@@ -71,7 +96,7 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
         setLoading(true);
         setError('');
       }
-      apiRequest('/teacher/students', {
+      usersApi.fetchTeacherStudents({
         params: {
           ...(batchId ? { batchId } : {}),
           ...(debouncedSearch ? { search: debouncedSearch } : {}),
@@ -107,7 +132,26 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
     };
     const timer = setInterval(quietRefresh, 20000);
     document.addEventListener('visibilitychange', quietRefresh);
-    return () => {
+    const handleConfirmStatusChange = async () => {
+    if (!statusTarget || statusSaving) return;
+    const nextStatus = statusTarget.status === 'approved' ? 'rejected' : 'approved';
+    setStatusSaving(true);
+    try {
+      await apiRequest(`/teacher/students/${statusTarget.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setStatusTarget(null);
+      setReloadToken((n) => n + 1);
+    } catch (err) {
+      setError(err.message || 'Failed to update student status');
+      setStatusTarget(null);
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
+  return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', quietRefresh);
       controller.abort();
@@ -147,6 +191,25 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
       },
     ];
     exportToCsv(filename, headers, visibleStudents);
+  };
+
+  const handleConfirmStatusChange = async () => {
+    if (!statusTarget || statusSaving) return;
+    const nextStatus = statusTarget.status === 'approved' ? 'rejected' : 'approved';
+    setStatusSaving(true);
+    try {
+      await apiRequest(`/teacher/students/${statusTarget.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setStatusTarget(null);
+      setReloadToken((n) => n + 1);
+    } catch (err) {
+      setError(err.message || 'Failed to update student status');
+      setStatusTarget(null);
+    } finally {
+      setStatusSaving(false);
+    }
   };
 
   return (
@@ -267,7 +330,26 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
                 const status = userStatusMeta(student.status);
                 const batchLabel = (student.batches || []).map((b) => b.name).join(', ');
                 const displayName = student.name || student.username || 'Student';
-                return (
+                const handleConfirmStatusChange = async () => {
+    if (!statusTarget || statusSaving) return;
+    const nextStatus = statusTarget.status === 'approved' ? 'rejected' : 'approved';
+    setStatusSaving(true);
+    try {
+      await apiRequest(`/teacher/students/${statusTarget.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setStatusTarget(null);
+      setReloadToken((n) => n + 1);
+    } catch (err) {
+      setError(err.message || 'Failed to update student status');
+      setStatusTarget(null);
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
+  return (
                   <tr key={student.id} className="ud-row">
                     <td>
                       <div className="ud-cell-user">
@@ -303,16 +385,34 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
                       <RowMenu
                         label={displayName}
                         items={[
+                          {
+                            key: 'manage',
+                            label: 'Manage user',
+                            icon: <UserCog size={15} />,
+                            onPick: () => setManagingStudent(student),
+                          },
                           onNavigate && {
                             key: 'performance',
                             label: 'Performance',
-                            icon: <BarChart3 size={15} />,
+                            icon: <TrendingUp size={15} />,
                             onPick: () =>
                               onNavigate('analysis', {
                                 studentId: String(student.id),
                                 studentName: displayName,
                                 batchId: batchId || '',
                               }),
+                          },
+                          {
+                            key: 'status',
+                            label: student.status === 'approved' ? 'Deactivate user' : 'Activate user',
+                            icon:
+                              student.status === 'approved' ? (
+                                <Trash2 size={15} />
+                              ) : (
+                                <CheckCircle2 size={15} />
+                              ),
+                            danger: student.status === 'approved',
+                            onPick: () => setStatusTarget(student),
                           },
                         ]}
                       />
@@ -368,6 +468,52 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
         onClose={() => setShowCreate(false)}
         onSuccess={() => setReloadToken((n) => n + 1)}
       />
+
+      <ManageTeacherStudentModal
+        student={managingStudent}
+        batches={batches}
+        onClose={() => setManagingStudent(null)}
+        onSuccess={() => setReloadToken((n) => n + 1)}
+      />
+
+      <Modal
+        open={Boolean(statusTarget)}
+        portal
+        title={statusTarget?.status === 'approved' ? 'Deactivate user?' : 'Activate user?'}
+        onClose={statusSaving ? undefined : () => setStatusTarget(null)}
+      >
+        {statusTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+              {statusTarget.status === 'approved'
+                ? `Are you sure you want to deactivate ${statusTarget.name || statusTarget.username}? They will no longer be able to log in until reactivated.`
+                : `Reactivate ${statusTarget.name || statusTarget.username} so they can log in again?`}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                disabled={statusSaving}
+                onClick={() => setStatusTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={statusTarget.status === 'approved' ? 'portal-btn-danger' : 'portal-btn-primary'}
+                disabled={statusSaving}
+                onClick={handleConfirmStatusChange}
+              >
+                {statusSaving
+                  ? 'Updating…'
+                  : statusTarget.status === 'approved'
+                    ? 'Deactivate user'
+                    : 'Activate user'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }

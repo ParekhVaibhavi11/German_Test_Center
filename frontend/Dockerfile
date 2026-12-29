@@ -7,6 +7,7 @@ COPY frontend/package*.json ./frontend/
 RUN npm ci --workspace=frontend
 
 COPY frontend ./frontend
+COPY scripts/run-tests.mjs ./scripts/
 RUN npm --workspace=frontend run build
 
 # Stage 2: Serve the built app with Nginx

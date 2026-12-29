@@ -35,47 +35,21 @@ The **German CBT Platform (Computer-Based Testing)** is a web-based examination 
 - **Bundler & Dev Server**: [Vite 5](https://vitejs.dev/)
 - **Icons**: [lucide-react](https://lucide.dev/)
 - **Styling**: Vanilla CSS (`src/styles.css`) for high performance and custom design.
-- **Data Architecture**: Pure static JSON bundles stored under the `tests/` directory and loaded dynamically using Vite's `import.meta.glob`.
+- The backend serves authenticated paper content from runtime storage.
 
 ---
 
-## 3. Directory Structure
+## Project Structure
 
-```
-german-code-/
-├── package.json               # Dependencies and scripts (dev, build, validate-test, test)
-├── vite.config.js             # Vite configuration with React plugin
-├── index.html                 # Entry HTML file
-├── src/
-│   ├── main.jsx               # React DOM entry point
-│   ├── App.jsx                # Main application UI, routing, and all question block renderers
-│   ├── styles.css             # Unified CSS styles for portal, exam screens, and cards
-│   ├── services/
-│   │   └── loadTest.js        # Dynamic test loader resolving JSON & media assets
-│   ├── hooks/
-│   │   └── useCountdownTimer.js # Timer hook managing module time limits
-│   └── utils/
-│       ├── constants.js       # Global constants (e.g., NO_INFORMATION_VALUE)
-│       ├── report.js          # Answer normalization, auto-grading, and scoring logic
-│       ├── storage.js         # LocalStorage helpers for drafts and state persistence
-│       └── time.js            # Time formatting helpers
-├── tests/
-│   ├── index.json             # Manifest of all available tests shown on the portal
-│   ├── A1 Full Test 1/        # Goethe A1 practice papers
-│   ├── Unit 1/ ... Unit 12/   # Modular Unit tests (Listening, Reading, Writing, Grammar)
-│   ├── Regular 1/ ... /       # Extended practice tests
-│   └── Fastrack 1/ ... /      # Fastrack intensive tests
-└── scripts/
-    ├── package-checks.mjs     # Core validator verifying JSON structure, UTF-8, and answer keys
-    ├── validate-test.mjs      # CLI runner for package-checks (npm run validate-test)
-    └── grading.test.mjs       # Unit tests verifying grading accuracy
-```
-
----
+See [architecture](../docs/ARCHITECTURE.md). The app entry is `src/app/App.jsx`
+and configuration lives in `src/config.js`. Each page owns its API and UI under
+`src/pages/`. Exam hooks and grading tests live in `src/pages/exam/`. The API
+serves packages to `src/services/loadTest.js`. Use `scripts/validate-test.mjs` for
+offline checks against the private source catalog.
 
 ## 4. Test Folder Anatomy: What makes up a Test?
 
-Every subfolder inside `tests/` (e.g., `tests/Unit 1/`) represents an independent examination package.
+Every subfolder inside `../German-tests/` (e.g., `../German-tests/Unit 1/`) represents an independent examination package.
 
 ### 4.1. `config.json` (Required)
 Defines metadata, allowed duration, and active modules:
@@ -178,13 +152,13 @@ There are two ways to display an example for students before they type:
 Follow these exact steps whenever you want to add a new test paper:
 
 ### Step 1: Create the Folder
-Under `tests/`, create a new folder with a descriptive name, e.g.:
+Under `../German-tests/`, create a new folder with a descriptive name, e.g.:
 ```
-tests/Unit 13/
+../German-tests/Unit 13/
 ```
 
 ### Step 2: Create `config.json`
-Inside `tests/Unit 13/config.json`:
+Inside `../German-tests/Unit 13/config.json`:
 ```json
 {
   "schemaVersion": 1,
@@ -218,8 +192,8 @@ Add the subdirectories for the declared sections:
   - `questions.json`
   - `answers.json`
 
-### Step 4: Register the Test in `tests/index.json`
-Open [`tests/index.json`](file:///c:/Users/vaibhavi/Favorites/Downloads/BFF-Work/german-code-/tests/index.json) and add an entry so it appears on the selection screen:
+### Step 4: Register the Test in `../German-tests/index.json`
+Add the package to `../German-tests/index.json`, validate it and seed it before use.
 ```json
 {
   "id": "Unit 13",

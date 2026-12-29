@@ -1,3 +1,4 @@
+import * as notificationsApi from './api/notificationsApi.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertOctagon,
@@ -12,7 +13,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { apiRequest } from '../../shared/api/client.js';
 import Modal from '../../components/common/Modal.jsx';
 import NewAnnouncementModal from './components/NewAnnouncementModal.jsx';
 import './NotificationCenter.css';
@@ -63,7 +63,7 @@ export default function NotificationsPage({ user }) {
 
   const load = useCallback(async () => {
     try {
-      const data = await apiRequest('/notifications');
+      const data = await notificationsApi.fetchNotifications();
       setItems(data.notifications || []);
       setSentItems(data.sent || []);
       setError('');
@@ -88,10 +88,10 @@ export default function NotificationsPage({ user }) {
     };
   }, [load]);
 
-  const mutate = async (path, options) => {
+  const mutate = async (action) => {
     setBusy(true);
     try {
-      await apiRequest(path, options);
+      await action();
       await load();
       window.dispatchEvent(new Event('german-notifications-changed'));
       return true;
@@ -132,7 +132,7 @@ export default function NotificationsPage({ user }) {
   const openItem = (item) => {
     setExpandedId((prev) => (prev === item.id ? null : item.id));
     if (!isSentTab && !item.is_read) {
-      mutate(`/notifications/${item.id}/read`, { method: 'POST' });
+      mutate(() => notificationsApi.markRead(item.id));
     }
   };
 
@@ -154,7 +154,7 @@ export default function NotificationsPage({ user }) {
             type="button"
             className="notif-btn notif-btn-secondary"
             disabled={busy || unreadCount === 0}
-            onClick={() => mutate('/notifications/read-all', { method: 'POST' })}
+            onClick={() => mutate(notificationsApi.markAllRead)}
           >
             <CheckCheck size={16} />
             Mark all as read
@@ -163,7 +163,7 @@ export default function NotificationsPage({ user }) {
             type="button"
             className="notif-btn notif-btn-secondary"
             disabled={busy || items.length === 0}
-            onClick={() => mutate('/notifications/dismiss-all', { method: 'POST' })}
+            onClick={() => mutate(notificationsApi.dismissAll)}
           >
             Clear all
           </button>
@@ -171,10 +171,7 @@ export default function NotificationsPage({ user }) {
             <button
               type="button"
               className="notif-btn notif-btn-primary"
-              onClick={() => {
-                setComposeError('');
-                setCompose(true);
-              }}
+              onClick={() => setCompose(true)}
             >
               <Megaphone size={16} />
               New announcement
@@ -308,7 +305,7 @@ export default function NotificationsPage({ user }) {
                         type="button"
                         className="notif-text-btn is-primary"
                         disabled={busy}
-                        onClick={() => mutate(`/notifications/${item.id}/confirm`, { method: 'POST' })}
+                        onClick={() => mutate(() => notificationsApi.confirm(item.id))}
                       >
                         <Check size={14} />
                         Confirm
@@ -331,7 +328,7 @@ export default function NotificationsPage({ user }) {
                         type="button"
                         className="notif-text-btn"
                         disabled={busy}
-                        onClick={() => mutate(`/notifications/${item.id}/dismiss`, { method: 'POST' })}
+                        onClick={() => mutate(() => notificationsApi.dismiss(item.id))}
                       >
                         <X size={14} />
                         Clear
@@ -367,7 +364,7 @@ export default function NotificationsPage({ user }) {
             className="notif-btn notif-btn-primary"
             disabled={busy}
             onClick={async () => {
-              if (await mutate(`/notifications/${deleteTarget.id}`, { method: 'DELETE' })) {
+              if (await mutate(() => notificationsApi.remove(deleteTarget.id))) {
                 setDeleteTarget(null);
               }
             }}

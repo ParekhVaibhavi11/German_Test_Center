@@ -13,56 +13,24 @@ The library reads private packages. Attempts persist corrected snapshots in Post
 
 ## Repository Structure
 
-```
-German_Test_Center/
-├── backend/
-│   ├── tests/                     # Node built-in test runner (`npm test`)
-│   ├── src/
-│   │   ├── app.js                 # Express app, /api/v1 & /api alias mounting, error handler
-│   │   ├── server.js              # HTTP server entry point
-│   │   ├── config/                # env.js (zod-validated), db.js (pool + withTransaction)
-│   │   ├── errors/                # AppError hierarchy (400/401/403/404/409/429)
-│   │   ├── integrations/          # emailService.js (SMTP + non-prod OTP gating)
-│   │   ├── utils/                 # logger.js (structured JSON), asyncHandler.js
-│   │   ├── middleware/            # authMiddleware.js, errorHandler.js, rateLimiter.js, requestId.js, validate.js
-│   │   └── modules/
-│   │       ├── auth/              # routes, controller, service, repository, schema
-│   │       ├── teacher/           # routes, controller, repository, schema
-│   │       ├── student/           # routes, controller, repository
-│   │       ├── admin/             # admin.routes.js (mounts users/batches/categories/upload)
-│   │       ├── users/             # users.controller.js
-│   │       ├── batches/           # batches.controller.js
-│   │       ├── categories/        # categories.controller.js
-│   │       └── library/           # Read service, repository, package reader, controllers and packageUtils.js
-│   └── data/tests/                # Test package files & media assets (gitignored)
-├── frontend/
-│   └── src/
-│       ├── app/                   # App.jsx (auth gate, student session), AppShell/, config.js, providers.jsx
-│       ├── pages/
-│       │   ├── auth/              # AuthPage.jsx, RegistrationPage.jsx
-│       │   ├── account/           # ProfilePage.jsx
-│       │   ├── admin/             # AdminPortal + Users/Batches/Categories/TestLibrary pages
-│       │   ├── teacher/           # TeacherPortal + TeacherDashboard/Batches/Students/WritingReview pages
-│       │   ├── student/           # StudentPortal + StudentDashboard/Courses/PracticeLibrary/AssignedExams/Results/TestSelection pages
-│       │   ├── exam/              # TestInstructionsPage, ModuleTransitionPage, ObjectiveExamPage, WritingExamPage, LegacyHomePage
-│       │   ├── sessions/          # ExamSessionsPage.jsx (shared Admin/Teacher)
-│       │   └── reports/           # AnalysisReportPage, PracticeHistoryPage, ResultsOverviewPage, AttemptResultPage
-│       ├── features/
-│       │   ├── exam/              # components/ (GuidanceBanner, PassagePanel, SectionMeta, QuestionPalette, FullscreenLock), listening/, writing/, hooks/
-│       │   ├── questions/         # QuestionBlock, questionRegistry, components/ (18 question types)
-│       │   ├── reports/           # InteractiveReportModal.jsx
-│       │   └── sessions/          # ScheduleExamModal.jsx
-│       ├── components/common/     # BrandMark, Modal, PortalNavbarActions, SearchToolbar, StatusState, TestCard
-│       ├── layouts/               # ProtectedRoute.jsx, TopBarLayout.jsx
-│       ├── services/              # apiClient.js, api.js, api/ (admin, auth, attempts, catalog, sessions), attemptService, loadTest, testService
-│       ├── hooks/                 # useCountdownTimer, useDebounce, useOutsideMenuClose, usePortalRoute
-│       ├── stores/                # examStore.js
-│       ├── schemas/               # auth.schema.js, registration.schema.js
-│       ├── constants/             # constants.js
-│       ├── utils/                 # formatters, fullscreen, report, storage, time, trie
-│       └── styles/                # auth.css, portal.css, exam.css, etc.
-└── docs/                          # Canonical documentation
-```
+| Location | Ownership |
+| --- | --- |
+| `frontend/src/app/` and `frontend/src/config.js` | Application shell, session and configuration |
+| `frontend/src/pages/<page>/` | Page entry, API calls, components, hooks, schemas, utilities, constants, styles and tests as needed |
+| `frontend/src/shared/` | HTTP transport, query cache, errors and shared styles |
+| `frontend/src/services/` | Cross-page paper loading and storage adapters |
+| `frontend/src/components/` | Reusable UI and the companion |
+| `backend/src/core/` | Configuration, middleware, integrations and shared utilities |
+| `backend/src/features/<feature>/` | Routed features export a router from `index.js`. Keep controllers, validators, services, repositories and tests with the feature. |
+| `backend/tests/` | HTTP and database integration tests, plus shared unit tests |
+| `backend/db/` | Migration runner and SQL migrations |
+| `backend/scripts/db/` | Database verification and seed commands |
+| `German-tests/` | Private source catalog for seeding and offline tests |
+| `backend/data/tests/` | Writable runtime packages and uploads |
+
+The admin router checks authentication, approval and role before mounting users,
+batches and categories. Both API prefixes share the same routers. Page code
+uses the owning API module even when another page also consumes the endpoint.
 
 ## Routing & Auth Flow
 
@@ -70,7 +38,7 @@ German_Test_Center/
 2. Unauthenticated → `AuthPage`.
 3. Admin enters the library. Other accounts pass through the existing approval and teacher OTP flow. Teachers and students land on their dashboards. Unsupported roles have no portal.
 4. `app/AppShell/` selects a role menu and content component. `usePortalShell` delegates URL and browser history synchronization to `usePortalRoute`. Role pages keep batch and course selection state.
-5. `StudentSession` mounts `useExamFlow` once per student. `features/exam/ExamWorkspace.jsx` switches between the portal and exam screens. Logout unmounts the session. See [exam flow](EXAM_SYSTEM.md).
+5. `StudentSession` mounts `useExamFlow` once per student. `pages/exam/ExamWorkspace.jsx` switches between the portal and exam screens. Logout unmounts the session. See [exam flow](EXAM_SYSTEM.md).
 
 ## Library reads
 
@@ -78,6 +46,6 @@ The six category, list, details, question and bundle GET handlers delegate to `l
 
 ## Key Architectural Decisions
 
-- **Raw SQL over ORM:** Explicit migrations (`database/migrations/001` through `018`) and parameterized `pg` queries. The migration runner uses a dedicated client, advisory lock and per-file transactions.
+- **Raw SQL over ORM:** Explicit migrations (`backend/db/migrations/`) and parameterized `pg` queries. The migration runner uses a dedicated client, advisory lock and per-file transactions.
 - **Hybrid test storage:** Metadata/corrections in PostgreSQL (`test_papers`, `question_corrections`); full paper JSON and media assets on disk under `backend/data/tests/`.
 - **Shared portal shell:** Admin, Teacher, and Student all reuse `portal.css` (`.portal-shell`, `.portal-topbar`, `.portal-sidebar`, `.portal-main`, KPI/progress utilities).

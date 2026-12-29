@@ -7,7 +7,7 @@ COPY backend/package*.json ./backend/
 RUN npm ci --omit=dev --workspace=backend
 
 COPY backend ./backend
-COPY database ./database
+COPY scripts/run-tests.mjs ./scripts/
 
 ENV NODE_ENV=production
 EXPOSE 5000

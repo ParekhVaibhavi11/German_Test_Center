@@ -26,7 +26,7 @@ import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import SearchToolbar from '../../components/common/SearchToolbar.jsx';
 import Modal from '../../components/common/Modal.jsx';
-import ScheduleExamModal from '../../features/sessions/ScheduleExamModal.jsx';
+import ScheduleExamModal from './components/ScheduleExamModal.jsx';
 import SessionBatches from './components/SessionBatches.jsx';
 import BatchSessions from './components/BatchSessions.jsx';
 import SessionRoster from './components/SessionRoster.jsx';

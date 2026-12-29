@@ -351,6 +351,27 @@
 .portal-shell :is(.portal-btn-primary, .primary-button):hover:not(:disabled) {
   background: var(--color-accent-hover);
 }
+.portal-btn-danger,
+.portal-shell .portal-btn-danger {
+  background: var(--color-danger, #dc2626);
+  color: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.portal-btn-danger:hover:not(:disabled),
+.portal-shell .portal-btn-danger:hover:not(:disabled) {
+  background: var(--color-danger-hover, #b91c1c);
+}
+.portal-btn-danger:disabled,
+.portal-shell .portal-btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .portal-shell :is(.portal-btn-secondary, .secondary-button) {
   color: var(--color-text-secondary);
   background: var(--color-surface);

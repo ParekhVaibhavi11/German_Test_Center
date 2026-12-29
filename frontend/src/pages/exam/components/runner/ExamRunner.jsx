@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ArrowLeft, ArrowRight, Clock, RotateCcw, Send } from 'lucide-react';
-import { useCountdownTimer } from '../../../../hooks/useCountdownTimer.js';
+import { useCountdownTimer } from '../../hooks/useCountdownTimer.js';
 import { formatTime } from '../../../../utils/time.js';
 import { blockSlots } from '../../../../utils/paperSlots.js';
-import { MODULE_META } from '../../../../app/config.js';
-import { attemptService } from '../../../../services/attemptService.js';
-import { useFullscreenWarning } from '../../../../features/exam/hooks/useFullscreenEnforcement.js';
+import { MODULE_META } from '../../../../config.js';
+import { attemptService } from '../../services/attemptService.js';
+import { useFullscreenWarning } from '../../hooks/useFullscreenEnforcement.js';
 import { FullscreenLock } from '../dialogs/FullscreenLock.jsx';
 import { BrandMark } from '../../../../components/common/BrandMark.jsx';
 import { QuestionPalette } from '../dialogs/QuestionPalette.jsx';

@@ -1,6 +1,6 @@
+import * as notificationsApi from '../api/notificationsApi.js';
 import React, { useState } from 'react';
 import { Megaphone } from 'lucide-react';
-import { apiRequest } from '../../../shared/api/client.js';
 import Modal from '../../../components/common/Modal.jsx';
 import '../NotificationCenter.css';
 
@@ -20,16 +20,13 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
     setBusy(true);
     setError('');
     try {
-      await apiRequest('/notifications', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: title.trim(),
-          message: message.trim(),
-          targetRole,
-          severity,
-          category: category.trim() || null,
-          requiresConfirmation,
-        }),
+      await notificationsApi.createAnnouncement({
+        title: title.trim(),
+        message: message.trim(),
+        targetRole,
+        severity,
+        category: category.trim() || null,
+        requiresConfirmation,
       });
       setTitle('');
       setMessage('');

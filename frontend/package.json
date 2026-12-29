@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "validate-test": "node scripts/validate-test.mjs",
-    "test": "node --test scripts/grading.test.mjs scripts/examFlow.test.mjs scripts/libraryPresentation.test.mjs scripts/performancePresentation.test.mjs src/components/companion/companionActing.test.js src/components/companion/companionFlights.test.js src/components/companion/companionMood.test.js src/components/companion/companionMotion.test.js src/components/companion/companionTips.test.js src/components/companion/companionTricks.test.js src/pages/exam/tests/useCountdownTimer.test.js src/pages/exam/tests/questionBlock.test.js src/shared/api/client.test.js src/hooks/useDebounce.test.js src/utils/searchNormalize.test.js",
+    "test": "node ../scripts/run-tests.mjs",
     "lint": "eslint -c ../eslint.config.mjs src",
     "format": "prettier --write src"
   },
