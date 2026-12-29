@@ -13,6 +13,13 @@ export const sessionStudentParamSchema = z.object({
   studentId: z.coerce.number().int().positive(),
 });
 
+const moduleDurationsSchema = z
+  .partialRecord(
+    z.enum(['listening', 'reading', 'grammar', 'writing']),
+    z.coerce.number().int().min(1).max(240)
+  )
+  .optional();
+
 export const createSessionSchema = z.object({
   batchId: z.coerce.number().int().positive(),
   paperId: z.string().trim().min(1, 'Please select or upload a test paper').max(120),
@@ -21,12 +28,7 @@ export const createSessionSchema = z.object({
     message: 'Valid start date/time is required',
   }),
   durationMinutes: z.coerce.number().int().min(5).max(480),
-  moduleDurations: z
-    .record(
-      z.enum(['listening', 'reading', 'grammar', 'writing']),
-      z.coerce.number().int().min(1).max(240)
-    )
-    .optional(),
+  moduleDurations: moduleDurationsSchema,
 });
 
 export const updateSessionSchema = z.object({
@@ -36,12 +38,7 @@ export const updateSessionSchema = z.object({
     message: 'Valid start date/time is required',
   }),
   durationMinutes: z.coerce.number().int().min(5).max(480),
-  moduleDurations: z
-    .record(
-      z.enum(['listening', 'reading', 'grammar', 'writing']),
-      z.coerce.number().int().min(1).max(240)
-    )
-    .optional(),
+  moduleDurations: moduleDurationsSchema,
 });
 
 export const listBatchesQuerySchema = z.object({

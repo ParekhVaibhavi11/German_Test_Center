@@ -5,7 +5,6 @@ import { TestSelectionPage } from '../practice/TestSelectionPage.jsx';
 import { RegistrationPage } from '../auth/RegistrationPage';
 import { HomePage } from './LegacyHomePage';
 import { ObjectiveExam } from './components/runner/ExamRunner.jsx';
-import TestInstructionsPage from './TestInstructionsPage';
 import ModuleTransitionPage from './ModuleTransitionPage';
 import { WritingExam } from './components/writing/WritingExam.jsx';
 import AttemptResultPage from '../results/components/ResultDetail.jsx';
@@ -79,45 +78,30 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
     return <RegistrationPage initialProfile={studentProfile} onSubmit={saveProfile} />;
   }
 
-  if (screen === 'instructions') {
-    return (
-      <TestInstructionsPage
-        testBundle={currentTest}
-        targetModule={pendingModule}
-        sessionInfo={
-          examFlow?.mode === 'exam'
-            ? {
-              title: examFlow.sessionTitle,
-              durationMinutes: examFlow.sessionDurationMinutes,
-              batchName: examFlow.batchName,
-            }
-            : null
-        }
-        backLabel="Back to Exam sessions"
-        onBack={exitToLibrary}
-        onProceed={proceed}
-        isStarting={flow.isStarting}
-        startError={flow.startError}
-        sequence={examFlow?.sequence}
-      />
-    );
-  }
-
   if (screen === 'transition' && nextModule) {
     const modData = currentTest[nextModule];
     const durationMinutes =
-      modData?.durationMinutes ||
-      (modData?.durationSeconds ? Math.round(modData.durationSeconds / 60) : null) ||
+      modData?.durationMinutes ??
+      currentTest?.config?.durations?.[nextModule] ??
+      currentTest?.durations?.[nextModule] ??
+      (modData?.durationSeconds ? Math.round(modData.durationSeconds / 60) : null) ??
       (nextModule === 'writing' ? 20 : 25);
+    const needsExamStart = examFlow?.mode === 'exam' && !activeAttempt?.id;
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--bg-subtle)' }}>
-        <ModuleTransitionPage
-          moduleName={nextModule}
-          durationMinutes={durationMinutes}
-          mode={examFlow?.mode || 'practice'}
-          onStart={startNext}
-        />
-      </div>
+      <ModuleTransitionPage
+        moduleName={nextModule}
+        testBundle={currentTest}
+        durationMinutes={durationMinutes}
+        mode={examFlow?.mode || 'practice'}
+        sequence={examFlow?.sequence || []}
+        backLabel={examFlow?.mode === 'exam' ? 'Back to Exam sessions' : 'Back to Practice'}
+        sessionTitle={examFlow?.sessionTitle}
+        batchName={examFlow?.batchName}
+        onBack={exitToLibrary}
+        onStart={needsExamStart ? proceed : startNext}
+        isStarting={flow.isStarting}
+        startError={flow.startError}
+      />
     );
   }
 

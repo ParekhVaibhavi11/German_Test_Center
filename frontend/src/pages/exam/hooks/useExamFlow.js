@@ -109,14 +109,15 @@ export function useExamFlow(authUser) {
       if (!effectiveProfile) {
         setScreen('registration');
       } else if (mode === 'exam') {
-        // Keep pendingModule null for full tests so TestInstructionsPage shows ALL modules & total JSON duration
-        setPendingModule(targetModule && available.includes(targetModule) ? targetModule : null);
-        setScreen('instructions');
-      } else {
-        const firstPracticeMod =
-          sequence[index];
+        const firstExamMod = sequence[index];
         setPendingModule(null);
-        setScreen(firstPracticeMod && loaded[firstPracticeMod] ? firstPracticeMod : 'home');
+        setNextModule(firstExamMod || null);
+        setScreen(firstExamMod ? 'transition' : 'home');
+      } else {
+        const firstPracticeMod = sequence[index];
+        setPendingModule(null);
+        setNextModule(firstPracticeMod && loaded[firstPracticeMod] ? firstPracticeMod : null);
+        setScreen(firstPracticeMod && loaded[firstPracticeMod] ? 'transition' : 'home');
       }
     } catch (error) {
       if (launch.current !== request) return;
@@ -132,13 +133,14 @@ export function useExamFlow(authUser) {
     attemptService.saveProfile(profile);
     setStudentProfile(profile);
     if (examFlow?.sequence?.length) {
+      const firstMod = examFlow.sequence[examFlow.index ?? 0] || examFlow.sequence[0];
+      setPendingModule(null);
       if (examFlow.mode === 'exam') {
-        setPendingModule(null);
-        setScreen('instructions');
+        setNextModule(firstMod || null);
+        setScreen(firstMod ? 'transition' : 'home');
       } else {
-        const firstMod = examFlow.sequence[0];
-        setPendingModule(null);
-        setScreen(firstMod && currentTest?.[firstMod] ? firstMod : 'home');
+        setNextModule(firstMod && currentTest?.[firstMod] ? firstMod : null);
+        setScreen(firstMod && currentTest?.[firstMod] ? 'transition' : 'home');
       }
     } else {
       setScreen('home');
@@ -154,7 +156,7 @@ export function useExamFlow(authUser) {
 
   const proceed = async () => {
     const request = launch.current;
-    if (!request || request.busy || screen !== 'instructions' || examFlow?.mode !== 'exam') return;
+    if (!request || request.busy || screen !== 'transition' || examFlow?.mode !== 'exam') return;
     request.busy = true;
     setIsStarting(true);
     setStartError(null);
@@ -177,6 +179,7 @@ export function useExamFlow(authUser) {
       setActiveAttempt(attempt);
       setCurrentTest(frozen);
       setExamFlow({ ...examFlow, sequence, index, attemptId: attempt.id });
+      setNextModule(null);
       setScreen(sequence[index]);
     } catch (error) {
       if (launch.current !== request) return;

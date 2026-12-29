@@ -1,5 +1,23 @@
 # Development Status — BFF German CBT
 
+## Exam Ready to Begin Card & Instruction Page Removal — 2026-12-29
+
+- Removed `TestInstructionsPage` from the exam launch flow in `frontend/src/pages/exam/hooks/useExamFlow.js` and `frontend/src/pages/exam/ExamWorkspace.jsx`; both `practice` and `exam` modes now route through `ModuleTransitionPage` (`screen = 'transition'`) before each module (and between modules in full tests), while Library preview (`isPreview`) remains untouched.
+- Redesigned `frontend/src/pages/exam/ModuleTransitionPage.jsx` and `frontend/src/pages/exam/components/exam-presentation.css` (`.ready-*`) with the **Exam Ready to Begin** card showing German CBT module metadata (question/task count, duration, maximum marks), module sequence pills, inline exam start error/retry handling, and a Web Audio API **Headphone Sound Check** (`Play Sample Sound`) on the `listening` card.
+- Updated `frontend/src/pages/exam/tests/examFlow.test.mjs` and verified `npm.cmd --prefix frontend test` (`108/108` passed) and `npm.cmd --prefix frontend run build`.
+
+## Student Exam Sessions UI Upgrade — 2026-12-29
+
+- Upgraded `frontend/src/pages/sessions/components/StudentSessions.jsx` with scoped `frontend/src/pages/sessions/components/StudentSessions.css` to use the `.ud` directory shell (`DirectoryTabs` status tabs with live counts, `DirectorySearch`, `Clear filters`, and a manual Refresh button) and `.ud-row` table rows with consistent `28px` outer horizontal padding on the first and last columns.
+- Added an **Active Exam** spotlight card for open/in-progress sessions, live relative countdowns (`Starts in ...` / `Closes in ...`), CEFR level pills, distinct **Session** and **Your attempt** status pills, non-misleading action states (`Start exam` / `Resume` / `Completed` / `Not open yet` / `Cancelled`), and Retry / empty-state reset actions.
+- Verified with `npm.cmd --prefix frontend test` (`108/108` passed) and `npm.cmd --prefix frontend run build`.
+
+## Schedule Exam Validation & 5-Minute Lead-Time Constraint — 2026-12-29
+
+- Fixed `moduleDurations` validation in `backend/src/features/sessions/validators/sessions.schema.js` (`createSessionSchema`, `updateSessionSchema`) by replacing `z.record(z.enum(...), ...)` (which in Zod v4 required all 4 module keys) with a shared `z.partialRecord(...)` schema so papers with a subset of modules validate cleanly.
+- Reduced the minimum schedule lead-time constraint from 15 minutes to 5 minutes (`5 * 60 * 1000`) in `backend/src/features/sessions/services/sessions.service.js` and `frontend/src/pages/sessions/components/ScheduleExamModal.jsx`, and scoped the HTML `min` attribute on the `datetime-local` input so editing other fields on an existing session does not trigger native past-date blocking.
+- Added partial/invalid `moduleDurations` unit tests in `backend/src/features/sessions/tests/sessions.schema.test.js`.
+
 ## Page and backend feature ownership — 2026-12-29
 
 - Consolidated frontend features under pages, moved shared configuration to src/config.js and routed page requests through domain API modules. Fixed missing library state and announcement handler references.

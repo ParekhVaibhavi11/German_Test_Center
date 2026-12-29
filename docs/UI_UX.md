@@ -1,5 +1,15 @@
 # UI/UX Specification — BFF German CBT
 
+## Module Ready Card & Flow — 2026-12-29
+
+- Removed the standalone `TestInstructionsPage` step from `ExamWorkspace.jsx` and `useExamFlow.js`. Both `practice` and `exam` modes now open `ModuleTransitionPage.jsx` ("Exam Ready to Begin") at the start of every module and between modules in full tests (excluding Library `isPreview` mode).
+- `ModuleTransitionPage.jsx` displays the BFF badge, module pills, German CBT test metadata (item/task count, module duration, maximum marks), a `Listening Audio Buffer` readiness row + Web Audio API **Headphone Sound Check** (`Play Sample Sound` / `Stop Sample Sound`) for `listening`, and a manual **Start &lt;Module&gt; →** CTA (with inline retry/back on exam start errors).
+
+## Student Exam Sessions UI — 2026-12-29
+
+- `frontend/src/pages/sessions/components/StudentSessions.jsx` and scoped `StudentSessions.css` now use the `.ud` directory shell (`ud-head`, `DirectoryTabs` with live status counts, `DirectorySearch`, and `Clear filters`) matching `BatchSessions.jsx` and light/dark theme tokens.
+- Added an **Active Exam** spotlight banner above the table for currently open, unfinished exams with remaining-time countdown and direct **Start exam** / **Resume exam** CTA, plus live relative countdowns (`Starts in ...` / `Closes in ...`), CEFR level pills, separate **Session** and **Your attempt** status pills, and Retry / empty-state reset actions.
+
 ## Module 5 · Student review
 
 The runner uses question IDs from the API. Practice review shows server marks and reveals individual answers on request. Submitted answers remain visible separately from revisions. Both modes require a confirmed attempt and save receipt.

@@ -40,3 +40,46 @@ test('listSessionsQuerySchema validates allowed statuses', () => {
   assert.equal(listSessionsQuerySchema.safeParse({ status: 'upcoming' }).success, true);
   assert.equal(listSessionsQuerySchema.safeParse({ status: 'invalid' }).success, false);
 });
+
+test('createSessionSchema accepts partial moduleDurations and rejects invalid keys or values', () => {
+  assert.equal(
+    createSessionSchema.safeParse({
+      batchId: 1,
+      paperId: 'a1-mock-1',
+      startTime: '2026-12-25T10:00:00.000Z',
+      durationMinutes: 30,
+      moduleDurations: { listening: 15, reading: 15 },
+    }).success,
+    true
+  );
+  assert.equal(
+    createSessionSchema.safeParse({
+      batchId: 1,
+      paperId: 'a1-mock-1',
+      startTime: '2026-12-25T10:00:00.000Z',
+      durationMinutes: 30,
+      moduleDurations: {},
+    }).success,
+    true
+  );
+  assert.equal(
+    createSessionSchema.safeParse({
+      batchId: 1,
+      paperId: 'a1-mock-1',
+      startTime: '2026-12-25T10:00:00.000Z',
+      durationMinutes: 30,
+      moduleDurations: { speaking: 15 },
+    }).success,
+    false
+  );
+  assert.equal(
+    createSessionSchema.safeParse({
+      batchId: 1,
+      paperId: 'a1-mock-1',
+      startTime: '2026-12-25T10:00:00.000Z',
+      durationMinutes: 30,
+      moduleDurations: { listening: 0 },
+    }).success,
+    false
+  );
+});

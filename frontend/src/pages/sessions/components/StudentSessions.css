@@ -1,0 +1,272 @@
+/* Scoped Student Exam Sessions styles aligned with directory.css (.ud) */
+.student-sessions-page .ss-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--ud-line);
+  background: var(--ud-surface);
+  color: var(--ud-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.student-sessions-page .ss-refresh-btn:hover:not(:disabled) {
+  background: var(--ud-sunk);
+}
+
+.student-sessions-page .ss-refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.student-sessions-page .ss-spin {
+  animation: ss-spin 0.8s linear infinite;
+}
+
+@keyframes ss-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Active Exam Spotlight */
+.student-sessions-page .ss-spotlight {
+  margin: 0 22px 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--color-success-border, rgba(29, 138, 76, 0.28));
+  background: var(--color-success-soft, rgba(29, 138, 76, 0.08));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.student-sessions-page .ss-spotlight-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.student-sessions-page .ss-spotlight-item + .ss-spotlight-item {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-success-border, rgba(29, 138, 76, 0.2));
+}
+
+.student-sessions-page .ss-spotlight-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.student-sessions-page .ss-spotlight-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-success, #1d8a4c);
+}
+
+.student-sessions-page .ss-spotlight-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ud-ink);
+  letter-spacing: -0.01em;
+}
+
+.student-sessions-page .ss-spotlight-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12.5px;
+  color: var(--ud-ink-soft);
+}
+
+/* Table column spacing */
+.student-sessions-page .ud-table th:first-child,
+.student-sessions-page .ud-table td:first-child {
+  padding-left: 28px;
+}
+
+.student-sessions-page .ud-table th:last-child,
+.student-sessions-page .ud-table td:last-child {
+  padding-right: 28px;
+}
+
+/* Exam cell */
+.student-sessions-page .ss-exam-title {
+  font-weight: 600;
+  color: var(--ud-ink);
+  line-height: 1.35;
+}
+
+.student-sessions-page .ss-exam-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ud-ink-soft);
+}
+
+.student-sessions-page .ss-level-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: var(--color-accent-soft, rgba(67, 56, 202, 0.1));
+  color: var(--ud-accent);
+}
+
+/* Schedule cell */
+.student-sessions-page .ss-schedule-date {
+  font-weight: 600;
+  color: var(--ud-ink);
+  font-size: 13.5px;
+}
+
+.student-sessions-page .ss-schedule-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--ud-ink-soft);
+}
+
+.student-sessions-page .ss-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--ud-accent);
+}
+
+.student-sessions-page .ss-countdown.is-open {
+  color: var(--color-success, #1d8a4c);
+}
+
+/* Attempt & Action states */
+.student-sessions-page .ss-attempt-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ud-ink-soft);
+}
+
+.student-sessions-page .ss-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--brand, #4338ca);
+  color: #ffffff;
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.student-sessions-page .ss-action-btn:hover {
+  background: var(--brand-deep, #3730a3);
+}
+
+.student-sessions-page .ss-action-btn:active {
+  transform: scale(0.98);
+}
+
+.student-sessions-page .ss-action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.student-sessions-page .ss-action-chip.is-done {
+  background: var(--color-success-soft, rgba(29, 138, 76, 0.12));
+  color: var(--color-success, #1d8a4c);
+}
+
+.student-sessions-page .ss-action-chip.is-muted {
+  background: var(--ud-sunk);
+  color: var(--ud-ink-soft);
+}
+
+/* Error & Empty */
+.student-sessions-page .ss-error-bar {
+  margin: 0 22px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--color-danger-border, rgba(215, 0, 21, 0.25));
+  background: var(--color-danger-soft, rgba(215, 0, 21, 0.08));
+  color: var(--color-danger, #d70015);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.student-sessions-page .ss-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--ud-ink-soft);
+}
+
+.student-sessions-page .ss-empty-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ud-ink);
+}
+
+.student-sessions-page .ss-empty-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ud-ink-soft);
+  max-width: 380px;
+}
+
+@media (max-width: 720px) {
+  .student-sessions-page .ss-spotlight {
+    margin: 0 14px 12px;
+    padding: 14px;
+  }
+
+  .student-sessions-page .ss-error-bar {
+    margin: 0 14px 12px;
+  }
+}

@@ -82,10 +82,13 @@ beforeEach(() => {
   };
 });
 
-test('practice starts immediately, restores selection and draft on remount and returns to practice', async () => {
+test('practice shows module ready card first, restores selection and draft on remount and returns to practice', async () => {
   await render().startSelectedTest('sample', 'grammar');
-  assert.equal(render().screen, 'grammar');
+  assert.equal(render().screen, 'transition');
+  assert.equal(render().nextModule, 'grammar');
   assert.equal(starts[0].mode, 'practice');
+  render().startNext();
+  assert.equal(render().screen, 'grammar');
   attemptService.saveModuleAnswers(fixture.paper.grammar, { 1: 'das' });
   render().exitToLibrary();
   assert.equal(render().portalSection, 'practice');
@@ -93,6 +96,7 @@ test('practice starts immediately, restores selection and draft on remount and r
   slots = [];
   assert.equal(render().initialTestId, 'sample');
   await render().startSelectedTest('sample', 'grammar');
+  render().startNext();
   await render().completeModule('grammar', 'done');
   assert.equal(starts[0].targetModule, 'grammar');
   assert.deepEqual(submissions[0].responses, { 1: 'das' });
@@ -117,7 +121,8 @@ test('loading failure clears the selected test and loading indicator without sta
 
 test('scheduled start waits for confirmation and retains session, timing and warnings', async () => {
   await render().startSelectedTest('sample', null, { mode: 'exam', sessionId: 9, sessionDurationMinutes: 52 });
-  assert.equal(render().screen, 'instructions');
+  assert.equal(render().screen, 'transition');
+  assert.equal(render().nextModule, 'grammar');
   assert.equal(starts.length, 0);
   assert.equal(render().examFlow.sessionDurationMinutes, 52);
   await render().proceed();
@@ -131,17 +136,17 @@ test('scheduled start waits for confirmation and retains session, timing and war
 
 const launch = () => render().startSelectedTest('sample', null, { mode: 'exam', sessionId: 9 });
 
-test('failed start and wrong identity stay on instructions until retry', async () => {
+test('failed start and wrong identity stay on transition until retry', async () => {
   await launch();
   const start = fixture.start;
   fixture.start = () => { throw new Error('offline'); };
   await render().proceed();
-  assert.equal(render().screen, 'instructions');
+  assert.equal(render().screen, 'transition');
   assert.equal(render().startError.message, 'offline');
   fixture.start = params => start({ ...params, sessionId: 19 });
   await render().proceed();
   assert.equal(render().activeAttempt, null);
-  assert.equal(render().screen, 'instructions');
+  assert.equal(render().screen, 'transition');
   fixture.start = start;
   await render().proceed();
   assert.equal(render().screen, 'grammar');
@@ -197,7 +202,7 @@ test('scheduled completion cannot fall through to a local result without an ID',
   await launch();
   const result = await render().completeModule('grammar', 'submitted', {});
   assert.equal(result.ok, false);
-  assert.equal(render().screen, 'instructions');
+  assert.equal(render().screen, 'transition');
   assert.equal(submissions.length, 0);
 });
 
@@ -243,6 +248,9 @@ test('grammar-only paper needs a matching final receipt and retries the same ans
 test('one submission per completion, direct answers, saved writing, transition and final result', async () => {
   fixture.paper.config = { sections: ['reading', 'writing', 'grammar'] };
   await render().startSelectedTest('sample');
+  assert.equal(render().screen, 'transition');
+  assert.equal(render().nextModule, 'reading');
+  render().startNext();
   assert.equal(render().screen, 'reading');
   await render().completeModule('reading', 'done', { 1: 'ja' });
   assert.equal(render().screen, 'transition');
@@ -267,6 +275,7 @@ test('failed save blocks transition and result until retry succeeds', async t =>
   const submit = fixture.submit;
   fixture.submit = () => { throw new Error('offline'); };
   await render().startSelectedTest('sample');
+  render().startNext();
   const firstAttempt = await render().completeModule('reading', 'done', { 1: 'ja' });
   assert.equal(firstAttempt.ok, false);
   assert.equal(render().screen, 'reading');
