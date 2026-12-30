@@ -1,0 +1,274 @@
+.cbt-exam.review-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+.paper-review-header {
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 1fr) 1fr;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 7px var(--exam-edge);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.paper-review-header .cbt-title {
+  grid-area: auto;
+  text-align: center;
+}
+.review-tools,
+.review-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.review-tools {
+  justify-self: end;
+}
+.review-unsaved {
+  color: var(--color-accent);
+}
+.review-marks {
+  position: relative;
+  z-index: 10;
+}
+.review-marks-toggle {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  padding: 3px 6px 3px 3px;
+  border-radius: 10px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.review-marks-toggle span {
+  padding: 6px 8px;
+  border-radius: 7px;
+}
+.review-marks-toggle [data-selected='true'],
+.review-marks-panel tr[aria-current] {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.review-marks-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.review-marks-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(410px, calc(100vw - 24px));
+  max-height: 65dvh;
+  overflow: auto;
+  padding: 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 10px 32px rgb(15 23 42 / 16%);
+  font-size: 13px;
+}
+.review-marks-panel h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.review-marks-panel table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.review-marks-panel :is(td, th) {
+  min-width: 0;
+  width: auto;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  white-space: normal;
+  text-align: right;
+  padding: 8px 5px;
+  border-bottom: 1px solid var(--color-border);
+}
+.review-marks-panel th:first-child {
+  text-align: left;
+}
+.review-marks-panel p {
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+.review-shell .review-part-bar .cbt-parts {
+  margin-inline: auto;
+}
+.review-part-bar:has(.review-track) .cbt-parts {
+  margin-left: 0;
+}
+.review-track {
+  flex: 0 1 460px;
+  min-width: 260px;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  padding: 4px 10px;
+  border-radius: 24px;
+}
+.review-track audio {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+}
+.review-shell .review-controls {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.review-controls:disabled :is(.image-slot-card, .matching-slot, .dialogue-fill-slot) {
+  pointer-events: none;
+}
+.review-shell .review-question-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+.review-shell .review-question-wrap.is-correct {
+  border-color: var(--color-success);
+}
+.review-shell .review-question-wrap.is-revealed {
+  border-color: var(--color-warning);
+}
+.review-shell .review-question-wrap .review-controls :is(.question-card, .sentence-gaps-card) {
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+}
+.review-shell .review-question-footer {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 14px 14px;
+  margin: 0;
+  gap: 6px;
+  padding: 6px 12px;
+}
+.review-shell .review-question-meta {
+  min-width: 0;
+  flex: 1 1 180px;
+  gap: 6px;
+}
+.review-shell .review-original-text {
+  overflow-wrap: anywhere;
+}
+.review-shell .review-q-tag {
+  color: var(--color-accent);
+}
+.review-shell .review-accepted-box {
+  margin: 0 10px 10px;
+}
+.review-shell .review-accepted-chip {
+  background: white;
+}
+.review-shell .review-footer .review-pal-incorrect {
+  color: var(--color-danger);
+}
+.review-shell .review-footer .review-pal-revised {
+  color: white;
+}
+.cbt-exam.review-shell .single-column-layout[data-reading] .question-panel > .review-question-wrap {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+.review-shell .writing-feedback {
+  flex: none;
+  max-height: 22vh;
+  overflow: auto;
+  padding: 8px 12px;
+  background: var(--color-surface);
+  border-radius: 10px;
+  white-space: pre-line;
+}
+.writing-feedback summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.review-shell .review-writing-readonly-tag {
+  justify-self: end;
+}
+@media (max-width: 1200px) {
+  .paper-review-header {
+    grid-template-columns: auto 1fr auto;
+  }
+  .review-tools .review-version-label {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .paper-review-header {
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+    padding: 5px 10px;
+  }
+  .paper-review-header .cbt-title {
+    text-align: left;
+  }
+  .review-tools {
+    grid-column: 1/-1;
+    justify-self: stretch;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .review-tools .review-marks {
+    margin-left: auto;
+  }
+  .review-tools .review-select {
+    height: 32px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .review-track {
+    flex: 1 1 300px;
+  }
+  .review-part-bar:has(.review-track) .cbt-parts {
+    margin-inline: auto;
+  }
+}
+@media (max-width: 620px) {
+  .review-shell .review-part-bar {
+    flex-direction: column;
+  }
+  .review-shell .review-part-bar .cbt-parts {
+    max-width: 100%;
+  }
+  .review-track {
+    flex: none;
+    width: 100%;
+    padding-block: 0;
+  }
+  .review-marks-toggle {
+    font-size: 11px;
+    gap: 1px;
+    padding: 2px;
+    min-height: 32px;
+  }
+  .review-marks-toggle span {
+    padding: 5px 3px;
+  }
+  .review-marks-panel {
+    padding: 10px;
+    font-size: 12px;
+  }
+  .review-marks-panel :is(td, th) {
+    padding: 7px 3px;
+  }
+  .review-shell .review-writing-readonly-tag {
+    display: none;
+  }
+  .review-shell .review-question-footer {
+    padding: 6px 9px;
+  }
+}

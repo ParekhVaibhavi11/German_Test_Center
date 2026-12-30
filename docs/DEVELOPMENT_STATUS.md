@@ -1,5 +1,25 @@
 # Development Status — BFF German CBT
 
+## Phase 7.4 Review verification · 2026-12-30
+
+The HTTP integration test passed against a disposable local PostgreSQL database. Verified scheduled and practice reveals, access restrictions and answer locking. Reopening a practice revision preserved the revised answer and score alongside the unchanged submission. Browser checks in 7.2 and 7.3 used simulated responses.
+
+## Grammar layout · 2026-12-30
+
+Removed the 1120px width limit on single-column Grammar papers. Split layouts retain the Reading panel widths.
+
+## Phase 7.3 Review marks · 2026-12-30
+
+Added per-module original and revised marks, an expandable comparison and an unsaved draft indicator. Four focused tests passed. Checked desktop and phone layouts with simulated revision responses, including a change from 4/15 to 5/15 while the original stayed 2/15. The production build passed with a bundle size warning. Live revision writes were outside this check.
+
+## Phase 7.2 Student review layout · 2026-12-30
+
+Shared the live objective and Writing panels with review. Added compact controls, active-part navigation and read-only Writing responses. Verified all four review modules in Chrome at 1366 × 768 and 390 × 844 with local A1 papers and simulated API responses. Verified live Grammar and Writing inputs in isolation. The frontend build passed with a bundle size warning. Live server revision writes were outside this check. Awaiting review.
+
+## Phase 7.1 Student review access · 2026-12-30
+
+Enabled student review and objective revisions for owned submitted attempts in both modes. Removed session and repeat assignment delays. Kept explicit reveals and immutable original scores. Three isolated service tests and 16 result button render cases passed. Updated the scheduled HTTP integration test, which skipped because MIGRATION_TEST_URL was unset. Phase 7.2 awaits review.
+
 ## Phase 6 Grammar and Writing · 2026-12-30
 
 Inspected 58 Grammar and 75 Writing packages. Updated Grammar controls and Writing task navigation, restored the two A2 word-search grids, and displayed supplied letter context and structured closing instructions. Checked representative layouts at 1366 × 768 and 390 × 844 in Chrome. Verified both grids against their source character counts, separate letter drafts, word count and mobile prompt/answer jumps. Production build passed with a bundle size warning. No live submission or grading check. Awaiting review.

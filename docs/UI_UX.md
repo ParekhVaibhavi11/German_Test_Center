@@ -1,6 +1,14 @@
 # UI/UX Specification — BFF German CBT
 
+## Student paper review · Phases 7.2 and 7.3
+
+The compact review header combines Results, theme, paper title, module, version and scores. Original and Revised show marks for the selected module. Select the marks to compare modules and see the objective total across multiple objective modules. The selected version is highlighted. Unsaved changes are labelled beside the module name.
+
+Listening places replay controls beside part navigation. The footer lists the current part’s questions. Review shares the live objective layout and Writing workspace, including the adjustable divider and mobile links. Writing displays the submitted task, score or pending state, and expandable feedback.
+
 ## Grammar and Writing · Phase 6
+
+Single-column Grammar questions fill the available width inside the standard exam padding during tests and student review.
 
 Grammar uses compact question cards and the Reading divider for sections with separate documents. Word searches keep the row positions in the paper. Writing shows one task at a time. Tabs show the number of responses started. The desktop divider adjusts the prompt width. Smaller screens stack the prompt and answer and provide jump buttons. Letter word counts appear beside the editor. The selected module, part and task stay visible when the window changes size.
 
@@ -35,7 +43,7 @@ Part tabs and the footer palette share the same response check. The active tab s
 
 ## Module 5 · Student review
 
-The runner uses question IDs from the API. Practice review shows server marks and reveals individual answers on request. Submitted answers remain visible separately from revisions. Both modes require a confirmed attempt and save receipt.
+The runner uses question IDs from the API. Student results offer Review paper for submitted practice and scheduled attempts, including pending manual grading. The review shows server marks and reveals individual answers on request. Submitted answers remain visible separately from revisions. Staff retain their existing results and grading views.
 
 ## Module 4 paper rendering — 2026-12-28
 

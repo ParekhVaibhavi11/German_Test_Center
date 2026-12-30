@@ -250,7 +250,10 @@ export default function ResultDetail({
     onGraded?.();
   };
 
-  if (reviewing && attempt?.id) {
+  const canReview = allowReview && !staff && attempt?.id &&
+    ['submitted', 'pending_review', 'graded'].includes(attempt.status || attempt.attempt_status);
+
+  if (reviewing && canReview) {
     return <StudentPaperReviewPage attemptId={attempt.id} onBack={() => setReviewing(false)} />;
   }
 
@@ -293,7 +296,7 @@ export default function ResultDetail({
           />
 
           <div className="perf-head-actions no-print">
-            {allowReview && attempt?.id && attempt?.status !== 'in_progress' && (
+            {canReview && (
               <button
                 type="button"
                 className="perf-btn perf-btn-primary"

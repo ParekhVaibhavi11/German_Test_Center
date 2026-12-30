@@ -1,7 +1,7 @@
 import React from 'react';
 import { stripLeadingNumber } from '../../../../utils/formatters.js';
 
-export function StructuredWritingPart({ task, answers, setAnswer, divider }) {
+export function StructuredWritingPart({ task, answers, setAnswer, divider, readOnly = false }) {
   if (!task || !Array.isArray(task.items)) return null;
 
   return (
@@ -41,6 +41,7 @@ export function StructuredWritingPart({ task, answers, setAnswer, divider }) {
             </span>
             <div className="german-form-control">
               <textarea
+                readOnly={readOnly}
                 rows={2}
                 aria-label={`${item.q}. ${item.prompt}`}
                 value={answers[item.q] || ''}

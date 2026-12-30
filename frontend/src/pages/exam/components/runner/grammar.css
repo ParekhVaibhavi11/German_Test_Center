@@ -3,10 +3,6 @@
   overflow-wrap: anywhere;
   scroll-padding-block: 12px;
 }
-.cbt-exam [data-grammar].single-column-layout .question-panel > * {
-  max-width: 1120px;
-  margin-inline: auto;
-}
 [data-grammar] .question-panel :is(.sentence-gaps-banner, .german-instruction) {
   padding: 9px 12px;
   margin: 0 0 8px;

@@ -1,5 +1,13 @@
 # Exam System — BFF German CBT
 
+## Review marks · Phase 7.3
+
+The header uses stored module scores, falling back to complete server-awarded row marks. The initial revision copy has no ID and shows a dash until a saved revision exists. Edits do not change displayed marks until the server returns a scored revision. Change compares marks only when both maxima match. The objective total excludes manual Writing marks.
+
+## Shared review layout · Phase 7.2
+
+ObjectiveLayout and WritingWorkspace are presentation components used by both live runners and student review. Review uses the attempt paper and revision responses without starting timers or live draft saves. Writing reads the submitted writing.answers payload with a fallback for older direct responses. Read-only controls still allow scrolling and task navigation.
+
 ## Grammar and Writing display · Phase 6
 
 Grammar word searches accept gridRows or grid. The renderer keeps each supplied letter in its original row and column. Writing retains all task responses in the module state while switching views. Forms and structured answers use part1, letters use task IDs in letters, and part2 mirrors the first letter in paper order. A legacy part2 draft is shown for the first letter when it is task one and no keyed drafts exist. The timer and submission apply to the whole module.
@@ -24,7 +32,7 @@ The [Phase 1 worksheets](PHASE_1_WORKSHEETS.md) use structuredWriting tasks with
 
 A private JSON snapshot fixes the module sequence, questions, keys and corrections for each attempt. The last required receipt triggers pending_review. Staff assess writing separately. Media references remain links to current files.
 
-Students see exam solutions after the session ends and no active or upcoming assignment for the same paper remains. Practice solutions require an explicit reveal and are hidden during such assignments. Original results survive revisions. Historical attempts without snapshots keep their stored totals. Active attempts bind on resume.
+Students may review their own submitted practice and scheduled attempts immediately, including automatic submissions and attempts awaiting manual grading. The session end time and other assignments for the same paper do not restrict review. Each objective solution requires an explicit reveal for that attempt. Original results survive revisions. Historical attempts without snapshots retain their stored totals but cannot be revised. Active attempts bind on resume.
 
 ## Module 4 paper contract - 2026-12-28
 

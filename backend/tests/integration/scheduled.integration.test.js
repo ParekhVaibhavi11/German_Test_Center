@@ -108,13 +108,22 @@ test('scheduled HTTP admission, concurrency and save receipts', { skip: !url }, 
   assert.equal((await post(first, 3, path)).status, 403);
   assert.equal((await post({ module: 'invalid' }, 1, path)).status, 400);
   assert.equal((await post(first, 1, path)).attempt.status, 'in_progress');
+  assert.equal((await post(undefined, 1, id + '/revision', '/api', 'GET')).status, 400);
   assert.equal((await post(start)).attempt.responses_json.writing.answers.letter, 'Hallo');
   const last = { module: 'grammar', responses: { 1: 'das' }, isFinal: false, score: 999, maxScore: 999 };
   const [a, b] = await Promise.all([post(last, 1, path), post(last, 1, path, '/api/v1')]);
   assert.equal(a.attempt.status, 'pending_review');
   assert.equal(Number(a.attempt.objective_score), 0.5);
   assert.equal(Number(a.attempt.objective_max), 0.5);
-  assert.equal((await post(undefined, 1, id + '/revision', '/api', 'GET')).status, 400);
+  const review = await post(undefined, 1, id + '/revision', '/api', 'GET');
+  assert.equal(review.status, 200);
+  assert.equal(review.rows.grammar[0].correct, '');
+  for (const other of [2, 3]) {
+    assert.equal((await post(undefined, other, id + '/revision', '/api', 'GET')).status, 403);
+  }
+  const examReveal = await post({ module: 'grammar', questionId: '1' }, 1, id + '/revision/reveal');
+  assert.equal(examReveal.rows.grammar[0].correct, 'das');
+  assert.equal((await post(undefined, 1, id + '/paper', '/api', 'GET')).grammar.reviewRows[0].correct, 'das');
   assert.deepEqual(a.attempt, b.attempt);
   assert.equal(a.attempt.responses_json.writing.answers.letter, 'Hallo');
   assert.equal((await post({ ...last, responses: {} }, 1, path)).status, 409);
@@ -126,8 +135,6 @@ test('scheduled HTTP admission, concurrency and save receipts', { skip: !url }, 
   assert.equal(receipt.attempt.status, 'pending_review');
   assert.equal(Number(receipt.attempt.objective_score), 0);
   const reveal = () => post({ module: 'grammar', questionId: '1' }, 1, pid + '/revision/reveal');
-  assert.equal((await reveal()).status, 409);
-  await pool.query("UPDATE exam_sessions SET status='cancelled'");
   const revise = value => post({ module: 'grammar', responses: { answers: { 1: value } },
     revisedScore: 999 }, 1, pid + '/revision', '/api/v1', 'PUT');
   const revised = await revise('der');
@@ -136,7 +143,12 @@ test('scheduled HTTP admission, concurrency and save receipts', { skip: !url }, 
   assert.equal(revised.rows.grammar[0].correct, '');
   assert.equal((await reveal()).rows.grammar[0].correct, 'der');
   assert.equal((await revise('die')).status, 409);
-  await pool.query("UPDATE exam_sessions SET status='scheduled' WHERE id=1");
-  assert.equal((await post(undefined, 1, pid + '/revision', '/api', 'GET')).rows.grammar[0].correct, '');
-  assert.equal((await post(undefined, 1, pid + '/paper', '/api', 'GET')).grammar.reviewRows[0].correct, '');
+  const reopened = await post(undefined, 1, pid + '/revision', '/api', 'GET');
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.rows.grammar[0].correct, 'der');
+  assert.equal(reopened.revision.revised_responses_json.grammar.answers[1], 'der');
+  assert.equal(Number(reopened.revision.revised_score), 1);
+  assert.equal(reopened.attempt.responses_json.grammar.answers[1], 'das');
+  assert.equal(reopened.attempt.objective_score, receipt.attempt.objective_score);
+  assert.equal((await post(undefined, 1, pid + '/paper', '/api', 'GET')).grammar.reviewRows[0].correct, 'der');
 });

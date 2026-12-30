@@ -412,6 +412,8 @@ export async function getAttemptsAnalysis(user, query) {
   };
 }
 
+const reviewableStatuses = new Set(['submitted', 'pending_review', 'graded']);
+
 export async function getAttemptPaper(user, attemptId) {
   const { attempt } = await getAttemptDetail(user, attemptId);
   let frozen = await repo.attemptPaper(attemptId);
@@ -433,25 +435,24 @@ export async function getAttemptPaper(user, attemptId) {
     }
   }
   const result = candidatePaper(frozen);
-  if (attempt.status === 'in_progress') return result;
+  if (!reviewableStatuses.has(attempt.status)) return result;
   const staff = user.role !== 'student';
-  const released = staff || (attempt.mode === 'exam' && attempt.session_end_time &&
-    new Date(attempt.session_end_time) < new Date() && !(await repo.pendingExam(user.id, attempt.paper_id)));
-  const revision = !staff && attempt.mode === 'practice' && !(await repo.pendingExam(user.id, attempt.paper_id))
-    ? await repo.findRevisionByAttemptId(attemptId) : null;
+  const revision = staff ? null : await repo.findRevisionByAttemptId(attemptId);
   for (const key of frozen.modules) {
     const answers = attempt.responses_json[key]?.answers || {};
-    const visible = released ? true : revision?.revealed_questions_json?.[key] || [];
+    const visible = staff ? true : revision?.revealed_questions_json?.[key] || [];
     result[key].reviewRows = reviewRows(frozen[key], key === 'writing' ? answers.part1 || {} : answers, visible);
     if (staff) result[key].answers = frozen[key].answers;
   }
   return result;
 }
 
-function requirePractice(user, attempt) {
-  if (!attempt || user.id !== attempt.user_id) throw new ForbiddenError('Access denied');
-  if (attempt.mode !== 'practice' || attempt.status === 'in_progress') {
-    throw new BadRequestError('Only completed practice attempts can be revised.');
+function requireStudentReview(user, attempt) {
+  if (!attempt || user.role !== 'student' || user.id !== attempt.user_id) {
+    throw new ForbiddenError('Access denied');
+  }
+  if (!reviewableStatuses.has(attempt.status)) {
+    throw new BadRequestError('Only submitted attempts can be reviewed.');
   }
 }
 
@@ -466,29 +467,29 @@ function buildInitialRevision(attempt) {
   };
 }
 
-function revisionResult(attempt, revision, frozen, pending) {
+function revisionResult(attempt, revision, frozen) {
   const rows = {};
   for (const key of frozen.modules) {
     if (key === 'writing') continue;
     rows[key] = reviewRows(frozen[key], revision.revised_responses_json[key]?.answers || {},
-      pending ? [] : revision.revealed_questions_json[key] || []);
+      revision.revealed_questions_json[key] || []);
   }
   return { attempt, revision, rows };
 }
 
 export async function getAttemptRevision(user, attemptId) {
   const attempt = await repo.findAttemptById(attemptId);
-  requirePractice(user, attempt);
+  requireStudentReview(user, attempt);
   const frozen = await repo.attemptPaper(attemptId);
   if (!frozen) throw new NotFoundError('No historical paper snapshot available.');
   const revision = await repo.findRevisionByAttemptId(attemptId) || buildInitialRevision(attempt);
-  return revisionResult(attempt, revision, frozen, await repo.pendingExam(user.id, attempt.paper_id));
+  return revisionResult(attempt, revision, frozen);
 }
 
 async function revise(user, attemptId, { module, questionId, responses }) {
   return withTransaction(async client => {
     const attempt = await repo.lockAttempt(client, attemptId);
-    requirePractice(user, attempt);
+    requireStudentReview(user, attempt);
     const frozen = await repo.attemptPaper(attemptId, client);
     if (!frozen?.modules.includes(module)) throw new BadRequestError('Module unavailable.');
     const base = await repo.findRevisionByAttemptId(attemptId, client) || buildInitialRevision(attempt);
@@ -497,12 +498,8 @@ async function revise(user, attemptId, { module, questionId, responses }) {
     const revised = base.revised_responses_json;
     const answers = revised[module].answers;
     const original = reviewRows(frozen[module], attempt.responses_json[module].answers, false);
-    const pending = await repo.pendingExam(user.id, attempt.paper_id, client);
     if (questionId) {
       if (!original.some(row => row.q === questionId)) throw new BadRequestError('Unknown question.');
-      if (pending) {
-        throw new ConflictError('Answers are unavailable while this paper is assigned for an exam.');
-      }
       locked.add(questionId);
       revealed[module] = [...locked];
     } else {
@@ -532,7 +529,7 @@ async function revise(user, attemptId, { module, questionId, responses }) {
       attemptId, userId: user.id, revisedResponsesJson: revised, revealedQuestionsJson: revealed,
       revisedScore, revisedMax,
     }, client);
-    return revisionResult(attempt, revision, frozen, pending);
+    return revisionResult(attempt, revision, frozen);
   });
 }
 

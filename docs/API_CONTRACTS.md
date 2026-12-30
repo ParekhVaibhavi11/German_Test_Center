@@ -2,7 +2,7 @@
 
 ## Module 5 · Attempt papers and scoring
 
-Approved students may supply targetModule for single-module practice. Full practice and exams use the configured order. GET /attempts/{attemptId}/paper returns authorized paper data and questionIds. Completed attempts add reviewRows with correct answers filtered by role and release conditions. Missing historical snapshots return 404.
+Approved students may supply targetModule for single-module practice. Full practice and exams use the configured order. GET /attempts/{attemptId}/paper returns authorized paper data and questionIds. Completed attempts add reviewRows. Students receive only solutions they explicitly revealed on that attempt. Authorized staff retain their grading access.
 
 POST /attempts/{attemptId}/submit-module accepts module and responses. The API ignores supplied score, maxScore and isFinal. An unknown objective question returns 400. A submission out of sequence returns 409. PUT /attempts/{attemptId}/revision accepts module and responses. Revision reads and writes return attempt, revision and rows. Revealed and originally correct questions are locked.
 
@@ -125,6 +125,7 @@ Auth, admin, teacher, student, session, attempt, notification and library JSON r
 - `DELETE /api/notifications/:id` *(admin, or sender teacher)* — Permanently deletes an announcement.
 
 ## Attempt Revisions (`/api/attempts/:attemptId/revision` — `requireAuth` + `requireRole('student')`)
+All three operations require the approved student owner and an attempt in submitted, pending_review or graded status. Practice and scheduled exams follow the same rules regardless of session dates or repeat assignments. Reading a revision without its historical snapshot returns 404.
 - `GET /api/attempts/:attemptId/revision` — Returns original `attempt` and non-destructive `revision` copy (`revised_responses_json`, `revealed_questions_json`, `revised_score`, `revised_max`).
 - `POST /api/attempts/:attemptId/revision/reveal` — Marks `{ module, questionId }` as revealed and locks further revision for that question.
 - `PUT /api/attempts/:attemptId/revision` — Saves `{ module, responses, revisedScore, revisedMax }` to `attempt_revisions`, rejecting edits to revealed questions and leaving original `attempts` untouched.

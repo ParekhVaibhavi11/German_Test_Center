@@ -17,14 +17,24 @@ import {
   saveAttemptRevision,
 } from '../exam/api/attemptsApi.js';
 import { blockSlots } from '../../utils/paperSlots.js';
-import { BrandMark } from '../../components/common/BrandMark.jsx';
-import { SectionMeta, hasInputBlanks } from '../exam/components/toolbar/SectionMeta.jsx';
-import { PassagePanel } from '../exam/components/runner/PassagePanel.jsx';
+import { BRAND_LOGO } from '../../config.js';
+import ThemeToggle from '../../components/ThemeToggle.jsx';
+import { PartNavigator } from '../exam/components/toolbar/ExamChrome.jsx';
+import { ObjectiveLayout } from '../exam/components/runner/ObjectiveLayout.jsx';
+import '../exam/components/audio/listening.css';
+import { partNumbers } from '../exam/utils/partProgress.js';
+import { ExamFlagContext } from '../exam/components/questions/shared/FlagButton.jsx';
 import { GuidanceBanner } from '../exam/components/banners/GuidanceBanner.jsx';
 import { QuestionBlock } from '../exam/components/questions/QuestionBlock.jsx';
-import { WritingPart1 } from '../exam/components/writing/WritingPart1.jsx';
-import { StructuredWritingPart } from '../exam/components/writing/StructuredWritingPart.jsx';
-import { WritingPart2 } from '../exam/components/writing/WritingPart2.jsx';
+import {
+  WritingWorkspace,
+  WritingNavigation,
+} from '../exam/components/writing/WritingWorkspace.jsx';
+import './review-layout.css';
+import ReviewMarks from './ReviewMarks.jsx';
+import { formatMarks, hasDraftChanges, reviewMarks } from './reviewMarks.js';
+
+const noFlags = { flags: {}, toggleFlag: null };
 
 const MODULES = [
   { key: 'listening', label: 'Listening' },
@@ -43,7 +53,7 @@ function normalizeAnswersMap(raw) {
 }
 
 function getBlockQuestionIds(block) {
-  return blockSlots(block).map(item => String(item.q));
+  return blockSlots(block).map((item) => String(item.q));
 }
 
 function ReviewAudioPlayer({ src }) {
@@ -115,7 +125,7 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
         if (!active) return;
         setBundle(loadedBundle);
 
-        const availableMod = MODULES.find((m) => Boolean(loadedBundle?.[m.key]))?.key || 'reading';
+        const availableMod = loadedBundle.modules.find((key) => loadedBundle[key]);
         setActiveModule(availableMod);
 
         const revResp = rev?.revised_responses_json || att?.responses_json || {};
@@ -166,15 +176,11 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
     return maps;
   }, [bundle, attempt]);
 
-  const liveScores = {
-    originalScore: attempt?.objective_score ?? 0,
-    originalMax: attempt?.objective_max ?? 0,
-    revisedScore: assessment?.revision?.revised_score ?? 0,
-    revisedMax: assessment?.revision?.revised_max ?? 0,
-  };
-
   const availableModules = useMemo(
-    () => MODULES.filter(({ key }) => Boolean(bundle?.[key])),
+    () =>
+      (bundle?.modules || [])
+        .map((id) => MODULES.find((m) => m.key === id))
+        .filter((m) => m && bundle[m.key]),
     [bundle]
   );
 
@@ -184,15 +190,18 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
   const currentRevealedSet = revealedByModule[activeModule] || new Set();
   const currentRevisedAnswers = revisedByModule[activeModule] || {};
   const currentOriginalAnswers = originalRowMaps[activeModule]?.answers || {};
+  const dirty = hasDraftChanges(
+    currentRevisedAnswers,
+    assessment?.revision?.revised_responses_json?.[activeModule]?.answers ?? currentOriginalAnswers
+  );
   const displayAnswers =
     versionMode === 'original' ? currentOriginalAnswers : currentRevisedAnswers;
 
-  const questionNumbers = useMemo(() => {
-    return (currentModTest?.questionIds || [])
-      .map(Number)
-      .filter((n) => !Number.isNaN(n))
-      .sort((a, b) => a - b);
-  }, [currentModTest]);
+  const numbers = useMemo(
+    () => (currentModTest?.sections || []).map(partNumbers),
+    [currentModTest]
+  );
+  const questionNumbers = numbers[activeSectionIdx] || [];
 
   const revisedRowByQ = useMemo(() => {
     if (!currentModTest || activeModule === 'writing') return {};
@@ -232,9 +241,12 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
           questionId: String(qId),
         });
         setAssessment(updated);
-        setRevisedByModule(previous => ({ ...previous,
-          [activeModule]: { ...previous[activeModule],
-            [qId]: updated.revision.revised_responses_json[activeModule].answers[qId] },
+        setRevisedByModule((previous) => ({
+          ...previous,
+          [activeModule]: {
+            ...previous[activeModule],
+            [qId]: updated.revision.revised_responses_json[activeModule].answers[qId],
+          },
         }));
       }
       setRevealedByModule((prev) => {
@@ -268,10 +280,11 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
         responses: { answers: currentRevisedAnswers },
       });
       setAssessment(updated);
+      const scores = reviewMarks(attempt, updated, bundle, activeModule);
       setSaveNotice(
         isCheck
-          ? `Revision checked & saved! Revised score: ${updated.revision.revised_score}/${updated.revision.revised_max} (Original: ${liveScores.originalScore}/${liveScores.originalMax})`
-          : 'Revision draft saved. Original attempt remains unchanged.'
+          ? `${activeModLabel} checked · Original ${formatMarks(scores.original)} · Revised ${formatMarks(scores.revised)}`
+          : `${activeModLabel} draft saved. Official marks are unchanged.`
       );
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Failed to save revision.');
@@ -281,416 +294,288 @@ export default function StudentPaperReviewPage({ attemptId, onBack }) {
   };
 
   const activeModLabel = MODULES.find((m) => m.key === activeModule)?.label || 'Paper';
-  const hasDocuments =
-    Array.isArray(currentSection?.documents) && currentSection.documents.length > 0;
-  const singleColumn =
-    activeModule === 'listening' || (activeModule === 'grammar' && !hasDocuments);
-  const perTaskAudio = activeModule === 'listening' && currentModTest?.audioMode === 'perTask';
-
-  if (loading) {
-    return (
-      <div className="exam-shell review-shell">
-        <header className="exam-header branded-header review-header">
-          <div className="review-header-left">
-            <BrandMark compact />
-            <button type="button" className="link-button" onClick={onBack}>
-              <ArrowLeft size={16} />
-              Results
-            </button>
-          </div>
-          <div className="exam-title">
-            <h1>Loading paper review...</h1>
-            <span>Preparing your exam view</span>
-          </div>
-          <div />
-        </header>
-        <div className="review-loading-state">Loading paper review...</div>
-      </div>
-    );
-  }
-
-  if (error && !attempt) {
-    return (
-      <div className="exam-shell review-shell">
-        <header className="exam-header branded-header review-header">
-          <div className="review-header-left">
-            <BrandMark compact />
-            <button type="button" className="link-button" onClick={onBack}>
-              <ArrowLeft size={16} />
-              Results
-            </button>
-          </div>
-          <div className="exam-title">
-            <h1>Paper Review</h1>
-            <span>Unable to load attempt</span>
-          </div>
-          <div />
-        </header>
-        <div style={{ padding: 28 }}>
-          <div className="portal-alert-error">{error}</div>
-        </div>
-      </div>
-    );
-  }
-
-  const writingResponses = attempt?.responses_json?.writing || {};
+  const writing = activeModule === 'writing';
+  const submission = attempt?.responses_json?.writing;
+  const writingResponses = submission?.answers ?? submission ?? {};
+  const audio =
+    activeModule === 'listening' &&
+    (currentModTest?.audioMode === 'perTask' ? currentSection?.audio : currentModTest?.audio);
+  const title = attempt?.paper_name || bundle?.name || attempt?.paper_id || 'Paper review';
 
   return (
-    <div className="exam-shell review-shell">
-      {/* Top Exam-Style Header */}
-      <header className="exam-header branded-header review-header">
-        <div className="review-header-left">
-          <BrandMark compact />
-          <button type="button" className="link-button review-back-btn" onClick={onBack}>
-            <ArrowLeft size={16} />
-            Results
+    <div className={`exam-shell cbt-exam review-shell ${writing ? 'german-writing-shell' : ''}`}>
+      <header className="paper-review-header">
+        <div className="cbt-brand">
+          <img src={BRAND_LOGO} alt="BFF" />
+          <ThemeToggle />
+          <button type="button" className="link-button" onClick={onBack}>
+            <ArrowLeft size={16} /> Results
           </button>
         </div>
-
-        <div className="exam-title">
-          <h1>{attempt?.paper_name || attempt?.paper_id}</h1>
+        <div className="cbt-title">
+          <h1>{title}</h1>
           <span>
-            {activeModLabel} review • Level {bundle?.level || attempt?.level || 'A1'}
+            {loading
+              ? 'Loading paper review…'
+              : bundle
+                ? activeModLabel + ' review'
+                : 'Paper unavailable'}
+            {dirty && <strong className="review-unsaved"> · Unsaved changes</strong>}
           </span>
         </div>
-
-        <div className="review-header-right">
-          {availableModules.length > 1 && (
-            <select
-              aria-label="Module"
-              className="review-select"
-              value={activeModule}
-              onChange={(e) => {
-                setActiveModule(e.target.value);
-                setActiveSectionIdx(0);
-                setSaveNotice('');
-              }}
-            >
-              {availableModules.map(({ key, label }) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {activeModule !== 'writing' && (
-            <label className="review-version-wrap">
-              <span className="review-version-label">Version</span>
+        {bundle && (
+          <div className="review-tools">
+            {availableModules.length > 1 && (
               <select
-                aria-label="Version"
+                aria-label="Module"
                 className="review-select"
-                value={versionMode}
-                onChange={(e) => setVersionMode(e.target.value)}
+                value={activeModule}
+                onChange={(e) => {
+                  setActiveModule(e.target.value);
+                  setActiveSectionIdx(0);
+                  setSaveNotice('');
+                }}
               >
-                <option value="revision">Revision draft</option>
-                <option value="original">Original</option>
+                {availableModules.map(({ key, label }) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
               </select>
-            </label>
-          )}
-
-          <div className="review-score-badges">
-            <span className="review-score-pill original">
-              Original {liveScores.originalScore}/{liveScores.originalMax}
-            </span>
-            {activeModule !== 'writing' && (
-              <span className="review-score-pill revised">
-                Revised {liveScores.revisedScore}/{liveScores.revisedMax}
-              </span>
             )}
+
+            {activeModule !== 'writing' && (
+              <label className="review-version-wrap">
+                <span className="review-version-label">Version</span>
+                <select
+                  aria-label="Version"
+                  className="review-select"
+                  value={versionMode}
+                  onChange={(e) => setVersionMode(e.target.value)}
+                >
+                  <option value="revision">Revision draft</option>
+                  <option value="original">Original</option>
+                </select>
+              </label>
+            )}
+            <ReviewMarks
+              key={activeModule}
+              active={activeModule}
+              modules={availableModules}
+              attempt={attempt}
+              assessment={assessment}
+              bundle={bundle}
+              version={versionMode}
+            />
           </div>
-        </div>
+        )}
       </header>
 
-      {/* Section / Part Tabs (same as ExamPlayer) */}
-      {activeModule !== 'writing' && sections.length > 0 && (
-        <nav className="section-tabs">
-          {sections.map((item, index) => (
-            <button
-              key={item.id || item.title || index}
-              type="button"
-              className={index === activeSectionIdx ? 'active' : ''}
-              onClick={() => setActiveSectionIdx(index)}
-            >
-              Part {index + 1}
-              <span>
-                {item.title}
-                {item.source ? ` • ${item.source}` : ''}
-              </span>
-            </button>
-          ))}
-        </nav>
-      )}
-
-      {/* Listening global audio bar (same as ObjectiveExamPage) */}
-      {activeModule === 'listening' && !perTaskAudio && currentModTest?.audio && (
-        <div className="audio-bar">
-          <div>
-            <strong>Audio Track</strong>
-            <p>Replay the listening recording as needed while reviewing.</p>
-          </div>
-          <audio controls src={currentModTest.audio} />
-        </div>
-      )}
-
-      {/* Paper intro strip (same as ObjectiveExamPage) */}
-      {activeModule !== 'writing' && currentModTest?.intro && (
-        <div className="paper-intro">
-          {String(currentModTest.intro)
-            .replace(/von Kapitel \d+/gi, 'des Tests')
-            .replace(/Kapitel \d+/gi, 'diesem Test')}
-        </div>
-      )}
-
-      {/* Slim Feedback Banner */}
       {(error || saveNotice) && (
-        <div className={`review-status-bar ${error ? 'is-error' : 'is-success'}`}>
+        <div
+          role={error ? 'alert' : 'status'}
+          className={`review-status-bar ${error ? 'is-error' : 'is-success'}`}
+        >
           {error || saveNotice}
         </div>
       )}
-
-      {/* Main Content Area — Identical Structure to Live Exam */}
-      {activeModule === 'writing' ? (
-        <main className="german-writing-grid review-writing-grid">
-          <div className="review-writing-summary">
-            <div>
-              <strong>Writing Score:</strong> {attempt?.writing_score ?? 0} /{' '}
-              {attempt?.writing_max ?? 0}
-              <span className="review-writing-readonly-tag">Read-Only Submission</span>
-            </div>
-            {attempt?.writing_feedback && (
-              <div className="review-writing-feedback">
-                <strong>Teacher Feedback:</strong> {attempt.writing_feedback}
-              </div>
-            )}
-          </div>
-
-          <div style={{ pointerEvents: 'none' }}>
-            {(currentModTest?.tasks || []).map((task, index) => {
-              if (task.type === 'form' || task.rows) {
-                return (
-                  <WritingPart1
-                    key={task.id || index}
-                    task={task}
-                    answers={writingResponses.part1 || {}}
-                    setAnswer={() => {}}
-                  />
-                );
-              }
-              if (task.type === 'structuredWriting' || task.items) {
-                return (
-                  <StructuredWritingPart
-                    key={task.id || index}
-                    task={task}
-                    answers={writingResponses.part1 || {}}
-                    setAnswer={() => {}}
-                  />
-                );
-              }
-              if (
-                task.type === 'letter' ||
-                task.type === 'email' ||
-                task.points ||
-                task.sourceEmail
-              ) {
-                const taskId = task.id || `task_${index}`;
-                const taskValue =
-                  writingResponses.letters && typeof writingResponses.letters[taskId] === 'string'
-                    ? writingResponses.letters[taskId]
-                    : index === 0
-                      ? typeof writingResponses.part2 === 'string'
-                        ? writingResponses.part2
-                        : typeof writingResponses.part1 === 'string'
-                          ? writingResponses.part1
-                          : ''
-                      : '';
-                return (
-                  <WritingPart2 key={taskId} task={task} value={taskValue} setValue={() => {}} />
-                );
-              }
-              return null;
-            })}
-          </div>
-        </main>
+      {loading ? (
+        <div role="status" className="review-loading-state">
+          Loading paper review…
+        </div>
+      ) : !currentModTest ? null : writing ? (
+        <>
+          <WritingWorkspace
+            readOnly
+            test={currentModTest}
+            responses={writingResponses}
+            active={activeSectionIdx}
+            setActive={setActiveSectionIdx}
+            feedback={attempt.writing_feedback}
+          />
+          <footer className="exam-footer">
+            <WritingNavigation
+              test={currentModTest}
+              active={activeSectionIdx}
+              setActive={setActiveSectionIdx}
+            />
+            <span className="review-writing-readonly-tag">Read-only submission</span>
+          </footer>
+        </>
       ) : currentSection ? (
-        <main
-          className={`exam-content ${singleColumn ? 'single-column-layout' : ''} ${
-            activeModule === 'listening' ? 'listening-layout' : ''
-          } ${perTaskAudio ? 'per-task-audio' : ''}`}
-        >
-          {!singleColumn && <PassagePanel section={currentSection} />}
-
-          <section className="question-panel">
-            {singleColumn && (
-              <div className="section-intro">
-                <SectionMeta section={currentSection} />
-                {perTaskAudio && currentSection.audio && (
-                  <ReviewAudioPlayer src={currentSection.audio} />
-                )}
+        <>
+          <div className="cbt-part-bar review-part-bar">
+            <PartNavigator
+              sections={sections}
+              numbers={numbers}
+              answers={displayAnswers}
+              active={activeSectionIdx}
+              onSelect={setActiveSectionIdx}
+            />
+            {audio && (
+              <div className="review-track">
+                <Headphones size={18} aria-hidden="true" />
+                <audio controls preload="metadata" src={audio} aria-label="Listening recording" />
               </div>
             )}
+          </div>
+          <ExamFlagContext.Provider value={noFlags}>
+            <ObjectiveLayout key={activeModule} test={currentModTest} active={activeSectionIdx}>
+              {(currentSection.blocks || []).map((block, bIdx) => {
+                const qIds = getBlockQuestionIds(block, currentModTest);
+                const isInstruction =
+                  block.type === 'instructionBlock' ||
+                  block.type === 'sectionLabel' ||
+                  String(block.type || '').startsWith('example');
 
-            {!singleColumn &&
-              hasInputBlanks(currentSection) &&
-              !currentSection.blocks?.some((b) => b.type === 'instructionBlock' && b.guidance) && (
-                <GuidanceBanner section={currentSection} />
-              )}
-
-            {(currentSection.blocks || []).map((block, bIdx) => {
-              const qIds = getBlockQuestionIds(block, currentModTest);
-              const isInstruction =
-                block.type === 'instructionBlock' ||
-                block.type === 'sectionLabel' ||
-                String(block.type || '').startsWith('example');
-
-              if (isInstruction || qIds.length === 0) {
-                return (
-                  <QuestionBlock
-                    key={`blk-${bIdx}`}
-                    block={block}
-                    answers={displayAnswers}
-                    setAnswer={() => {}}
-                    AudioPlayerComponent={ReviewAudioPlayer}
-                    GuidanceBannerComponent={GuidanceBanner}
-                  />
-                );
-              }
-
-              const origRows = qIds
-                .map((id) => originalRowMaps[activeModule]?.byQ?.[id])
-                .filter(Boolean);
-              const allOrigCorrect = origRows.length > 0 && origRows.every((r) => r.ok);
-              const anyRevealed = qIds.some((id) => currentRevealedSet.has(id));
-              const isLocked = versionMode === 'original' || allOrigCorrect || anyRevealed;
-
-              const revRows = qIds.map((id) => revisedRowByQ[id]).filter(Boolean);
-              const allRevCorrect = revRows.length > 0 && revRows.every((r) => r.ok);
-
-              const blockKey = `${activeModule}-${activeSectionIdx}-${bIdx}-${qIds.join('-')}`;
-              const isAnswerBoxOpen =
-                anyRevealed &&
-                (openAnswerBoxes[blockKey] === undefined || openAnswerBoxes[blockKey]);
-
-              const origSummaryText = origRows
-                .map((r) =>
-                  origRows.length > 1
-                    ? `Q${r.q}: ${formatOriginalAnswer(r)}`
-                    : formatOriginalAnswer(r)
-                )
-                .join(' · ');
-
-              const firstUnanswered = origRows.every(
-                (r) => formatOriginalAnswer(r) === 'No answer'
-              );
-
-              return (
-                <div
-                  key={blockKey}
-                  id={qIds[0] ? `q-${qIds[0]}` : undefined}
-                  className={`review-question-wrap ${
-                    allOrigCorrect || (versionMode === 'revision' && allRevCorrect)
-                      ? 'is-correct'
-                      : anyRevealed
-                        ? 'is-revealed'
-                        : 'is-incorrect'
-                  }`}
-                >
-                  <div className={isLocked ? 'review-question-locked' : undefined}>
+                if (isInstruction || qIds.length === 0) {
+                  return (
                     <QuestionBlock
+                      key={`blk-${bIdx}`}
                       block={block}
                       answers={displayAnswers}
-                      setAnswer={isLocked ? () => {} : handleSetAnswer}
+                      setAnswer={() => {}}
                       AudioPlayerComponent={ReviewAudioPlayer}
                       GuidanceBannerComponent={GuidanceBanner}
                     />
-                  </div>
+                  );
+                }
 
-                  <div className="review-question-footer">
-                    <div className="review-question-meta">
-                      <span className="review-q-tag">
-                        {qIds.length > 1 ? `Q${qIds[0]}–${qIds[qIds.length - 1]}` : `Q${qIds[0]}`}
-                      </span>
-                      <span className="review-original-text">
-                        Original <strong>{origSummaryText || 'No answer'}</strong>
-                      </span>
+                const origRows = qIds
+                  .map((id) => originalRowMaps[activeModule]?.byQ?.[id])
+                  .filter(Boolean);
+                const allOrigCorrect = origRows.length > 0 && origRows.every((r) => r.ok);
+                const anyRevealed = qIds.some((id) => currentRevealedSet.has(id));
+                const isLocked = versionMode === 'original' || allOrigCorrect || anyRevealed;
 
-                      {allOrigCorrect ? (
-                        <span className="review-status-pill green">
-                          <CheckCircle2 size={12} />
-                          Correct
+                const revRows = qIds.map((id) => revisedRowByQ[id]).filter(Boolean);
+                const allRevCorrect = revRows.length > 0 && revRows.every((r) => r.ok);
+
+                const blockKey = `${activeModule}-${activeSectionIdx}-${bIdx}-${qIds.join('-')}`;
+                const isAnswerBoxOpen =
+                  anyRevealed &&
+                  (openAnswerBoxes[blockKey] === undefined || openAnswerBoxes[blockKey]);
+
+                const origSummaryText = origRows
+                  .map((r) =>
+                    origRows.length > 1
+                      ? `Q${r.q}: ${formatOriginalAnswer(r)}`
+                      : formatOriginalAnswer(r)
+                  )
+                  .join(' · ');
+
+                const firstUnanswered = origRows.every(
+                  (r) => formatOriginalAnswer(r) === 'No answer'
+                );
+
+                return (
+                  <div
+                    key={blockKey}
+                    className={`review-question-wrap ${
+                      allOrigCorrect || (versionMode === 'revision' && allRevCorrect)
+                        ? 'is-correct'
+                        : anyRevealed
+                          ? 'is-revealed'
+                          : 'is-incorrect'
+                    }`}
+                  >
+                    <fieldset disabled={isLocked} className="review-controls">
+                      <QuestionBlock
+                        block={block}
+                        answers={displayAnswers}
+                        setAnswer={isLocked ? () => {} : handleSetAnswer}
+                        AudioPlayerComponent={ReviewAudioPlayer}
+                        GuidanceBannerComponent={GuidanceBanner}
+                      />
+                    </fieldset>
+
+                    <div className="review-question-footer">
+                      <div className="review-question-meta">
+                        <span className="review-q-tag">
+                          {qIds.length > 1 ? `Q${qIds[0]}–${qIds[qIds.length - 1]}` : `Q${qIds[0]}`}
                         </span>
-                      ) : anyRevealed ? (
-                        <span className="review-status-pill amber">
-                          <Lock size={12} />
-                          Answer revealed (locked)
+                        <span className="review-original-text">
+                          Original <strong>{origSummaryText || 'No answer'}</strong>
                         </span>
-                      ) : versionMode === 'revision' && allRevCorrect ? (
-                        <span className="review-status-pill blue">
-                          <CheckCircle2 size={12} />
-                          Revised: Correct
-                        </span>
-                      ) : firstUnanswered ? (
-                        <span className="review-status-pill muted">Unanswered</span>
-                      ) : (
-                        <span className="review-status-pill red">
-                          <XCircle size={12} />
-                          Incorrect
-                        </span>
+
+                        {allOrigCorrect ? (
+                          <span className="review-status-pill green">
+                            <CheckCircle2 size={12} />
+                            Correct
+                          </span>
+                        ) : anyRevealed ? (
+                          <span className="review-status-pill amber">
+                            <Lock size={12} />
+                            Answer revealed (locked)
+                          </span>
+                        ) : versionMode === 'revision' && allRevCorrect ? (
+                          <span className="review-status-pill blue">
+                            <CheckCircle2 size={12} />
+                            Revised: Correct
+                          </span>
+                        ) : firstUnanswered ? (
+                          <span className="review-status-pill muted">Unanswered</span>
+                        ) : (
+                          <span className="review-status-pill red">
+                            <XCircle size={12} />
+                            Incorrect
+                          </span>
+                        )}
+                      </div>
+
+                      {!allOrigCorrect && (
+                        <button
+                          type="button"
+                          className="review-show-answer-btn"
+                          disabled={revealingId === qIds[0]}
+                          onClick={() =>
+                            anyRevealed
+                              ? toggleAnswerBox(blockKey)
+                              : handleRevealQuestion(qIds, blockKey)
+                          }
+                        >
+                          {revealingId === qIds[0] ? (
+                            'Showing...'
+                          ) : anyRevealed && isAnswerBoxOpen ? (
+                            <>
+                              Hide answer <ChevronUp size={14} />
+                            </>
+                          ) : (
+                            <>
+                              Show answer <ChevronDown size={14} />
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
 
-                    {!allOrigCorrect && (
-                      <button
-                        type="button"
-                        className="review-show-answer-btn"
-                        disabled={revealingId === qIds[0]}
-                        onClick={() =>
-                          anyRevealed
-                            ? toggleAnswerBox(blockKey)
-                            : handleRevealQuestion(qIds, blockKey)
-                        }
-                      >
-                        {revealingId === qIds[0] ? (
-                          'Showing...'
-                        ) : anyRevealed && isAnswerBoxOpen ? (
-                          <>
-                            Hide answer <ChevronUp size={14} />
-                          </>
-                        ) : (
-                          <>
-                            Show answer <ChevronDown size={14} />
-                          </>
-                        )}
-                      </button>
+                    {isAnswerBoxOpen && origRows.length > 0 && (
+                      <div className="review-accepted-box">
+                        <div className="review-accepted-title">Accepted answer</div>
+                        <div className="review-accepted-chips">
+                          {origRows.map((r) => (
+                            <span key={r.q} className="review-accepted-chip">
+                              {origRows.length > 1 ? `Q${r.q}: ` : ''}
+                              {revisedRowByQ[r.q]?.correct || r.correct || '—'}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
-
-                  {isAnswerBoxOpen && origRows.length > 0 && (
-                    <div className="review-accepted-box">
-                      <div className="review-accepted-title">Accepted answer</div>
-                      <div className="review-accepted-chips">
-                        {origRows.map((r) => (
-                          <span key={r.q} className="review-accepted-chip">
-                            {origRows.length > 1 ? `Q${r.q}: ` : ''}
-                            {revisedRowByQ[r.q]?.correct || r.correct || '—'}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        </main>
+                );
+              })}
+            </ObjectiveLayout>
+          </ExamFlagContext.Provider>
+        </>
       ) : (
         <div className="review-loading-state">No sections found for this module.</div>
       )}
 
       {/* Bottom Exam-Style Footer */}
-      {activeModule !== 'writing' && (
+      {!writing && currentSection && (
         <footer className="exam-footer review-footer">
-          <div className="palette">
+          <div key={`${activeModule}-${activeSectionIdx}`} className="palette">
             {questionNumbers.map((num) => {
               const key = String(num);
               const origRow = originalRowMaps[activeModule]?.byQ?.[key];

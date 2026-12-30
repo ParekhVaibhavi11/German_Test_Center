@@ -26,14 +26,6 @@ export async function correctionRows(client, paperId) {
   return rows;
 }
 
-export async function pendingExam(userId, paperId, client = pool) {
-  const { rowCount } = await client.query(
-    `SELECT 1 FROM exam_sessions es JOIN batch_members bm ON bm.batch_id=es.batch_id
-     WHERE bm.user_id=$1 AND es.paper_id=$2 AND es.is_active AND es.status <> 'cancelled'
-       AND es.end_time >= NOW() LIMIT 1`, [userId, paperId]);
-  return rowCount > 0;
-}
-
 export async function lockAdmission(client, userId, sessionId) {
   // Serialize this student's starts before reading attempts in a fresh statement.
   const student = await client.query(

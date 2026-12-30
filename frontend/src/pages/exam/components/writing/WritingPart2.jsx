@@ -1,6 +1,6 @@
 import React from 'react';
 
-export function WritingPart2({ task, value, setValue, divider }) {
+export function WritingPart2({ task, value, setValue, divider, readOnly = false }) {
   if (!task) return null;
   const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
 
@@ -29,6 +29,7 @@ export function WritingPart2({ task, value, setValue, divider }) {
       <div className="letter-response" id="writing-response">
         <small className="writing-word-count">Word count: {wordCount}</small>
         <textarea
+          readOnly={readOnly}
           aria-label={task.title}
           className="german-letter-textarea"
           value={value}

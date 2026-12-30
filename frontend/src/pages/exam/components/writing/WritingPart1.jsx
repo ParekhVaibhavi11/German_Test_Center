@@ -1,6 +1,6 @@
 import React from 'react';
 
-export function WritingPart1({ task, answers, setAnswer, divider }) {
+export function WritingPart1({ task, answers, setAnswer, divider, readOnly = false }) {
   if (!task || !task.rows) return null;
 
   return (
@@ -26,6 +26,7 @@ export function WritingPart1({ task, answers, setAnswer, divider }) {
                     <label key={option}>
                       <input
                         type="radio"
+                        disabled={readOnly}
                         name={`writing-q-${row.q}`}
                         value={option}
                         checked={answers[row.q] === option}
@@ -38,6 +39,7 @@ export function WritingPart1({ task, answers, setAnswer, divider }) {
               ) : row.q ? (
                 <input
                   aria-label={row.label}
+                  readOnly={readOnly}
                   value={answers[row.q] || ''}
                   onChange={(event) => setAnswer(row.q, event.target.value)}
                   autoComplete="off"
