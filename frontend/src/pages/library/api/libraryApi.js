@@ -60,6 +60,21 @@ export function updateQuestionCorrection(paperId, moduleName, questionId, payloa
   );
 }
 
+export function saveQuestionCorrection(paperId, moduleName, questionId, correction) {
+  return mutate(
+    `/library/${encodeURIComponent(paperId)}/corrections/${encodeURIComponent(moduleName)}/${encodeURIComponent(questionId)}`,
+    'PUT',
+    { correction }
+  );
+}
+
+export function deleteQuestionCorrection(paperId, moduleName, questionId) {
+  return mutate(
+    `/library/${encodeURIComponent(paperId)}/corrections/${encodeURIComponent(moduleName)}/${encodeURIComponent(questionId)}`,
+    'DELETE'
+  );
+}
+
 export function uploadTestPackage(formData) {
   return request('/admin/upload-test', {
     method: 'POST',

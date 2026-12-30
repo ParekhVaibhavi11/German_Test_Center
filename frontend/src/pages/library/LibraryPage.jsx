@@ -18,6 +18,7 @@ import SharedModal from '../../components/common/Modal.jsx';
 import { DirectorySearch, DirectoryTabs, Pagination } from '../../components/DirectoryUI.jsx';
 import LibraryPapersTable from './components/PapersTable.jsx';
 import LibraryDetailsDialog from './components/PaperDetails.jsx';
+import CorrectQuestionModal from './components/CorrectQuestionModal.jsx';
 import { useLibraryList } from './hooks/useLibraryList.js';
 import './LibraryPage.css';
 import ModuleDurationsEditor, {
@@ -114,13 +115,6 @@ export default function TestLibraryView({ canDelete = false }) {
 
   // Correct a question modal
   const [correctPaper, setCorrectPaper] = useState(null);
-  const [correctModule, setCorrectModule] = useState('');
-  const [moduleData, setModuleData] = useState(null);
-  const [moduleAnswers, setModuleAnswers] = useState({});
-  const [selectedQuestion, setSelectedQuestion] = useState(null);
-  const [editPrompt, setEditPrompt] = useState('');
-  const [editAnswer, setEditAnswer] = useState('');
-  const [savingCorrection, setSavingCorrection] = useState(false);
 
   const visiblePapers = useMemo(
     () => papers.filter((p) => p.level !== 'B1'),
@@ -471,77 +465,8 @@ export default function TestLibraryView({ canDelete = false }) {
     }
   };
 
-  const openCorrectModal = async (paper) => {
+  const openCorrectModal = (paper) => {
     setCorrectPaper(paper);
-    setSelectedQuestion(null);
-    const mods = Object.keys(paper.validation?.modules || {});
-    const firstMod = mods[0] || 'reading';
-    setCorrectModule(firstMod);
-    await loadModuleForCorrection(paper.id, firstMod);
-  };
-
-  const loadModuleForCorrection = async (paperId, mod) => {
-    setCorrectModule(mod);
-    setSelectedQuestion(null);
-    try {
-      const res = await libraryApi.fetchPaperModuleBundle(paperId, mod);
-      setModuleData(res.data || null);
-      setModuleAnswers(res.answers || {});
-    } catch {
-      setModuleData(null);
-      setModuleAnswers({});
-    }
-  };
-
-  const handleSelectQuestion = (q, idx) => {
-    const qId = String(q.id ?? idx + 1);
-    setSelectedQuestion({ ...q, _id: qId });
-    setEditPrompt(q.prompt || q.question || q.text || q.title || '');
-    const ans = moduleAnswers[qId];
-    setEditAnswer(typeof ans === 'object' ? JSON.stringify(ans) : String(ans ?? ''));
-  };
-
-  const handleSectionAction = async (action, sectionIndex, sectionData = null) => {
-    if (!correctPaper) return;
-    await libraryApi.updateSectionMeta(correctPaper.id, correctModule, { action, sectionIndex, sectionData });
-    await loadModuleForCorrection(correctPaper.id, correctModule);
-  };
-
-  const handleSaveCorrection = async (e) => {
-    e.preventDefault();
-    if (!correctPaper || !selectedQuestion) return;
-    setSavingCorrection(true);
-    setError('');
-    try {
-      const qId = selectedQuestion._id;
-      const updatedQuestion = { ...selectedQuestion };
-      delete updatedQuestion._id;
-      if ('prompt' in updatedQuestion) updatedQuestion.prompt = editPrompt;
-      else if ('question' in updatedQuestion) updatedQuestion.question = editPrompt;
-      else if ('text' in updatedQuestion) updatedQuestion.text = editPrompt;
-      else updatedQuestion.prompt = editPrompt;
-
-      let parsedAnswer = editAnswer;
-      try {
-        if (editAnswer.startsWith('{') || editAnswer.startsWith('[')) {
-          parsedAnswer = JSON.parse(editAnswer);
-        }
-      } catch {
-        // keep as string
-      }
-
-      await libraryApi.updateQuestionCorrection(correctPaper.id, correctModule, qId, {
-        updatedQuestion,
-        updatedAnswer: correctModule !== 'writing' ? parsedAnswer : undefined,
-      });
-      setSelectedQuestion(null);
-      await loadModuleForCorrection(correctPaper.id, correctModule);
-      loadLibrary();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSavingCorrection(false);
-    }
   };
 
   const handleFolderSelect = async (e) => {
@@ -1577,199 +1502,11 @@ export default function TestLibraryView({ canDelete = false }) {
         </div>
       )}
 
-      {/* Correct a Question / Section Editor Modal */}
-      <Modal
+      <CorrectQuestionModal
+        paper={correctPaper}
         open={Boolean(correctPaper)}
         onClose={() => setCorrectPaper(null)}
-        title={`Edit Sections & Questions · ${correctPaper?.name || ''}`}
-        maxWidth={760}
-      >
-        {correctPaper && (
-          <div>
-            <div className="auth-field">
-              <label>Module</label>
-              <select
-                className="auth-input"
-                value={correctModule}
-                onChange={(e) => loadModuleForCorrection(correctPaper.id, e.target.value)}
-              >
-                {Object.keys(correctPaper.validation?.modules || {}).map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {selectedQuestion ? (
-              <form
-                onSubmit={handleSaveCorrection}
-                style={{ border: '1px solid var(--border-color)', borderRadius: 10, padding: 16 }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <strong>Editing Question {selectedQuestion._id}</strong>
-                  <button
-                    type="button"
-                    className="portal-btn-outline"
-                    onClick={() => setSelectedQuestion(null)}
-                  >
-                    Back to List
-                  </button>
-                </div>
-                <div className="auth-field">
-                  <label>Question / Prompt Text</label>
-                  <textarea
-                    className="auth-input"
-                    rows={3}
-                    value={editPrompt}
-                    onChange={(e) => setEditPrompt(e.target.value)}
-                  />
-                </div>
-                {Array.isArray(selectedQuestion.options) && (
-                  <div className="auth-field">
-                    <label>Options</label>
-                    <div
-                      style={{
-                        fontSize: '0.82rem',
-                        color: 'var(--text-secondary)',
-                        background: 'var(--bg-subtle)',
-                        padding: 10,
-                        borderRadius: 8,
-                      }}
-                    >
-                      {selectedQuestion.options.map((opt, i) => (
-                        <div key={i}>• {typeof opt === 'object' ? JSON.stringify(opt) : opt}</div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {correctModule !== 'writing' && (
-                  <div className="auth-field">
-                    <label>Answer Key</label>
-                    <input
-                      className="auth-input"
-                      value={editAnswer}
-                      onChange={(e) => setEditAnswer(e.target.value)}
-                    />
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                  <button
-                    type="button"
-                    className="portal-btn-outline"
-                    onClick={() => setSelectedQuestion(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="portal-btn-primary" disabled={savingCorrection}>
-                    {savingCorrection ? 'Saving...' : 'Save to JSON'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div style={{ maxHeight: 380, overflowY: 'auto' }}>
-                {(
-                  moduleData?.sections || [
-                    {
-                      title: 'Questions',
-                      questions: Array.isArray(moduleData)
-                        ? moduleData
-                        : moduleData?.questions || moduleData?.tasks || [],
-                    },
-                  ]
-                ).map((sec, sIdx) => (
-                  <div
-                    key={sIdx}
-                    style={{
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 10,
-                      padding: 14,
-                      marginBottom: 12,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: 10,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <strong>{sec.title || `Section ${sIdx + 1}`}</strong>
-                        {Array.isArray(moduleData?.sections) && (
-                          <select
-                            className="portal-select"
-                            style={{ padding: '4px 8px', fontSize: '0.78rem' }}
-                            value={sec.type || 'mcq'}
-                            onChange={(e) =>
-                              handleSectionAction('update', sIdx, { type: e.target.value })
-                            }
-                          >
-                            <option value="mcq">Multiple Choice (MCQ)</option>
-                            <option value="text_input">Text Input</option>
-                            <option value="gap_fill">Gap Fill</option>
-                            <option value="matching">Matching</option>
-                            <option value="ordering">Ordering</option>
-                            <option value="note_completion">Note Completion</option>
-                            <option value="notice_choice">Notice Choice</option>
-                            <option value="source_choice">Source Choice</option>
-                            <option value="word_search">Word Search</option>
-                          </select>
-                        )}
-                      </div>
-                      {Array.isArray(moduleData?.sections) && (
-                        <button
-                          type="button"
-                          className="portal-btn-outline"
-                          style={{ color: '#dc2626', padding: '4px 10px', fontSize: '0.78rem' }}
-                          onClick={() => handleSectionAction('remove', sIdx)}
-                        >
-                          Remove Section
-                        </button>
-                      )}
-                    </div>
-                    {(sec.questions || sec.items || []).map((q, qIdx) => (
-                      <div
-                        key={qIdx}
-                        onClick={() => handleSelectQuestion(q, qIdx)}
-                        style={{
-                          padding: '8px 10px',
-                          borderRadius: 8,
-                          border: '1px solid var(--border-color)',
-                          marginBottom: 6,
-                          cursor: 'pointer',
-                          background: 'var(--bg-subtle)',
-                          fontSize: '0.84rem',
-                        }}
-                      >
-                        <div>
-                          <strong>Q{q.id ?? qIdx + 1}:</strong>{' '}
-                          {q.prompt || q.question || q.text || q.title || '(Item)'}
-                        </div>
-                        {Array.isArray(q.options) && (
-                          <div
-                            style={{
-                              fontSize: '0.76rem',
-                              color: 'var(--text-muted)',
-                              marginTop: 4,
-                            }}
-                          >
-                            Options:{' '}
-                            {q.options
-                              .map((o) => (typeof o === 'object' ? o.label || o.text : o))
-                              .join(' | ')}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
+      />
     </section>
   );
 }

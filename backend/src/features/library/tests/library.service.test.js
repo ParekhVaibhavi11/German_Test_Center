@@ -110,3 +110,136 @@ test('missing paper, missing config and missing modules return distinct errors',
   await assert.rejects(service.getModuleQuestions('sample', 'listening'), { statusCode: 404 });
   await assert.rejects(service.getModuleBundle('sample', 'listening'), { statusCode: 404 });
 });
+
+test('saveCorrection validates answers, preserves original marks, and blocks writing/wordSearch', async (t) => {
+  const corrPaper = { id: 'corr-fixture', name: 'CorrFixture', status: 'published', level: 'A1' };
+  await mkdir(path.join(root, corrPaper.id, 'reading'), { recursive: true });
+  await writeFile(path.join(root, corrPaper.id, 'config.json'), JSON.stringify({ sections: ['reading'] }));
+  await writeFile(
+    path.join(root, corrPaper.id, 'reading/questions.json'),
+    JSON.stringify({
+      sections: [
+        {
+          title: 'Teil 1',
+          blocks: [
+            { type: 'choice', q: 1, prompt: 'Choose', options: { a: 'der', b: 'die', c: 'das' } },
+            { type: 'wordSearch', q: 2, prompt: 'Find words' },
+          ],
+        },
+      ],
+    })
+  );
+  await writeFile(
+    path.join(root, corrPaper.id, 'reading/answers.json'),
+    JSON.stringify({
+      answers: { 1: { acceptedAnswers: ['a'], marks: 2 } },
+      wordSearch: { question: 2, acceptedAnswers: ['HALLO'] },
+    })
+  );
+
+  const staff = { id: 3, role: 'teacher' };
+
+  await assert.rejects(
+    () => service.saveCorrection(staff, corrPaper.id, 'writing', '1', { updatedAnswer: 'x' }),
+    /manually evaluated/i
+  );
+
+  t.mock.method(pool, 'query', async (sql, params) => {
+    if (/FROM test_papers WHERE id/i.test(sql)) return { rows: [corrPaper] };
+    if (/FROM question_corrections WHERE test_id/i.test(sql)) return { rows: [] };
+    if (/INSERT INTO question_corrections/i.test(sql)) {
+      return {
+        rows: [
+          {
+            id: 10,
+            test_id: params[0],
+            module: params[1],
+            question_id: params[2],
+            correction_json: JSON.parse(params[3]),
+            updated_by: params[4],
+          },
+        ],
+      };
+    }
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+
+  await assert.rejects(
+    () => service.saveCorrection(staff, corrPaper.id, 'reading', '2', { updatedAnswer: ['HI'] }),
+    /Word Search/i
+  );
+
+  await assert.rejects(
+    () => service.saveCorrection(staff, corrPaper.id, 'reading', '1', { updatedAnswer: 'z' }),
+    /not one of the options/i
+  );
+
+  const saved = await service.saveCorrection(staff, corrPaper.id, 'reading', '1', {
+    updatedAnswer: { acceptedAnswers: ['b', 'c'], marks: 99 },
+  });
+  assert.deepEqual(saved.correction.correction_json, {
+    updatedAnswer: { acceptedAnswers: ['b', 'c'], marks: 2 },
+  });
+});
+
+test('removeCorrection restores original answer and guards against ordering conflicts', async (t) => {
+  const orderPaper = { id: 'order-fixture', name: 'OrderFixture', status: 'published', level: 'A1' };
+  await mkdir(path.join(root, orderPaper.id, 'reading'), { recursive: true });
+  await writeFile(path.join(root, orderPaper.id, 'config.json'), JSON.stringify({ sections: ['reading'] }));
+  await writeFile(
+    path.join(root, orderPaper.id, 'reading/questions.json'),
+    JSON.stringify({
+      sections: [
+        {
+          title: 'Teil 1',
+          blocks: [
+            {
+              type: 'conversationOrdering',
+              items: [
+                { id: 'l1', position: 1, example: true },
+                { id: 'l2', q: 1 },
+                { id: 'l3', q: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+  );
+  await writeFile(
+    path.join(root, orderPaper.id, 'reading/answers.json'),
+    JSON.stringify({ answers: { 1: '2', 2: '3' } })
+  );
+
+  let deleted = false;
+  let swapped = true;
+  t.mock.method(pool, 'query', async (sql) => {
+    if (/^DELETE FROM question_corrections/i.test(sql)) {
+      deleted = true;
+      return { rows: [] };
+    }
+    if (/FROM test_papers WHERE id/i.test(sql)) return { rows: [orderPaper] };
+    if (/^SELECT.*FROM question_corrections WHERE test_id/i.test(sql)) {
+      return {
+        rows: swapped
+          ? [
+              { module: 'reading', question_id: '1', correction_json: { updatedAnswer: '3' } },
+              { module: 'reading', question_id: '2', correction_json: { updatedAnswer: '2' } },
+            ]
+          : [{ module: 'reading', question_id: '1', correction_json: { updatedAnswer: '3' } }],
+      };
+    }
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+
+  await assert.rejects(
+    () => service.removeCorrection(orderPaper.id, 'reading', '1'),
+    /can only be used once/i
+  );
+  assert.equal(deleted, false);
+
+  swapped = false;
+  const res = await service.removeCorrection(orderPaper.id, 'reading', '1');
+  assert.equal(deleted, true);
+  assert.match(res.message, /restored/i);
+});

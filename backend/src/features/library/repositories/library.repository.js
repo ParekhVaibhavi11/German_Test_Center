@@ -137,7 +137,11 @@ export async function getDetails(id) {
 
 export async function getCorrections(id) {
   const { rows } = await pool.query(
-    'SELECT * FROM question_corrections WHERE test_id = $1 ORDER BY updated_at DESC',
+    `SELECT qc.*, u.name AS updated_by_name, u.role AS updated_by_role
+     FROM question_corrections qc
+     LEFT JOIN users u ON u.id = qc.updated_by
+     WHERE qc.test_id = $1
+     ORDER BY qc.updated_at DESC`,
     [id]
   );
   return rows;
@@ -177,4 +181,23 @@ export async function getBundleCorrections(id) {
 export async function getPaperName(id) {
   const { rows } = await pool.query('SELECT name FROM test_papers WHERE id = $1', [id]);
   return rows[0]?.name || '';
+}
+
+export async function upsertCorrection(id, module, questionId, correctionJson, updatedBy) {
+  const { rows } = await pool.query(
+    `INSERT INTO question_corrections (test_id, module, question_id, correction_json, updated_by)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (test_id, module, question_id)
+     DO UPDATE SET correction_json = EXCLUDED.correction_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+     RETURNING *`,
+    [id, module, questionId, JSON.stringify(correctionJson || {}), updatedBy]
+  );
+  return rows[0];
+}
+
+export async function deleteCorrection(id, module, questionId) {
+  await pool.query(
+    'DELETE FROM question_corrections WHERE test_id = $1 AND module = $2 AND question_id = $3',
+    [id, module, questionId]
+  );
 }

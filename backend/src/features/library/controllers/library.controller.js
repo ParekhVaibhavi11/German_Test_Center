@@ -509,36 +509,14 @@ export async function bulkLibraryAction(req, res) {
 }
 
 export async function upsertCorrection(req, res) {
-  try {
-    const { id, module, questionId } = req.params;
-    const { correction } = req.body;
-    const { rows } = await pool.query(
-      `INSERT INTO question_corrections (test_id, module, question_id, correction_json, updated_by)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (test_id, module, question_id)
-       DO UPDATE SET correction_json = EXCLUDED.correction_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()
-       RETURNING *`,
-      [id, module, questionId, JSON.stringify(correction || {}), req.user.id]
-    );
-    return res.json({ correction: rows[0] });
-  } catch (err) {
-    console.error('Upsert correction error:', err);
-    return res.status(500).json({ error: 'Failed to save correction' });
-  }
+  const { id, module, questionId } = req.params;
+  const { correction } = req.body || {};
+  return res.json(await library.saveCorrection(req.user, id, module, questionId, correction));
 }
 
 export async function deleteCorrection(req, res) {
-  try {
-    const { id, module, questionId } = req.params;
-    await pool.query(
-      'DELETE FROM question_corrections WHERE test_id = $1 AND module = $2 AND question_id = $3',
-      [id, module, questionId]
-    );
-    return res.json({ message: 'Correction removed' });
-  } catch (err) {
-    console.error('Delete correction error:', err);
-    return res.status(500).json({ error: 'Failed to delete correction' });
-  }
+  const { id, module, questionId } = req.params;
+  return res.json(await library.removeCorrection(id, module, questionId));
 }
 
 export async function getPaperBundle(req, res) {

@@ -1,8 +1,9 @@
-import { ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import * as repo from '../repositories/library.repository.js';
 import * as packages from './library.package.js';
 import { candidatePaper } from '../../scoring/paper.js';
+import { answerKeyProblems } from '../../scoring/paperValidation.js';
 
 const supported = level => ['A1', 'A2', 'B1'].includes(level);
 
@@ -99,4 +100,129 @@ export async function getModuleBundle(id, module) {
   } catch {
     throw new NotFoundError('Module bundle not found');
   }
+}
+
+function sanitizeCorrectionValue(original, rawCorrection) {
+  const value =
+    rawCorrection?.updatedAnswer ??
+    rawCorrection?.answer ??
+    rawCorrection?.correctAnswer ??
+    rawCorrection;
+  const weighted = original && typeof original === 'object' && !Array.isArray(original);
+  if (!weighted) return value;
+
+  const preservedMarks = original.marks !== undefined ? { marks: original.marks } : {};
+  if (Array.isArray(value) || typeof value === 'string') {
+    return { ...original, acceptedAnswers: [].concat(value), ...preservedMarks };
+  }
+  if (value && typeof value === 'object') {
+    const { marks: _ignoredMarks, ...rest } = value;
+    return { ...original, ...rest, ...preservedMarks };
+  }
+  return value;
+}
+
+export async function saveCorrection(user, id, module, questionId, rawCorrection) {
+  if (module === 'writing') {
+    throw new BadRequestError('Writing tasks are manually evaluated and cannot be corrected.');
+  }
+  if (!['listening', 'reading', 'grammar'].includes(module)) {
+    throw new BadRequestError(`Invalid module: ${module}`);
+  }
+
+  const paper = await repo.getPaper(id);
+  if (!paper) throw new NotFoundError('Test paper not found');
+
+  let bundle;
+  try {
+    bundle = await packages.readModuleBundle(id, paper.name || '', module);
+  } catch {
+    throw new NotFoundError('Module bundle not found');
+  }
+
+  const key = String(questionId);
+  const answerMap = bundle.answers?.answers;
+  if (!answerMap || !Object.hasOwn(answerMap, key)) {
+    if (String(bundle.answers?.wordSearch?.question) === key) {
+      throw new BadRequestError('Word Search answers cannot be overridden per question.');
+    }
+    throw new NotFoundError(`Question ${key} was not found in ${module} answer key.`);
+  }
+  if (String(bundle.answers?.wordSearch?.question) === key) {
+    throw new BadRequestError('Word Search answers cannot be overridden per question.');
+  }
+
+  const original = answerMap[key];
+  const mergedEntry = sanitizeCorrectionValue(original, rawCorrection);
+
+  const existingCorrections = await repo.getBundleCorrections(id);
+  const candidateAnswerKey = structuredClone(answerMap);
+  for (const row of existingCorrections) {
+    if (row.module !== module || String(row.question_id) === key) continue;
+    if (Object.hasOwn(candidateAnswerKey, String(row.question_id))) {
+      candidateAnswerKey[String(row.question_id)] = sanitizeCorrectionValue(
+        candidateAnswerKey[String(row.question_id)],
+        row.correction_json
+      );
+    }
+  }
+  candidateAnswerKey[key] = mergedEntry;
+  if (bundle.answers?.wordSearch?.question != null) {
+    candidateAnswerKey[String(bundle.answers.wordSearch.question)] =
+      bundle.answers.wordSearch.acceptedAnswers;
+  }
+
+  const problems = answerKeyProblems(bundle.data, candidateAnswerKey);
+  if (problems.length) {
+    throw new BadRequestError(problems[0]);
+  }
+
+  const storedPayload = { updatedAnswer: mergedEntry };
+  const correction = await repo.upsertCorrection(id, module, key, storedPayload, user.id);
+  return {
+    correction: {
+      ...correction,
+      updated_by_name: correction?.updated_by_name || user.name || null,
+      updated_by_role: correction?.updated_by_role || user.role || null,
+    },
+  };
+}
+
+export async function removeCorrection(id, module, questionId) {
+  if (module === 'writing') {
+    throw new BadRequestError('Writing tasks are manually evaluated.');
+  }
+  const key = String(questionId);
+  const paper = await repo.getPaper(id);
+  if (paper) {
+    let bundle = null;
+    try {
+      bundle = await packages.readModuleBundle(id, paper.name || '', module);
+    } catch {
+      bundle = null;
+    }
+    if (bundle?.data && bundle?.answers?.answers) {
+      const existingCorrections = await repo.getBundleCorrections(id);
+      const candidateAnswerKey = structuredClone(bundle.answers.answers);
+      for (const row of existingCorrections) {
+        if (row.module !== module || String(row.question_id) === key) continue;
+        if (Object.hasOwn(candidateAnswerKey, String(row.question_id))) {
+          candidateAnswerKey[String(row.question_id)] = sanitizeCorrectionValue(
+            candidateAnswerKey[String(row.question_id)],
+            row.correction_json
+          );
+        }
+      }
+      if (bundle.answers?.wordSearch?.question != null) {
+        candidateAnswerKey[String(bundle.answers.wordSearch.question)] =
+          bundle.answers.wordSearch.acceptedAnswers;
+      }
+      const problems = answerKeyProblems(bundle.data, candidateAnswerKey);
+      if (problems.length) {
+        throw new BadRequestError(problems[0]);
+      }
+    }
+  }
+  await repo.deleteCorrection(id, module, key);
+  return { message: 'Original answer restored.' };
 }

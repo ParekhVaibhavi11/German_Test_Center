@@ -1,5 +1,44 @@
 # Development Status — BFF German CBT
 
+## Phase 8.6 Correction Verification · 2026-12-30
+
+- Added `backend/src/features/library/tests/correctionVerification.test.js` verifying corrections across all A1/A2 objective block types (`choice`, `imageChoice`, `sourceChoice`, `noticeChoice`, `textInput`, `multiTextInput`, `imageGridInputs`, `noteCompletion`, `sentenceGaps`, `imageOrderingDrop`, `imageDialogueRow`, `conversationOrdering` per-line and `sequence`, `dialogueWordBank`, `matching`, `crossword`, plus `wordSearch` guard).
+- Fixed `saveCorrection` and `removeCorrection` in `backend/src/features/library/services/library.service.js` to include `answers.wordSearch.question` in `candidateAnswerKey` when running `answerKeyProblems` so modules containing a `wordSearch` block validate cleanly when correcting other questions.
+- Scanned all 104 paper packages in `backend/data/tests` (4,440 objective questions) with `extractModuleParts`, `extractPartQuestions`, `getEditorMode`, and `entryToEditorState`: 0 unhandled questions or issues.
+- Verified `node --test backend/src/features/library/tests/library.service.test.js backend/src/features/library/tests/correctionVerification.test.js` (`15/15` passed), `npm.cmd --prefix frontend test` (`123/123` passed), and `npm.cmd --prefix frontend run build`.
+
+## Phase 8.5 Correction Comparison, History & Restore Original · 2026-12-30
+
+- Enriched `getCorrections` in `backend/src/features/library/repositories/library.repository.js` with `updated_by_name` and `updated_by_role` via `users` join, and added `answerKeyProblems` conflict validation in `removeCorrection` (`library.service.js`) so restoring one line of a swapped `conversationOrdering` pair cannot leave duplicate positions.
+- Added Original vs. Corrected answer comparison with editor/timestamp metadata in `frontend/src/pages/library/components/AnswerCorrectionEditor.jsx`, a collapsible **Correction History** drawer with jump-to-question navigation, and two-step **Restore Original** confirmation in `CorrectQuestionModal.jsx`.
+- Verified `node --test backend/src/features/library/tests/library.service.test.js` (`14/14` passed), `npm.cmd --prefix frontend test` (`123/123` passed), and `npm.cmd --prefix frontend run build`.
+
+## Phase 8.4 Validated Correction Persistence · 2026-12-30
+
+- Added `upsertCorrection` and `deleteCorrection` in `backend/src/features/library/repositories/library.repository.js` and `saveCorrection` / `removeCorrection` in `library.service.js`, wired via `asyncHandler` in `library.routes.js` and `library.controller.js`.
+- Enforced `writing` and `wordSearch` guards, `marks` preservation on weighted answers, and full `answerKeyProblems` validation against the module's existing corrections before persisting to `question_corrections`.
+- Added `validateEditorState` in `frontend/src/pages/library/utils/correctionEditor.js` and wired **Save Correction** in `CorrectQuestionModal.jsx` with inline validation errors, saving state, and immediate local correction state updates.
+- Verified with new tests in `backend/src/features/library/tests/library.service.test.js` and `frontend/src/pages/library/tests/correctionEditor.test.mjs`: `npm.cmd --prefix backend test` (`74` passed, `1` skipped, `2` pre-existing failures in `searchNormalize.test.js`), `npm.cmd --prefix frontend test` (`123/123` passed), and `npm.cmd --prefix frontend run build`.
+
+## Phase 8.3 CBT Question Preview & Answer Editors · 2026-12-30
+
+- Added `frontend/src/pages/library/utils/correctionEditor.js` and `frontend/src/pages/library/components/AnswerCorrectionEditor.jsx` supporting all A1/A2 objective types (single/multiple choice, image/source/notice choice, multi-variant text inputs, multi-blank `parts`, `conversationOrdering`, `sequence` reordering, `matching`, `dialogueWordBank`, and a `wordSearch` package-level guard) while preserving `marks`.
+- Updated `frontend/src/pages/library/components/CorrectQuestionModal.jsx` and `CorrectQuestionModal.css` to resolve authenticated paper assets via `buildModulePreviewBundle`, render the active question in read-only CBT layout (`QuestionBlock`) with live draft highlighting and a collapsible `PassagePanel` drawer, and show original vs. active answer comparison.
+- Added `frontend/src/pages/library/tests/correctionEditor.test.mjs` and verified `npm.cmd --prefix frontend test` (`122/122` passed), `npm.cmd --prefix frontend run build`, and `npm.cmd --prefix backend test` (`73` passed, `1` skipped, `2` pre-existing failures in `searchNormalize.test.js`). Live browser interaction remains to be checked.
+
+## Phase 8.2 Correction Navigation · 2026-12-30
+
+- Added `frontend/src/pages/library/utils/correctionNavigation.js` (`extractModuleParts`, `extractPartQuestions`) aligned with `backend/src/features/scoring/paperSlots.js` to index all A1/A2 objective block types (including nested gaps, matching, ordering, dialogue word banks, crosswords, and `wordSearch`, skipping locked examples) and manual Writing tasks.
+- Upgraded `frontend/src/pages/library/components/CorrectQuestionModal.jsx` and `CorrectQuestionModal.css` with three-tier navigation: module tabs (with per-module correction counts), part/task selection pills (with correction dots), question-number buttons (`1`, `2`, `3`, …) with active/corrected states, `Prev`/`Next` stepping across parts, and an active question preview shell.
+- Added `frontend/src/pages/library/tests/correctionNavigation.test.mjs` and verified `npm.cmd --prefix frontend test` (`118/118` passed), `npm.cmd --prefix frontend run build`, and `npm.cmd --prefix backend test` (`73` passed, `1` skipped, `2` pre-existing failures in `searchNormalize.test.js`). Live browser interaction remains to be checked.
+
+## Phase 8.1 Correction Popup Shell · 2026-12-30
+
+- Created `frontend/src/pages/library/components/CorrectQuestionModal.jsx` and `CorrectQuestionModal.css` with a large, responsive popup (`min(1080px, 94vw)` on desktop, full-width bottom sheet on mobile), pinned header (`Correct a Question`, paper name/level/status badges, close button), module tabs, section/question overview with recorded-correction indicators, Writing manual-evaluation notice, and sticky footer.
+- Added `saveQuestionCorrection` and `deleteQuestionCorrection` helpers in `frontend/src/pages/library/api/libraryApi.js` wired to the existing `/library/:id/corrections/:module/:questionId` endpoints (accessible to both Admin and Teacher).
+- Replaced the legacy inline `Edit Sections & Questions` modal in `frontend/src/pages/library/LibraryPage.jsx` with `CorrectQuestionModal`.
+- Verified `npm.cmd --prefix frontend test` (`116/116` passed), `npm.cmd --prefix frontend run build` (built with bundle size warning), and `npm.cmd --prefix backend test` (`73` passed, `1` skipped, `2` pre-existing failures in `searchNormalize.test.js`). Live browser interaction remains to be checked.
+
 ## Unattempted Student Exam Result Empty View · 2026-12-30
 
 - Updated `frontend/src/pages/exam-results/api/examResultsApi.js` (`buildUnattemptedResult`, `loadResultDetail`), `ExamResultsPage.jsx`, `StudentResultsPage.jsx`, and `StudentPortal.jsx` so opening an unattempted scheduled exam in **Results** returns a synthetic `absent` result object with the student's name and session metadata instead of throwing an error.

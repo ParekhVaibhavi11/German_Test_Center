@@ -46,7 +46,7 @@ router.get('/:id/bundle', asyncHandler(getPaperBundle));
 router.get('/:id/bundle/:module', requireRole('admin', 'teacher'), asyncHandler(getModuleBundle));
 router.get('/:id/assets/*', streamPaperAsset);
 router.put('/:id/sections/:module', requireRole('admin', 'teacher'), updateModuleSection);
-router.put('/:id/corrections/:module/:questionId', requireRole('admin', 'teacher'), upsertCorrection);
-router.delete('/:id/corrections/:module/:questionId', requireRole('admin', 'teacher'), deleteCorrection);
+router.put('/:id/corrections/:module/:questionId', requireRole('admin', 'teacher'), asyncHandler(upsertCorrection));
+router.delete('/:id/corrections/:module/:questionId', requireRole('admin', 'teacher'), asyncHandler(deleteCorrection));
 
 export default router;
