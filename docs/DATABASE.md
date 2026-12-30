@@ -104,6 +104,12 @@ Use 024 for the next migration. Database scripts live in `backend/scripts/db/`.
 - `responses_json`, `objective_score`, `objective_max`, `writing_score`, `writing_max`, `writing_feedback`
 - `graded_by` (FK → `users.id`), `graded_at`, `started_at`, `submitted_at`
 
+### Additional Core Tables (`011`–`023`)
+- `branches`, `teacher_branches`, `batch_courses`, `batch_member_courses`, `batch_schedules`, `batch_audit_logs` (`015_batch_management_redesign.sql`)
+- `attempt_papers` (`018_attempt_papers.sql`) — private per-attempt paper JSONB bundle
+- `attempt_revisions` (`016_attempt_revisions.sql`) — non-destructive student revision answers, revealed question locks, and revised scores
+- `notifications`, `notification_reads` (`011`, `014`, `017`, `023`) — role/user-targeted announcements with severity, confirmation, expiry, and read/dismiss tracking
+
 ## Relationships Overview
 
 ```

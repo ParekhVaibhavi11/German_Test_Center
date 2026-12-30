@@ -43,20 +43,3 @@ export function attemptModules(attempt) {
     return [{ key, label, score, maximum, percentage: percentage(score, maximum) }];
   });
 }
-
-export function groupPracticeAttempts(attempts) {
-  const groups = new Map();
-  for (const attempt of attempts) {
-    const key = attempt.paper_id;
-    if (!groups.has(key))
-      groups.set(key, { key, paperId: key, name: attempt.paper_name || key, attempts: [] });
-    groups.get(key).attempts.push(attempt);
-  }
-  return [...groups.values()].map((group) => ({
-    ...group,
-    attempts: group.attempts.sort(
-      (a, b) =>
-        Date.parse(b.submitted_at || b.started_at) - Date.parse(a.submitted_at || a.started_at)
-    ),
-  }));
-}

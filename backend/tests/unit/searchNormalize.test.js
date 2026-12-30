@@ -15,7 +15,8 @@ test('normalizeGermanSearch handles German transliterations, case, Unicode, and 
   assert.equal(normalizeGermanSearch('STRASSE'), 'strasse');
   assert.equal(normalizeGermanSearch('München'), 'muenchen');
   assert.equal(normalizeGermanSearch('Köln'), 'koeln');
-  assert.equal(normalizeGermanSearch('  German   A1  '), 'german a1');
+  assert.equal(normalizeGermanSearch('  German   A1  '), 'germana1');
+  assert.equal(normalizeGermanSearch('A1-Unit 1'), 'a1unit1');
   assert.equal(normalizeGermanSearch('Mu\u0308ller'), 'mueller');
 });
 
@@ -32,6 +33,6 @@ test('matchesGermanSearch matches all required German examples', () => {
 
 test('toSqlLikePattern escapes LIKE wildcards literally', () => {
   assert.equal(escapeSqlLike('100%_test\\'), '100\\%\\_test\\\\');
-  assert.equal(toSqlLikePattern('  Straße 50%  '), '%strasse 50\\%%');
+  assert.equal(toSqlLikePattern('  Straße 50%  '), '%strasse50\\%%');
   assert.equal(toSqlLikePattern('   '), '');
 });

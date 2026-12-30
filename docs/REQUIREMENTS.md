@@ -12,9 +12,9 @@ Confirmed functional and non-functional requirements, roles, and acceptance crit
 | Manage test categories & assign tests | Yes | No | No |
 | Upload test ZIP packages | Yes | No | No |
 | View/edit/validate/publish/unpublish/archive papers | Yes | Yes | No |
-| View assigned batches & student roster | All | Assigned only *(planned API)* | Enrolled only *(planned API)* |
-| Schedule/monitor exam sessions | Planned | Planned | View assigned *(planned)* |
-| Evaluate writing submissions | Planned | Planned | View released results *(planned)* |
+| View assigned batches & student roster | All | Assigned only | Enrolled only |
+| Schedule/monitor exam sessions | Yes | Yes (assigned batches) | View assigned & take |
+| Evaluate writing submissions | Yes | Yes | View released results |
 | Take practice tests & exams | No | No | Yes (approved accounts) |
 
 ## Functional Requirements
@@ -30,12 +30,11 @@ Confirmed functional and non-functional requirements, roles, and acceptance crit
 3. **Teacher Portal**
    - Sidebar + top navbar matching Admin shell.
    - Dashboard with KPIs (`My students`, `Live exams`, `Writing to review`), action queue, and module performance.
-   - Modules planned to be wired: `My batches`, `My students`, `Exam sessions`, `Test library`, `Question bank`, `Writing review`, `Results`, `Analysis`, `Practice history`.
+   - Active modules: `My batches`, `My students`, `Exam sessions`, `Test library`, `Writing review`, `Results`, `Analysis`, `Practice history` (`Question bank` remains a placeholder).
 4. **Student Portal**
    - Sidebar + top navbar matching Admin shell.
    - Dashboard with KPIs (`Available practice`, `Upcoming exams`, `Average score`), next scheduled exam, continue preparing cards, and module performance.
-   - Modules planned to be wired: `My courses`, `Assigned exams`, `My results`, `Attempt history`, `My performance`.
-   - Working `Practice tests` (launches `TestSelectionPage`) and `My profile`.
+   - Active modules: `Practice tests`, `Exam sessions`, `Results`, `Practice history`, `Analysis`, `Notifications`, `My profile`.
 
 ## Non-Functional Requirements
 

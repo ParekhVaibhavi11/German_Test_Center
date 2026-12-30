@@ -49,13 +49,14 @@ Verification uses approval.routes.test.js with a mocked PostgreSQL pool and real
 
 ## Authentication & Authorization
 - Passwords hashed with `bcryptjs`.
-- Stateless JWT auth (`jsonwebtoken`) verified by `requireAuth` in `backend/src/middleware/authMiddleware.js`.
+- Stateless JWT auth (`jsonwebtoken`) verified by `requireAuth` in `backend/src/core/middleware/authMiddleware.js`.
 - Role-based access enforced server-side with `requireRole(...)` (`admin`, `teacher`, `student`).
 - OTP tokens stored hashed (`otp_hash`) in `otp_tokens` with `expires_at` and single-use `used_at`.
+- Rate limiting enforced via `backend/src/core/middleware/rateLimiter.js` (`apiLimiter` on `/api`, `authLimiter` on `/api/auth`).
 - Express hardened with `helmet` and explicit CORS origin (`env.corsOrigin`, `credentials: true`).
 
 ## Exam Security (Current)
-- Fullscreen lock enforcement in `ObjectiveExam` (`useFullscreenEnforcement.js`, `FullscreenLock.jsx`).
+- Fullscreen lock enforcement in `ExamRunner.jsx`, `WritingExam.jsx`, and `ModuleTransitionPage.jsx` (`useFullscreenEnforcement.js`, `FullscreenLock.jsx`).
 - Restricted audio playback controls (`RestrictedAudioPlayer.jsx`).
 
 ## Testing Strategy
@@ -75,5 +76,5 @@ Grading needs the private German-tests catalog. Run the isolated hook suite with
 ## Pending Security & Deployment Items
 - Server deadlines and recovery across devices remain open.
 - Audit logging for admin actions, batch assignments, and grading updates.
-- Rate limiting on auth/OTP endpoints.
+- Rate limiting on auth/OTP endpoints (implemented via `authLimiter` in `rateLimiter.js`).
 - Production deployment checklist & backup strategy for PostgreSQL + `backend/data/tests/`.

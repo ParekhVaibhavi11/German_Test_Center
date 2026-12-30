@@ -57,7 +57,6 @@ export async function listBatchesPaginated({ search, branchId, level, status, pa
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const offset = (page - 1) * limit;
 
   const countRes = await pool.query(
     `SELECT COUNT(*)::int AS total

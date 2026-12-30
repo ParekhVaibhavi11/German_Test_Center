@@ -6,7 +6,7 @@ import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useDebouncedSearch } from '../../hooks/useDebounce.js';
 import { DirectorySearch, Pagination, RowMenu, countText } from '../../components/DirectoryUI.jsx';
 import CreateUserModal from './components/CreateUserModal.jsx';
-import ManageTeacherStudentModal from '../../features/users/components/ManageTeacherStudentModal.jsx';
+import ManageTeacherStudentModal from './components/ManageTeacherStudentModal.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import { exportToCsv } from '../../utils/exportCsv.js';
 import { formatRelativeActivity } from '../../utils/formatters.js';
@@ -19,25 +19,6 @@ const TEACHER_STATUS_OPTIONS = [
 ];
 
 function getInitials(name = '') {
-  const handleConfirmStatusChange = async () => {
-    if (!statusTarget || statusSaving) return;
-    const nextStatus = statusTarget.status === 'approved' ? 'rejected' : 'approved';
-    setStatusSaving(true);
-    try {
-      await apiRequest(`/teacher/students/${statusTarget.id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      setStatusTarget(null);
-      setReloadToken((n) => n + 1);
-    } catch (err) {
-      setError(err.message || 'Failed to update student status');
-      setStatusTarget(null);
-    } finally {
-      setStatusSaving(false);
-    }
-  };
-
   return (
     name
       .split(/\s+/)

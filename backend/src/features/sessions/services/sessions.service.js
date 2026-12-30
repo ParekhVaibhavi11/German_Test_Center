@@ -16,7 +16,7 @@ function assertValidScheduleStart(startDate) {
 }
 
 export async function listBatchesForUser(user, query = {}) {
-  const { search, page, limit, offset, isPaged } = parseListParams(query);
+  const { search, page, limit, isPaged } = parseListParams(query);
   const result = await repo.findBatchesSummary({
     userId: user.id,
     role: user.role,

@@ -1,5 +1,29 @@
 # Development Status — BFF German CBT
 
+## Dead & Duplicate Code Cleanup · 2026-12-30
+
+- Deleted unused `frontend/src/pages/auth/schemas/registration.schema.js`.
+- Removed dead/broken `handleConfirmStatusChange` block from `getInitials()` in `frontend/src/pages/users/TeacherStudentsPage.jsx` (resolving 10 ESLint `no-undef` errors), removed unused `lucide-react` imports in `UsersPage.jsx`, and removed 3 unused internal helpers (`manualTaskTitles`, `objectiveModuleReport`, `writingModuleReport`) from `frontend/src/utils/report.js`.
+- Removed duplicate `groupPracticeAttempts` from `frontend/src/components/performanceModel.js` and updated `performancePresentation.test.mjs` to import `groupPracticeAttempts` from `historyModel.js`.
+- Removed unused `offset` variables in `backend/src/features/batches/repositories/batches.repository.js` and `backend/src/features/sessions/services/sessions.service.js`.
+- Verified `npm.cmd --prefix backend test` (`78` passed, `1` skipped, `0` failed), `npm.cmd --prefix frontend test` (`123/123` passed), `npm.cmd run lint` (`0` errors, `68` warnings; `0` errors / `0` warnings in `backend/`), and `npm.cmd --prefix frontend run build`. Docker CLI was unavailable in this environment; independent `backend/Dockerfile` and `frontend/Dockerfile` boundaries were preserved.
+
+## Backend Cleanup & Documentation Sync · 2026-12-30
+
+- Fixed pre-existing `backend/tests/unit/searchNormalize.test.js` assertions to match migration `021` space/hyphen stripping (`'germana1'`, `'%strasse50\\%%'`).
+- Refactored `backend/src/features/categories/` into layered `validators/categories.schema.js`, `repositories/categories.repository.js`, `services/categories.service.js`, `controllers/categories.controller.js`, and `routes/categories.routes.js` using `withTransaction`, `asyncHandler`, and `AppError`.
+- Refactored `backend/src/features/users/` (`888`-line controller) into `validators/users.schema.js`, `repositories/users.repository.js`, `services/users.service.js`, thin `controllers/users.controller.js`, and `routes/users.routes.js` with shared `buildBatchChangeSummary` helper.
+- Updated stale documentation in `docs/REQUIREMENTS.md`, `docs/DATABASE.md`, `docs/SECURITY_TESTING.md`, and `docs/PENDING_REVIEW.md`.
+- Verified `npm.cmd --prefix backend test` (`78` passed, `1` skipped, `0` failed) and `npm.cmd --prefix frontend test` (`123/123` passed).
+
+## Frontend Cleanup & Structuring · 2026-12-30
+
+- Removed unused `zustand` dependency from `frontend/package.json` (and confirmed unused `TestInstructionsPage.jsx`, `trie.js`, and `stores/examStore.js` are absent).
+- Moved `ManageTeacherStudentModal.jsx` from `frontend/src/features/users/components/` to `frontend/src/pages/users/components/`, updated `TeacherStudentsPage.jsx`, and removed the orphan `frontend/src/features/` directory.
+- Moved `frontend/src/pages/practice-review/reviewMarks.test.mjs` into `frontend/src/pages/practice-review/tests/reviewMarks.test.mjs` to match page test colocation.
+- Flattened `frontend/src/shared/styles/legacy/` (`performance-base.css`, `performance-history.css`, `performance-responsive.css`) into `frontend/src/shared/styles/`, updated `performance.css` imports, and updated `frontend/PROJECT_DOCUMENTATION.md`.
+- Verified `npm.cmd --prefix frontend test` (`123/123` passed), `npm.cmd --prefix frontend run lint` (0 errors), and `npm.cmd --prefix frontend run build`.
+
 ## Phase 8.6 Correction Verification · 2026-12-30
 
 - Added `backend/src/features/library/tests/correctionVerification.test.js` verifying corrections across all A1/A2 objective block types (`choice`, `imageChoice`, `sourceChoice`, `noticeChoice`, `textInput`, `multiTextInput`, `imageGridInputs`, `noteCompletion`, `sentenceGaps`, `imageOrderingDrop`, `imageDialogueRow`, `conversationOrdering` per-line and `sequence`, `dialogueWordBank`, `matching`, `crossword`, plus `wordSearch` guard).

@@ -4,9 +4,9 @@ import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import {
   percentage,
-  groupPracticeAttempts,
   attemptModules,
 } from '../../../components/performanceModel.js';
+import { groupPracticeAttempts } from '../utils/historyModel.js';
 
 const server = await createServer({
   root: fileURLToPath(new URL('../../../../', import.meta.url)),

@@ -13,65 +13,6 @@ function manualReviewMarks(writing, autoTotal) {
   return 0;
 }
 
-function manualTaskTitles(writing) {
-  return (Array.isArray(writing?.tasks) ? writing.tasks : [])
-    .filter((task) => !(task.rows || []).some((row) => row.q != null))
-    .map((task) => task.title)
-    .filter(Boolean);
-}
-
-function objectiveModuleReport(test, answers) {
-  const rows = objectiveRows(test, answers);
-  const correct = rows.reduce((sum, row) => sum + row.marksObtained, 0);
-  const total = rows.reduce((sum, row) => sum + row.maxMarks, 0);
-  const lines = [
-    test.title,
-    `Score: ${correct}/${total}`,
-    '',
-    'Question | Student Answer | Correct Answer | Result',
-    '---------------------------------------------------'
-  ];
-  rows.forEach((row) => {
-    if (row.isWordSearch) {
-      lines.push(`${row.q} (Wortsuche) | ${row.student} | Total 12 words | ${row.marksObtained}/${row.maxMarks} pts`);
-    } else {
-      lines.push(`${row.q} | ${row.student || '-'} | ${row.correct || '-'} | ${row.ok ? 'Correct' : 'Wrong'}`);
-    }
-  });
-  return { label: test.title, correct, total, text: lines.join('\n') };
-}
-
-function writingModuleReport(test, responses) {
-  const part1 = typeof responses?.part1 === 'object' ? responses.part1 : {};
-  const part2 = typeof responses?.part2 === 'string' && responses.part2 ? responses.part2 : (typeof responses?.part1 === 'string' ? responses.part1 : '');
-  const rows = objectiveRows({ answerKey: test.answerKey }, part1);
-  const hasPart1 = rows.length > 0;
-  const correct = rows.filter((row) => row.ok).length;
-  
-  const textLines = [test.title, ''];
-  if (hasPart1) {
-    textLines.push(
-      `Schreiben – Teil 1: ${correct}/${rows.length}`,
-      ...rows.map((row) => `${row.q} | ${row.student || '-'} | ${row.correct || '-'} | ${row.ok ? 'Correct' : 'Wrong'}`),
-      ''
-    );
-  }
-  textLines.push(
-    'Schreiben – Text / Mitteilung',
-    '-----------------------------',
-    part2.trim() || '[No answer typed]',
-    '',
-    'Requires faculty/manual evaluation.'
-  );
-
-  return {
-    label: hasPart1 ? `${test.title} (Teil 1)` : test.title,
-    correct,
-    total: rows.length,
-    text: textLines.join('\n')
-  };
-}
-
 function cleanFilename(value = 'student') {
   return String(value).trim().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'student';
 }

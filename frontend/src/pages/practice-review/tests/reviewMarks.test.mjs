@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reviewMarks, formatMarks, markChange, hasDraftChanges } from './reviewMarks.js';
+import { reviewMarks, formatMarks, markChange, hasDraftChanges } from '../reviewMarks.js';
 
 const attempt = {
   objective_score: '7.50',

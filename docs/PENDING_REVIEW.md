@@ -1,5 +1,7 @@
 # Pending review across Modules 01–18
 
+> **Historical Register (Modules 01–02 · 2026-12-24):** Paths below reflect the pre-refactor layout (`src/features/` → `frontend/src/pages/`, `backend/src/modules/` → `backend/src/features/`). See `DEVELOPMENT_STATUS.md` for current status of subsequent phases.
+
 One register for all modules. IDs identify the originating module. Dates, priority, status and resolution history apply to each row in its section. Add evidence as modules are reviewed. Paths use German_Test_Center as root, with src relative to frontend.
 
 ## Module 01 · 2026-12-24 · Deferred

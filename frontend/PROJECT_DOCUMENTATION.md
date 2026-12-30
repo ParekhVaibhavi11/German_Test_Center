@@ -34,7 +34,7 @@ The **German CBT Platform (Computer-Based Testing)** is a web-based examination 
 - **Frontend Framework**: [React 18](https://react.dev/)
 - **Bundler & Dev Server**: [Vite 5](https://vitejs.dev/)
 - **Icons**: [lucide-react](https://lucide.dev/)
-- **Styling**: Vanilla CSS (`src/styles.css`) for high performance and custom design.
+- **Styling**: Modular CSS (`src/shared/styles/` and page/component-scoped CSS) for high performance and custom design.
 - The backend serves authenticated paper content from runtime storage.
 
 ---
