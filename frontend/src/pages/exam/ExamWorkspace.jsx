@@ -4,7 +4,6 @@ import { exitFullscreen } from './utils/fullscreen.js';
 import { testService } from '../../services/testService.js';
 import { TestSelectionPage } from '../practice/TestSelectionPage.jsx';
 import { RegistrationPage } from '../auth/RegistrationPage';
-import { HomePage } from './LegacyHomePage';
 import { ObjectiveExam } from './components/runner/ExamRunner.jsx';
 import ModuleTransitionPage from './ModuleTransitionPage';
 import { WritingExam } from './components/writing/WritingExam.jsx';
@@ -155,17 +154,7 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
   }
 
   if (!currentTest[screen]) {
-    if (portal) return portal;
-    return (
-      <HomePage
-        profile={studentProfile}
-        selectedTest={currentTest}
-        moduleStatuses={moduleStatuses}
-        onStart={setScreen}
-        onChangeStudent={() => setScreen('registration')}
-        onChangeTest={() => setScreen('select')}
-      />
-    );
+    return portal || null;
   }
 
   return (

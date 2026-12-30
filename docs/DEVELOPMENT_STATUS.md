@@ -5,6 +5,7 @@
 - Deleted unused `frontend/src/pages/auth/schemas/registration.schema.js`.
 - Removed dead/broken `handleConfirmStatusChange` block from `getInitials()` in `frontend/src/pages/users/TeacherStudentsPage.jsx` (resolving 10 ESLint `no-undef` errors), removed unused `lucide-react` imports in `UsersPage.jsx`, and removed 3 unused internal helpers (`manualTaskTitles`, `objectiveModuleReport`, `writingModuleReport`) from `frontend/src/utils/report.js`.
 - Removed duplicate `groupPracticeAttempts` from `frontend/src/components/performanceModel.js` and updated `performancePresentation.test.mjs` to import `groupPracticeAttempts` from `historyModel.js`.
+- Removed `frontend/src/pages/exam/LegacyHomePage.jsx` (and its exclusive `InteractiveReportModal.jsx` and `TestCard.jsx`) and simplified the `!currentTest[screen]` fallback in `ExamWorkspace.jsx`.
 - Removed unused `offset` variables in `backend/src/features/batches/repositories/batches.repository.js` and `backend/src/features/sessions/services/sessions.service.js`.
 - Verified `npm.cmd --prefix backend test` (`78` passed, `1` skipped, `0` failed), `npm.cmd --prefix frontend test` (`123/123` passed), `npm.cmd run lint` (`0` errors, `68` warnings; `0` errors / `0` warnings in `backend/`), and `npm.cmd --prefix frontend run build`. Docker CLI was unavailable in this environment; independent `backend/Dockerfile` and `frontend/Dockerfile` boundaries were preserved.
 
