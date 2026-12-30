@@ -86,7 +86,7 @@ export function GuidanceBanner({ section, block }) {
   const g = section?.guidance || block?.guidance || getComputedGuidance(section, block);
   if (!g || !g.text) return null;
 
-  return (
+  const banner = (
     <div className="guidance-banner" role="region" aria-label="Anleitung zur Beantwortung">
       <div className="guidance-header">
         <span className="guidance-badge">
@@ -106,5 +106,16 @@ export function GuidanceBanner({ section, block }) {
         )}
       </div>
     </div>
+  );
+
+  if (section?.guidance || block?.guidance || !section) return banner;
+  return (
+    <details className="cbt-guidance">
+      <summary>
+        {g.badge || 'Anleitung / How to answer'}
+        {g.example && ' · Beispiel'}
+      </summary>
+      {banner}
+    </details>
   );
 }

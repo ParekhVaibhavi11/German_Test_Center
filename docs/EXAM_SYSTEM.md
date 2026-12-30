@@ -1,5 +1,9 @@
 # Exam System — BFF German CBT
 
+## Phase 3 display state
+
+Part navigation uses the existing block slot parser to exclude examples and count unique question IDs. Progress indicates a response has been started, including a partially filled multi-input answer. It has no grading effect. The browser draft status is separate from the server submission receipt.
+
 ## Manual worksheet responses · 2026-12-29
 
 The [Phase 1 worksheets](PHASE_1_WORKSHEETS.md) use structuredWriting tasks with autoEvaluate disabled. Each item retains its original number in part1. Staff assign a score to each task using its marks. Grammar excludes these IDs. Existing Grammar time stays fixed and Writing gains one minute per transferred response with a minimum of five additional minutes per affected paper.

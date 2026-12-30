@@ -1,5 +1,11 @@
 # Development Status — BFF German CBT
 
+## Phase 3 shared exam layout · 2026-12-29
+
+Compacted the header and footer and removed the unused space below listening questions. A1 Unit 2 Listening showed three full answer fields at 1396 × 785 and two at 390 × 844 before scrolling. Checked layout at 820 and 1024 pixels wide as well. The production build passed with a bundle size warning.
+
+Added a shared attempt toolbar, header, progress navigation and footer for the German exam runners. Paper data and grading are unchanged. Verified the production build, two focused navigation tests and isolated Chrome renders for A1 Full Test 1, A2-unit 3 and A1 Worksheet 4. Checked desktop, mobile and dark tablet views, image loading, answer progress and Next part. Live playback, server submission and fullscreen enforcement were outside the browser check. Phase 4 awaits review.
+
 ## Analysis & Practice History Batch Selection Race Fix · 2026-12-29
 
 - Fixed `Cannot read properties of undefined (reading 'id')` in `frontend/src/components/PerformanceBrowse.jsx` and `PortalBrowse.jsx` when selecting a batch or returning to **All batches** in **Analysis** / **Practice history** by tagging fetched rows with their scope (`batches` vs `students:<batchId>`) and treating scope mismatches as loading, plus adding defensive `row?.batch` / `row?.user` guards in `BatchPicker` and `StudentPicker`.

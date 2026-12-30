@@ -141,6 +141,8 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
         <WritingExam
           test={currentTest.writing}
           testBundle={currentTest}
+          attempt={activeAttempt}
+          sequence={examFlow?.sequence}
           profile={studentProfile}
           isExamMode={examFlow?.mode === 'exam'}
           warningCount={activeAttempt?.warning_count || 0}
@@ -172,6 +174,8 @@ export default function ExamWorkspace({ flow, portal, user, onLogout }) {
       <ObjectiveExam
         test={currentTest[screen]}
         testBundle={currentTest}
+        attempt={activeAttempt}
+        sequence={examFlow?.sequence}
         profile={studentProfile}
         isExamMode={examFlow?.mode === 'exam'}
         warningCount={activeAttempt?.warning_count || 0}

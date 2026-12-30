@@ -1,0 +1,496 @@
+.exam-shell.cbt-exam {
+  --exam-edge: clamp(16px, 1.75vw, 32px);
+  --exam-active: #4338ca;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+.cbt-header,
+.cbt-part-bar {
+  flex: none;
+  padding: 6px var(--exam-edge);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.cbt-attempt nav,
+.cbt-attempt-info,
+.cbt-brand,
+.cbt-save,
+.cbt-parts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cbt-attempt nav,
+.cbt-parts {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.cbt-brand button[aria-label],
+.cbt-attempt nav > * {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+.cbt-attempt button:hover,
+.cbt-parts button:hover {
+  background: var(--color-accent-soft);
+}
+.cbt-attempt nav [aria-current],
+.cbt-parts button[aria-current],
+.cbt-exam .exam-footer .primary-button {
+  background: var(--exam-active);
+  color: white;
+  border-color: transparent;
+}
+.cbt-attempt-info {
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+  flex: none;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.cbt-save {
+  gap: 4px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: var(--color-success-soft);
+}
+.cbt-save svg {
+  color: var(--color-success);
+}
+.cbt-save[data-failed='true'] {
+  color: var(--color-danger);
+  background: var(--color-surface);
+}
+.cbt-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(210px, 1fr) auto auto;
+}
+.cbt-brand {
+  gap: 6px;
+  white-space: nowrap;
+}
+.cbt-brand button[aria-label] {
+  height: 34px;
+  padding-inline: 8px;
+}
+.cbt-brand .theme-toggle {
+  width: 34px;
+  height: 34px;
+}
+.cbt-brand img {
+  width: 50px;
+  height: auto;
+}
+.cbt-title {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.cbt-title h1 {
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  margin: 0 0 2px;
+}
+.cbt-title span,
+.cbt-subtitle {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.cbt-exam .cbt-header .timer {
+  background: #1d1d1f;
+  color: #fff;
+  border: 1px solid var(--color-border-strong);
+  padding: 6px 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.cbt-exam .cbt-header .timer[data-urgent='true'] {
+  background: #b91c1c;
+}
+.cbt-part-bar {
+  background: linear-gradient(var(--color-surface), var(--color-surface-sunken));
+  gap: 12px;
+}
+.cbt-parts {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 4%);
+  padding: 2px;
+  gap: 4px;
+  margin-inline: auto;
+}
+.cbt-parts button {
+  flex: none;
+  min-width: 110px;
+  padding: 4px 9px;
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  background: transparent;
+  color: var(--color-text);
+  border-radius: 9px;
+  border: 0;
+  font-size: 13px;
+}
+.cbt-parts strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.cbt-parts small {
+  background: rgb(128 128 128 / 8%);
+  border-radius: 20px;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.cbt-parts span {
+  opacity: 0.76;
+  font-size: 12px;
+}
+.cbt-parts i,
+.cbt-parts b {
+  display: block;
+  border-radius: 5px;
+  height: 3px;
+  background: var(--color-border-strong);
+}
+.cbt-parts b {
+  background: var(--color-accent);
+}
+.cbt-parts [aria-current] :is(small, i) {
+  background: rgb(255 255 255 / 20%);
+}
+.cbt-parts [aria-current] b {
+  background: white;
+}
+.cbt-part-bar:has(.restricted-audio) {
+  display: grid;
+  grid-template-columns: auto minmax(190px, 1fr) minmax(220px, max-content) auto;
+}
+.cbt-exam .cbt-part-bar .restricted-audio {
+  display: contents;
+}
+.cbt-exam .cbt-part-bar .reading-time-bar {
+  margin: 0;
+  padding: 0;
+  width: auto;
+  border: none;
+  background: none;
+  box-shadow: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.cbt-part-bar .reading-time-bar p,
+.cbt-part-bar:has(.reading-time-bar) .audio-controls {
+  display: none;
+}
+.cbt-part-bar .reading-time-bar .secondary-button {
+  padding: 7px 10px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.cbt-part-bar .reading-time-bar,
+.cbt-part-bar .audio-controls {
+  grid-column: 4;
+  grid-row: 1;
+}
+.cbt-part-bar .cbt-parts {
+  grid-column: 3;
+  grid-row: 1;
+  max-width: 100%;
+}
+.cbt-exam .cbt-part-bar .audio-icon {
+  width: 34px;
+  height: 34px;
+  background: var(--exam-active);
+  color: white;
+  box-shadow: 0 0 0 4px var(--color-accent-soft);
+}
+.cbt-part-bar .audio-info p {
+  margin: 0;
+  font-size: 12px;
+}
+.cbt-part-bar .audio-status {
+  font-size: 13px;
+}
+.cbt-exam .exam-content {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.cbt-exam .exam-content.single-column-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.exam-shell.cbt-exam .exam-content.listening-layout :is(.question-panel, .passage-panel),
+.cbt-exam .exam-content :is(.question-panel, .passage-panel),
+.cbt-exam .german-writing-grid {
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  overflow: auto;
+  padding: 12px var(--exam-edge);
+  overscroll-behavior: contain;
+}
+.cbt-exam .exam-content .question-panel {
+  background: var(--color-surface-sunken);
+}
+.cbt-exam .section-intro {
+  margin-bottom: 10px;
+  padding-bottom: 0;
+}
+.cbt-exam .section-intro h2 {
+  margin: 4px 0;
+  font-size: 19px;
+}
+.cbt-guidance summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-size: 13px;
+  padding-block: 5px;
+  font-weight: 600;
+}
+.cbt-exam .section-intro .reading-document-text {
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 1rem;
+}
+.cbt-exam .section-intro .reading-document {
+  margin-block: 4px 0;
+  box-shadow: none;
+}
+.cbt-exam .section-intro .panel-kicker {
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: 0.015em;
+}
+.cbt-exam .question-panel .question-card {
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+}
+.cbt-exam .writing-prompt > .panel-kicker:has(+ h2) {
+  display: none;
+}
+.cbt-attempt button:focus-visible,
+.cbt-parts button:focus-visible {
+  outline-offset: -3px;
+}
+.cbt-exam .german-writing-grid {
+  align-content: start;
+}
+.cbt-subtitle {
+  margin-right: 12px;
+  font-weight: 600;
+}
+.cbt-instructions {
+  padding: 7px 12px;
+  border: 1px solid var(--color-accent-soft-strong);
+  border-radius: 10px;
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  line-height: 1.55;
+  white-space: pre-line;
+  margin-bottom: 8px;
+}
+.cbt-exam .exam-footer {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 5px var(--exam-edge);
+  min-height: 54px;
+  gap: 12px;
+}
+.cbt-exam .exam-footer .palette {
+  padding: 4px 2px;
+  gap: 6px;
+}
+.cbt-exam .palette button {
+  width: 35px;
+  height: 35px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.cbt-exam .palette button[aria-current],
+.cbt-exam .palette button:hover {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.cbt-exam .footer-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cbt-exam .footer-actions button {
+  border-radius: 10px;
+  min-height: 38px;
+  padding: 7px 14px;
+  gap: 8px;
+}
+.cbt-exam .exam-footer .primary-button:hover {
+  background: #3730a3;
+}
+.cbt-task-count {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+@media (max-width: 1120px) {
+  .cbt-brand button[aria-label] span,
+  .cbt-part-bar .audio-info p {
+    display: none;
+  }
+  .cbt-attempt nav > * {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .cbt-part-bar:has(.restricted-audio) {
+    grid-template-columns: auto 1fr minmax(190px, max-content) auto;
+  }
+}
+@media (max-width: 980px) {
+  .cbt-exam .exam-content:not(.single-column-layout) {
+    display: block;
+    overflow: auto;
+  }
+  .cbt-exam .exam-content:not(.single-column-layout) :is(.passage-panel, .question-panel) {
+    overflow-x: auto;
+    overscroll-behavior: auto;
+    height: auto;
+    border: none;
+  }
+  .cbt-header,
+  .cbt-part-bar {
+    padding: 5px 10px;
+    gap: 4px 8px;
+  }
+  .cbt-header {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .cbt-header nav {
+    grid-column: 2/4;
+  }
+  .cbt-header .timer {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .cbt-title {
+    grid-row: 2;
+    grid-column: 1/3;
+    text-align: left;
+  }
+  .cbt-title h1 {
+    font-size: 15px;
+  }
+  .cbt-attempt-info {
+    grid-row: 2;
+    grid-column: 3/5;
+    justify-self: end;
+    font-size: 11px;
+    max-width: 150px;
+  }
+  .cbt-save {
+    padding: 2px 4px;
+  }
+  .cbt-title span {
+    font-size: 11px;
+  }
+  .cbt-exam .exam-footer {
+    padding: 4px 10px;
+  }
+  .cbt-parts button {
+    min-width: 98px;
+    padding: 4px 7px;
+  }
+  .cbt-exam .footer-actions button {
+    min-height: 36px;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 820px) {
+  .cbt-part-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cbt-part-bar:has(.restricted-audio) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cbt-part-bar .cbt-parts {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .cbt-part-bar .reading-time-bar,
+  .cbt-part-bar .audio-controls {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .cbt-part-bar .audio-info {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .cbt-brand img {
+    display: none;
+  }
+  .cbt-header nav {
+    gap: 3px;
+  }
+  .cbt-header nav > * {
+    font-size: 12px;
+    padding: 7px 4px;
+  }
+  .cbt-exam .cbt-header .timer {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .cbt-exam .cbt-part-bar .reading-time-bar,
+  .cbt-part-bar .reading-time-bar .secondary-button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .cbt-exam .exam-footer:has(.palette) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .cbt-exam .footer-actions {
+    justify-content: end;
+  }
+  .cbt-exam .footer-actions:empty {
+    display: none;
+  }
+  .cbt-exam .german-writing-task {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 560px) {
+  .exam-shell.cbt-exam {
+    overflow-y: auto;
+  }
+  .cbt-exam .exam-content,
+  .cbt-exam .german-writing-grid {
+    flex: 1 0 50vh;
+  }
+}

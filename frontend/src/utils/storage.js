@@ -21,8 +21,10 @@ export function getSavedJson(key, fallback = {}) {
 export function saveJson(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch (error) {
     console.warn(`Could not save ${key} to localStorage:`, error);
+    return false;
   }
 }
 

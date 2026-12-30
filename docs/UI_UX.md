@@ -1,5 +1,13 @@
 # UI/UX Specification — BFF German CBT
 
+## Shared exam layout · Phase 3
+
+The desktop header combines module progress, paper title, save status and timer. The practice Back button opens the discard dialog. Scheduled exams hide it. Module indicators preserve the assigned order and transition flow. Draft status reflects browser storage and preview never saves. Header times and session details appear only when supplied.
+
+The second row combines part tabs with listening controls. During reading time, the countdown and start button replace the waiting status. Narrow layouts wrap these controls. Paper instructions stay visible and generated section guidance expands on demand.
+
+Part tabs and the footer palette share the same response check. The active tab shows the actual question ranges, including gaps. On narrow screens, tabs and question numbers scroll horizontally while the content scrolls between the controls. Writing keeps its task layout and uses the shared header and footer.
+
 ## Module Ready Card & Flow — 2026-12-29
 
 - Removed the standalone `TestInstructionsPage` step from `ExamWorkspace.jsx` and `useExamFlow.js`. Both `practice` and `exam` modes now open `ModuleTransitionPage.jsx` ("Exam Ready to Begin") at the start of every module and between modules in full tests (excluding Library `isPreview` mode).

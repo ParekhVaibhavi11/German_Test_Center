@@ -1,14 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Clock, RotateCcw, Save, Send } from 'lucide-react';
 import { useCountdownTimer } from '../../hooks/useCountdownTimer.js';
-import { formatTime } from '../../../../utils/time.js';
-import { MODULE_META } from '../../../../config.js';
+import { ExamHeader, ExamFooter, PaperIntro } from '../toolbar/ExamChrome.jsx';
 import { attemptService } from '../../services/attemptService.js';
 import { useFullscreenWarning } from '../../hooks/useFullscreenEnforcement.js';
 import { FullscreenLock } from '../dialogs/FullscreenLock.jsx';
-import { BrandMark } from '../../../../components/common/BrandMark.jsx';
 import { AttemptConfirmDialog } from '../dialogs/AttemptConfirmDialog.jsx';
-import ThemeToggle from '../../../../components/ThemeToggle.jsx';
 import { WritingPart1 } from './WritingPart1.jsx';
 import { StructuredWritingPart } from './StructuredWritingPart.jsx';
 import { WritingPart2 } from './WritingPart2.jsx';
@@ -16,6 +12,8 @@ import { WritingPart2 } from './WritingPart2.jsx';
 export function WritingExam({
   test,
   testBundle,
+  attempt,
+  sequence,
   profile,
   isExamMode = false,
   isPreview = false,
@@ -27,6 +25,7 @@ export function WritingExam({
   const [responses, setResponses] = useState(() =>
     isPreview ? { part1: {}, part2: '', letters: {} } : attemptService.getWritingResponses(test)
   );
+  const [saved, setSaved] = useState(null);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [leavePracticeOpen, setLeavePracticeOpen] = useState(false);
@@ -59,7 +58,7 @@ export function WritingExam({
   );
 
   useEffect(() => {
-    if (!isPreview) attemptService.saveWritingResponses(test, responses);
+    if (!isPreview) setSaved(attemptService.saveWritingResponses(test, responses));
   }, [test, responses, isPreview]);
 
   const {
@@ -111,7 +110,7 @@ export function WritingExam({
   };
 
   return (
-    <div className="exam-shell writing-shell german-writing-shell">
+    <div className="exam-shell cbt-exam writing-shell german-writing-shell">
       {(fullscreenExited || (leaveWarningOpen && warningReason !== 'leave_attempt')) && (
         <FullscreenLock
           isExamMode={isExamMode}
@@ -122,41 +121,22 @@ export function WritingExam({
           onAutoSubmit={() => onComplete('autoSubmitted', responses)}
         />
       )}
-      <header className="exam-header branded-header">
-        <div className="exam-header-navigation">
-          <img src="/assets/bff-logo.png" alt="BFF Logo" style={{ height: 32 }} />
-          <ThemeToggle />
-          {!isExamMode && (
-            <button className="link-button" onClick={handleBackClick}>
-              <ArrowLeft size={18} /> Home
-            </button>
-          )}
-        </div>
-        <div className="exam-title">
-          <h1>German Assessment - Level {testBundle?.level || test.level || 'A1'}</h1>
-          <span>
-            {MODULE_META.writing?.title || 'Writing'} • {profile?.studentName || 'Student'}
-          </span>
-        </div>
-        <div
-          className="timer"
-          role="timer"
-          aria-label={isPreview ? 'Preview mode' : 'Time remaining'}
-          data-urgent={!isPreview && timeLeft <= 300}
-        >
-          <Clock size={18} /> {isPreview ? 'Preview' : formatTime(timeLeft)}
-        </div>
-      </header>
-
-      <div className="paper-intro">
-        {String(test.intro || '')
-          .replace(/von Kapitel \d+/gi, 'des Tests')
-          .replace(/Kapitel \d+/gi, 'diesem Test')}
-      </div>
+      <ExamHeader
+        test={test}
+        bundle={testBundle}
+        moduleId={'writing'}
+        profile={profile}
+        attempt={attempt}
+        sequence={sequence}
+        isExamMode={isExamMode}
+        isPreview={isPreview}
+        saved={saved}
+        onBack={handleBackClick}
+        timeLeft={timeLeft}
+      />
       <main className="german-writing-grid">
-        <div className="save-status">
-          <Save size={17} />{' '}
-          {isPreview ? 'Preview · answers are not saved' : 'Draft auto-saved in this browser'}
+        <div>
+          <PaperIntro test={test} />
         </div>
         {(test.tasks || []).map((task, index) => {
           if (task.type === 'form' || task.rows) {
@@ -204,23 +184,16 @@ export function WritingExam({
         })}
       </main>
 
-      <footer className="exam-footer writing-footer">
-        <BrandMark compact />
-        <div className="footer-actions">
-          {!isPreview && (
-            <>
-              <button type="button" className="secondary-button" onClick={() => setResetOpen(true)}>
-                <RotateCcw size={17} />
-                <span>Reset</span>
-              </button>
-              <button type="button" className="primary-button" onClick={submitExam}>
-                <Send size={17} />
-                <span>Submit writing</span>
-              </button>
-            </>
-          )}
-        </div>
-      </footer>
+      <ExamFooter
+        writing
+        isPreview={isPreview}
+        onReset={() => setResetOpen(true)}
+        onSubmit={submitExam}
+      >
+        <span className="cbt-task-count">
+          {test.tasks.length} {test.tasks.length === 1 ? 'task' : 'tasks'}
+        </span>
+      </ExamFooter>
 
       <AttemptConfirmDialog
         open={!isPreview && resetOpen}

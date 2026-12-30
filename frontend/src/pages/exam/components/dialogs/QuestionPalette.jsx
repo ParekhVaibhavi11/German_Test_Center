@@ -1,3 +1,4 @@
+import { hasResponse } from '../../utils/partProgress.js';
 import React, { useContext, useEffect, useState } from 'react';
 import { Flag } from 'lucide-react';
 import { ExamFlagContext } from '../questions/shared/FlagButton.jsx';
@@ -21,12 +22,7 @@ export function QuestionPalette({
   return (
     <div className="palette">
       {numbers.map((num) => {
-        const val = answers[num];
-        const hasAnswer = Array.isArray(val)
-          ? val.some((w) => String(w).trim().length > 0)
-          : typeof val === 'object' && val !== null
-            ? Object.values(val).some((w) => String(w).trim().length > 0)
-            : Boolean(val);
+        const hasAnswer = hasResponse(answers[num]);
         const isFlagged = Boolean(flags[String(num)]);
         return (
           <button
