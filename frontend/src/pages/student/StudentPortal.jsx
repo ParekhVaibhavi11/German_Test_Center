@@ -37,7 +37,7 @@ export default function StudentPortal({
           />
         );
       case 'results':
-        return <StudentResultsView />;
+        return <StudentResultsView user={user} />;
       case 'history':
         return <PracticeHistoryView role="student" />;
       case 'performance':

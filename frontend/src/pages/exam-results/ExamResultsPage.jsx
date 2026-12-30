@@ -16,7 +16,7 @@ import {
 } from './api/examResultsApi.js';
 import '../../shared/styles/performance.css';
 
-export default function ExamResultsPage({ role = 'teacher' }) {
+export default function ExamResultsPage({ role = 'teacher', studentName = '' }) {
   const staff = role !== 'student';
   const [batch, setBatch] = useState(null);
   const [session, setSession] = useState(null);
@@ -98,7 +98,7 @@ export default function ExamResultsPage({ role = 'teacher' }) {
     setOpening(true);
     setError('');
     try {
-      const attempt = await loadResultDetail(chosen, student);
+      const attempt = await loadResultDetail(chosen, student, { studentName });
       if (current === request.current) setDetail(attempt);
     } catch (failure) {
       if (current === request.current) setError(failure.message || 'Could not open this result.');

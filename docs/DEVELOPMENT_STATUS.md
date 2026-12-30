@@ -1,5 +1,11 @@
 # Development Status — BFF German CBT
 
+## Unattempted Student Exam Result Empty View · 2026-12-30
+
+- Updated `frontend/src/pages/exam-results/api/examResultsApi.js` (`buildUnattemptedResult`, `loadResultDetail`), `ExamResultsPage.jsx`, `StudentResultsPage.jsx`, and `StudentPortal.jsx` so opening an unattempted scheduled exam in **Results** returns a synthetic `absent` result object with the student's name and session metadata instead of throwing an error.
+- Updated `frontend/src/pages/results/components/ResultDetail.jsx` (`isUnattemptedResult`) and `resultReports.js` to skip fetching paper questions/answer keys (`testService.getTestById`) for unattempted results, display `—` overall with `Not attempted` module cards, keep all module tabs disabled, and render empty overview charts and clean PDF/text reports without any question answers.
+- Added `frontend/src/pages/exam-results/tests/unattemptedResult.test.mjs` and updated `performancePresentation.test.mjs`; verified `116/116` frontend tests and production build.
+
 ## Phase 7.4 Review verification · 2026-12-30
 
 The HTTP integration test passed against a disposable local PostgreSQL database. Verified scheduled and practice reveals, access restrictions and answer locking. Reopening a practice revision preserved the revised answer and score alongside the unchanged submission. Browser checks in 7.2 and 7.3 used simulated responses.

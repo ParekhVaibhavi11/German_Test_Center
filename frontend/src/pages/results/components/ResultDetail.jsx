@@ -46,6 +46,12 @@ function normalizeAnswersMap(raw) {
   return out;
 }
 
+export function isUnattemptedResult(attempt) {
+  if (!attempt) return false;
+  const status = attempt.status || attempt.attempt_status;
+  return !attempt.id || status === 'absent' || status === 'not_attempted';
+}
+
 export default function ResultDetail({
   attempt: initialAttempt,
   testBundle: initialBundle = null,
@@ -73,8 +79,10 @@ export default function ResultDetail({
     setBundle(initialBundle);
   }, [initialBundle]);
 
+  const isUnattempted = isUnattemptedResult(attempt);
+
   useEffect(() => {
-    if (initialBundle || !attempt?.paper_id) return;
+    if (initialBundle || !attempt?.paper_id || isUnattempted) return;
     let active = true;
     setLoadingBundle(true);
     setBundleError('');
@@ -94,7 +102,7 @@ export default function ResultDetail({
     return () => {
       active = false;
     };
-  }, [attempt?.paper_id, attempt?.id, attempt?.attempt_id, initialBundle, bundleReloadKey]);
+  }, [attempt?.paper_id, attempt?.id, attempt?.attempt_id, initialBundle, bundleReloadKey, isUnattempted]);
 
   const responses = attempt?.responses_json || {};
 
@@ -238,7 +246,7 @@ export default function ResultDetail({
 
   const modMap = Object.fromEntries(moduleBreakdowns.map((m) => [m.key, m]));
   const visibleModules = ALL_MODULES.filter(({ key }) => {
-    if (key === 'speaking') return isExam && (staff || hasSpeakingScore);
+    if (key === 'speaking') return isExam && !isUnattempted && (staff || hasSpeakingScore);
     if (key === 'writing') return hasWritingModule || isExam;
     return Boolean(modMap[key]) || isExam;
   });
@@ -283,7 +291,8 @@ export default function ResultDetail({
                 {attempt.paper_level ? ` (${attempt.paper_level})` : ''}
               </span>
               <span>
-                <CalendarDays size={14} /> {dateText(attempt.submitted_at || attempt.started_at)}
+                <CalendarDays size={14} />{' '}
+                {dateText(attempt.submitted_at || attempt.started_at || attempt.session_starts_at)}
               </span>
               <span>{isExam ? 'Exam' : 'Practice'}</span>
             </div>

@@ -34,7 +34,7 @@ export function completeReport({
     `Batch: ${attempt.batch_name || '—'}`,
     `Paper: ${attempt.paper_name || attempt.paper_id || '—'}`,
     `Mode: ${attempt.mode === 'exam' ? 'Exam' : 'Practice'}`,
-    `Date: ${dateText(attempt.submitted_at || attempt.started_at)}`,
+    `Date: ${dateText(attempt.submitted_at || attempt.started_at || attempt.session_starts_at)}`,
     `Started: ${dateTimeText(attempt.started_at)}`,
     `Submitted: ${dateTimeText(attempt.submitted_at)}`,
     `Warnings: ${Number(attempt.warning_count || 0)}`,
@@ -59,6 +59,16 @@ export function completeReport({
 
   if (speakingData && speakingData.score !== null && speakingData.score !== undefined) {
     lines.push(`Speaking: ${speakingData.score}/${speakingData.maxScore ?? 25}`);
+  }
+
+  if (
+    !moduleBreakdowns.length &&
+    (attempt.writing_score === null || attempt.writing_score === undefined) &&
+    !writingDetails.formRows.length &&
+    !writingDetails.freeTextTasks.length &&
+    !(speakingData && speakingData.score !== null && speakingData.score !== undefined)
+  ) {
+    lines.push('Not attempted');
   }
 
   for (const mod of moduleBreakdowns) {

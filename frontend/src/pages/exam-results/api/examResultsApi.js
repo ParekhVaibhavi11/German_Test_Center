@@ -105,7 +105,33 @@ export async function loadRoster(session) {
   return { session: data.session || session, students: data.participants || [] };
 }
 
-export async function loadResultDetail(session, student) {
+export function buildUnattemptedResult(session, studentName = '') {
+  return {
+    id: null,
+    attempt_id: null,
+    student_name: studentName || session?.student_name || '',
+    status: 'absent',
+    attempt_status: 'absent',
+    mode: 'exam',
+    paper_id: session?.test_id || session?.paper_id || null,
+    paper_name:
+      session?.test_name || session?.paper_name || session?.title || session?.paper_id || '—',
+    paper_level: session?.paper_level || session?.batch_level || null,
+    batch_name: session?.batch_name || '',
+    session_starts_at: session?.starts_at || session?.start_time || null,
+    started_at: null,
+    submitted_at: null,
+    objective_score: null,
+    objective_max: null,
+    writing_score: null,
+    writing_max: null,
+    writing_feedback: null,
+    responses_json: {},
+    warning_count: 0,
+  };
+}
+
+export async function loadResultDetail(session, student, { studentName = '' } = {}) {
   if (student) {
     const data = await fetchParticipantResult(session.id, student.student_id);
     return {
@@ -117,7 +143,7 @@ export async function loadResultDetail(session, student) {
     };
   }
   const attempt = session.attempts?.[0];
-  if (!attempt) throw new Error('No attempt is recorded for this exam.');
+  if (!attempt) return buildUnattemptedResult(session, studentName);
   const data = await fetchAttemptDetail(attempt.id);
   return data.attempt;
 }

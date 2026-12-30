@@ -159,9 +159,12 @@ test('staff result selection preserves session and student IDs and stored answer
   assert.equal(detail.status, 'pending_review');
   assert.equal(detail.responses_json, answers);
 });
-test('student without an attempt cannot request a fabricated detail', async () => {
-  await assert.rejects(api.loadResultDetail({ id: 4, attempts: [] }), /No attempt/);
+test('student without an attempt returns an empty unattempted result without calling API', async () => {
+  const detail = await api.loadResultDetail({ id: 4, test_id: 'a1-test-1', attempts: [] });
   assert.equal(calls.length, 0);
+  assert.equal(detail.id, null);
+  assert.equal(detail.status, 'absent');
+  assert.deepEqual(detail.responses_json, {});
 });
 
 test('changing browse scope hides previous rows before the next effect runs', async () => {
