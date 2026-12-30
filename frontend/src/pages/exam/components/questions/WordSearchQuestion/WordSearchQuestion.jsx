@@ -10,6 +10,8 @@ export function WordSearchQuestion({ block, answers = {}, setAnswer = () => {}, 
   }, [answers, block.q, block.acceptedAnswers, example]);
 
   const slotsCount = block.answerSlots || 12;
+  const rows = block.gridRows?.length ? block.gridRows : block.grid || [];
+  const columns = Math.max(0, ...rows.map((row) => row.length));
 
   const handleSlotChange = (index, value) => {
     const next = [...currentAnswers];
@@ -34,16 +36,20 @@ export function WordSearchQuestion({ block, answers = {}, setAnswer = () => {}, 
         </span>
       </div>
 
-      {block.gridRows && block.gridRows.length > 0 && (
+      {columns > 0 && (
         <div className="word-search-grid-container">
           <div className="word-search-grid-title">Buchstabengitter</div>
           <div
             className="word-search-grid"
-            style={{ gridTemplateColumns: `repeat(${block.gridRows[0].length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
-            {block.gridRows.map((rowStr, rIdx) =>
+            {rows.map((rowStr, rIdx) =>
               rowStr.split('').map((char, cIdx) => (
-                <div key={`${rIdx}-${cIdx}`} className="word-search-cell">
+                <div
+                  key={`${rIdx}-${cIdx}`}
+                  className="word-search-cell"
+                  style={{ gridRow: rIdx + 1, gridColumn: cIdx + 1 }}
+                >
                   {char}
                 </div>
               ))

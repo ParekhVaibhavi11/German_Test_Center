@@ -1,5 +1,17 @@
 # Exam System — BFF German CBT
 
+## Grammar and Writing display · Phase 6
+
+Grammar word searches accept gridRows or grid. The renderer keeps each supplied letter in its original row and column. Writing retains all task responses in the module state while switching views. Forms and structured answers use part1, letters use task IDs in letters, and part2 mirrors the first letter in paper order. A legacy part2 draft is shown for the first letter when it is task one and no keyed drafts exist. The timer and submission apply to the whole module.
+
+## Reading display · Phase 5
+
+The passage width stays in the current runner across parts. Mobile links move focus and scroll without switching parts. Neither control changes exam data, drafts or marks.
+
+## Listening display · Phase 4
+
+Picture ordering anchors each palette number to the JSON item carrying that question number, either the source picture or its destination. Anchors remain available before assignment and after removal. Playback status reflects media loading, playback, errors and completion. Timing and answer serialization are unchanged.
+
 ## Phase 3 display state
 
 Part navigation uses the existing block slot parser to exclude examples and count unique question IDs. Progress indicates a response has been started, including a partially filled multi-input answer. It has no grading effect. The browser draft status is separate from the server submission receipt.

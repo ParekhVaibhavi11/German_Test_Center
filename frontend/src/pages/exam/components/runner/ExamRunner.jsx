@@ -9,10 +9,13 @@ import { QuestionPalette } from '../dialogs/QuestionPalette.jsx';
 import { AttemptConfirmDialog } from '../dialogs/AttemptConfirmDialog.jsx';
 import { SectionMeta, hasInputBlanks } from '../toolbar/SectionMeta.jsx';
 import { PassagePanel } from './PassagePanel.jsx';
+import { ReadingDivider, ReadingLinks } from './ReadingControls.jsx';
+import './grammar.css';
 import { GuidanceBanner } from '../banners/GuidanceBanner.jsx';
 import { QuestionBlock } from '../questions/QuestionBlock.jsx';
 import { ExamFlagContext } from '../questions/shared/FlagButton.jsx';
 import { ListeningStartOverlay } from '../audio/ListeningStartOverlay.jsx';
+import '../audio/listening.css';
 import { ReadingTimeBanner } from '../banners/ReadingTimeBanner.jsx';
 import { RestrictedAudioPlayer } from '../audio/RestrictedAudioPlayer.jsx';
 import { collectAudioSources, readingSecondsFor } from '../../utils/audioHelpers.js';
@@ -31,6 +34,9 @@ export function ObjectiveExam({
   onComplete,
 }) {
   const [active, setActive] = useState(0);
+  const [passageWidth, setPassageWidth] = useState(48);
+  const reading = test.type === 'reading';
+  const grammar = test.type === 'grammar';
   const [answers, setAnswers] = useState(() =>
     isPreview ? {} : attemptService.getModuleAnswers(test)
   );
@@ -120,7 +126,13 @@ export function ObjectiveExam({
     handleTimeExpired
   );
   const hasDocuments = Array.isArray(section?.documents) && section.documents.length > 0;
-  const singleColumn = test.type === 'listening' || (test.type === 'grammar' && !hasDocuments);
+  const embeddedReading =
+    reading &&
+    !hasDocuments &&
+    section.blocks.some((block) => block.type === 'noticeChoice' || block.type === 'sourceChoice');
+  const singleColumn =
+    test.type === 'listening' || embeddedReading || (test.type === 'grammar' && !hasDocuments);
+  const split = !singleColumn && (reading || grammar);
   const numbers = useMemo(() => test.sections.map(partNumbers), [test.sections]);
   const sectionQuestionNumbers = numbers[active];
 
@@ -212,6 +224,8 @@ export function ObjectiveExam({
         )}
         {listeningNotStarted && (
           <ListeningStartOverlay
+            title={perTaskAudio ? section.title || test.title : test.title}
+            readingSeconds={readingSecondsFor(perTaskAudio ? section : null, test)}
             onStart={() =>
               setStartedListeningKeys((prev) =>
                 prev.has(currentListeningKey) ? prev : new Set(prev).add(currentListeningKey)
@@ -261,6 +275,9 @@ export function ObjectiveExam({
 
         <main
           key={active}
+          data-reading={reading || split || undefined}
+          data-grammar={grammar || undefined}
+          style={split ? { '--passage-width': `${passageWidth}%` } : undefined}
           className={`exam-content ${singleColumn ? 'single-column-layout' : ''} ${test.type === 'listening' ? 'listening-layout' : ''} ${perTaskAudio ? 'per-task-audio' : ''}`}
         >
           {singleColumn ? (
@@ -285,8 +302,15 @@ export function ObjectiveExam({
             </section>
           ) : (
             <>
+              {split && <ReadingLinks moduleName={grammar ? 'Grammar' : 'Reading'} />}
               <PassagePanel section={section} test={test} />
-              <section className="question-panel">
+              {split && <ReadingDivider width={passageWidth} onChange={setPassageWidth} />}
+              <section
+                className="question-panel"
+                id={split ? 'reading-questions' : undefined}
+                tabIndex={split ? -1 : undefined}
+                aria-label={split ? 'Questions' : undefined}
+              >
                 {hasInputBlanks(section) &&
                   !section.blocks?.some((b) => b.type === 'instructionBlock' && b.guidance) && (
                     <GuidanceBanner section={section} />

@@ -1,5 +1,17 @@
 # UI/UX Specification — BFF German CBT
 
+## Grammar and Writing · Phase 6
+
+Grammar uses compact question cards and the Reading divider for sections with separate documents. Word searches keep the row positions in the paper. Writing shows one task at a time. Tabs show the number of responses started. The desktop divider adjusts the prompt width. Smaller screens stack the prompt and answer and provide jump buttons. Letter word counts appear beside the editor. The selected module, part and task stay visible when the window changes size.
+
+## Reading · Phase 5
+
+On desktop, drag the divider or use arrow keys to resize the passage. Enter or a double-click restores 48%. At 980 pixels and below, Passage and Questions links jump between stacked panels. Sections with embedded website or notice choices and no separate documents use one column.
+
+## Listening · Phase 4
+
+Listening keeps the compact exam header. The start dialog shows the paper or part title and any reading countdown. The audio badge follows media events. Text choices use full rows, with paired choices side by side. Desktop gap answers sit beside their prompts. Picture options keep the full image visible and stack on phones. Ordering grids use separate picture and destination column counts where supplied.
+
 ## Shared exam layout · Phase 3
 
 The desktop header combines module progress, paper title, save status and timer. The practice Back button opens the discard dialog. Scheduled exams hide it. Module indicators preserve the assigned order and transition flow. Draft status reflects browser storage and preview never saves. Header times and session details appear only when supplied.

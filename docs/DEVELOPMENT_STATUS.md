@@ -1,5 +1,17 @@
 # Development Status — BFF German CBT
 
+## Phase 6 Grammar and Writing · 2026-12-30
+
+Inspected 58 Grammar and 75 Writing packages. Updated Grammar controls and Writing task navigation, restored the two A2 word-search grids, and displayed supplied letter context and structured closing instructions. Checked representative layouts at 1366 × 768 and 390 × 844 in Chrome. Verified both grids against their source character counts, separate letter drafts, word count and mobile prompt/answer jumps. Production build passed with a bundle size warning. No live submission or grading check. Awaiting review.
+
+## Phase 5 Reading · 2026-12-30
+
+Added an adjustable passage panel, mobile jump links and responsive choice, source and notice cards. Inspected the Reading structures of 61 A1/A2 papers. Checked six representative sections at 1366 × 768 and 390 × 844 in Chrome, including keyboard resizing, mobile navigation and radio selection. The production build passed with a bundle size warning. No live submissions. Awaiting review.
+
+## Phase 4 Listening · 2026-12-30
+
+Updated Listening cards, examples, audio status and responsive picture tasks. Fixed palette navigation for both picture ordering formats. Inspected 48 A1/A2 Listening packages and checked representative sections in local Chrome at 1366 × 768 and 390 × 844. Verified local audio startup and picture placement. The frontend build passed with a bundle size warning. Full audio runs and server submission were outside this check. Awaiting user review.
+
 ## Phase 3 shared exam layout · 2026-12-29
 
 Compacted the header and footer and removed the unused space below listening questions. A1 Unit 2 Listening showed three full answer fields at 1396 × 785 and two at 390 × 844 before scrolling. Checked layout at 820 and 1024 pixels wide as well. The production build passed with a bundle size warning.

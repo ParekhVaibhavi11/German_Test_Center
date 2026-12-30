@@ -1,16 +1,16 @@
 import React from 'react';
 
-export function WritingPart1({ task, answers, setAnswer }) {
+export function WritingPart1({ task, answers, setAnswer, divider }) {
   if (!task || !task.rows) return null;
 
   return (
     <section className="german-writing-task">
-      <div className="writing-prompt german-writing-prompt">
-        <p className="panel-kicker">{task.title}</p>
+      <div id="writing-prompt" className="writing-prompt german-writing-prompt">
         <h2>{task.title}</h2>
         {task.instruction && <p>{task.instruction}</p>}
       </div>
-      <div className="german-form-card">
+      {divider}
+      <div className="german-form-card" id="writing-response">
         <h3>{task.formTitle}</h3>
         {task.rows.map((row, index) => (
           <div
@@ -37,6 +37,7 @@ export function WritingPart1({ task, answers, setAnswer }) {
                 </div>
               ) : row.q ? (
                 <input
+                  aria-label={row.label}
                   value={answers[row.q] || ''}
                   onChange={(event) => setAnswer(row.q, event.target.value)}
                   autoComplete="off"

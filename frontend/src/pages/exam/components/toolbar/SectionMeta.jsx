@@ -27,7 +27,7 @@ export function hasInputBlanks(section) {
   });
 }
 
-export function SectionMeta({ section, showGuidance = true }) {
+export function SectionMeta({ section, showGuidance = true, reading = false }) {
   const isInputBlanksSection = hasInputBlanks(section);
   const instruction = section.instruction || (section.documents ? section.passage : null);
   const heading = section.passageTitle || section.title;
@@ -66,10 +66,15 @@ export function SectionMeta({ section, showGuidance = true }) {
       )}
       {section.documents?.map((document) => (
         <article className="reading-document" key={document.title}>
-          <div className="reading-document-head">
-            <span>{document.title}</span>
-            <small>{document.kind}</small>
-          </div>
+          {(!reading ||
+            section.documents.length > 1 ||
+            document.kind ||
+            document.title !== heading) && (
+            <div className="reading-document-head">
+              <span>{document.title}</span>
+              <small>{document.kind}</small>
+            </div>
+          )}
           <div className="reading-document-text">
             <AnnotatedText key={document.text} text={document.text || ''} />
           </div>

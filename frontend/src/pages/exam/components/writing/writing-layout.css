@@ -1,0 +1,169 @@
+.cbt-exam .writing-tabs {
+  flex: none;
+  max-width: calc(100% - 20px);
+  margin-block: 6px;
+}
+.writing-tabs button {
+  min-height: 36px;
+}
+.cbt-exam .german-writing-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.german-writing-grid .cbt-instructions {
+  margin: 0;
+}
+.cbt-exam .german-writing-task {
+  grid-template-columns: var(--prompt-width) 18px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+}
+.german-writing-task :is(.german-writing-prompt, .german-form-card, .letter-response) {
+  position: static;
+  padding: clamp(14px, 1.45vw, 24px);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: none;
+  background: var(--color-surface);
+  min-width: 0;
+  overflow: auto;
+}
+.german-writing-task .german-writing-prompt h2 {
+  font-size: 20px;
+}
+.german-writing-task .german-writing-prompt p {
+  white-space: pre-line;
+}
+.german-writing-task :is(.source-email-header, .german-form-label) {
+  color: var(--color-text);
+}
+.german-writing-task .german-form-row {
+  grid-template-columns: minmax(100px, 32%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.german-writing-task .german-form-row:last-child {
+  border: none;
+}
+.german-writing-task .german-form-card {
+  container-type: inline-size;
+}
+.german-writing-task .structured-responses .german-form-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.german-writing-task .german-form-label {
+  font-weight: 600;
+  line-height: 1.45;
+}
+.german-writing-task .payment-options {
+  gap: 6px;
+}
+.german-writing-task .payment-options label {
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.german-writing-task .payment-options label:has(:checked) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+.german-writing-task .letter-response {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.german-writing-task .writing-word-count {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.german-writing-task :is(.german-form-control input:not([type]), textarea) {
+  display: block;
+  width: 100%;
+  color: var(--color-text);
+  padding: 9px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 9px;
+  background: var(--color-surface-sunken);
+  font: inherit;
+  line-height: 1.55;
+  resize: vertical;
+}
+.german-writing-task .letter-response textarea {
+  flex: 1;
+  min-height: 200px;
+  resize: none;
+  line-height: 1.75;
+  padding: 14px;
+}
+.german-writing-task :is(input, textarea):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.german-writing-shell .cbt-task-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.german-writing-shell .cbt-task-count button {
+  padding: 8px 12px;
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-soft-strong);
+  border-radius: 8px;
+  font-weight: 600;
+}
+@container (max-width:440px) {
+  .german-writing-task .german-form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+.writing-jump {
+  display: none;
+}
+@media (max-width: 980px), (max-height: 560px) {
+  .writing-jump {
+    display: inline-flex;
+  }
+  .german-writing-shell .cbt-task-count button:not(.writing-jump) {
+    display: none;
+  }
+  .cbt-exam .german-writing-task {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: none;
+  }
+  .german-writing-task .reading-divider {
+    display: none;
+  }
+  .german-writing-task .letter-response textarea {
+    min-height: 40dvh;
+  }
+}
+@media (max-width: 740px) {
+  .german-writing-shell .exam-footer:has(.cbt-task-count button) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .german-writing-shell .cbt-task-count {
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .german-writing-shell .cbt-task-count button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .german-writing-shell .footer-actions {
+    justify-content: end;
+  }
+}

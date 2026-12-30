@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { formatTime } from '../../../../utils/time.js';
-import { Headphones } from 'lucide-react';
+import { AudioLines, Headphones } from 'lucide-react';
 
 export function RestrictedAudioPlayer({
   src,
@@ -13,11 +13,13 @@ export function RestrictedAudioPlayer({
   const maxAllowedTime = useRef(0);
   const [elapsed, setElapsed] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [status, setStatus] = useState('Waiting to start');
+  const playback = finished ? 'Already played' : status;
 
   useEffect(() => {
     if (!started) return;
     const audio = audioRef.current;
-    audio?.play().catch(() => {});
+    audio?.play().catch(() => setStatus('Playback unavailable'));
   }, [started]);
 
   const handleTimeUpdate = () => {
@@ -47,9 +49,9 @@ export function RestrictedAudioPlayer({
         <p>The audio plays automatically and cannot be paused, rewound or downloaded.</p>
       </div>
       <div className="audio-controls">
-        <span className="audio-status">
-          {finished ? 'Already played' : started ? '🔊 Playing' : 'Waiting to start'} ·{' '}
-          {formatTime(elapsed)} / {duration ? formatTime(duration) : '--:--'}
+        <span className="audio-status" data-playing={playback === 'Playing'}>
+          {playback === 'Playing' && <AudioLines size={16} aria-hidden="true" />}
+          {playback} · {formatTime(elapsed)} / {duration ? formatTime(duration) : '--:--'}
         </span>
         <audio
           ref={audioRef}
@@ -58,7 +60,13 @@ export function RestrictedAudioPlayer({
           controls={false}
           controlsList="nodownload noplaybackrate noremoteplayback"
           disablePictureInPicture
-          onEnded={() => onEnded()}
+          onPlaying={() => setStatus('Playing')}
+          onWaiting={() => setStatus('Loading audio')}
+          onError={() => setStatus('Playback unavailable')}
+          onEnded={() => {
+            setStatus('Already played');
+            onEnded();
+          }}
           onLoadedMetadata={(event) => {
             const loadedDuration = event.currentTarget.duration || 0;
             setDuration(loadedDuration);

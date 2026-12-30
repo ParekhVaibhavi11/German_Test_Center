@@ -6,6 +6,26 @@ import { formatTime } from '../../../../utils/time.js';
 import { hasResponse, questionRange } from '../../utils/partProgress.js';
 import './exam-chrome.css';
 
+// Keep the selected item visible without moving the question or answer panel.
+export function useActiveTab(active) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const reveal = () => {
+      const item = ref.current;
+      if (!item) return;
+      const strip = item.parentElement;
+      const bounds = strip.getBoundingClientRect();
+      const tab = item.getBoundingClientRect();
+      if (tab.left < bounds.left) strip.scrollLeft += tab.left - bounds.left - 3;
+      else if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right + 3;
+    };
+    reveal();
+    window.addEventListener('resize', reveal);
+    return () => window.removeEventListener('resize', reveal);
+  }, [active]);
+  return ref;
+}
+
 function clock(value) {
   if (!value || Number.isNaN(Date.parse(value))) return '';
   return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -41,10 +61,7 @@ export function ExamHeader({
   ].filter(Boolean);
   const start = !isPreview && clock(attempt?.started_at);
   const end = clock(attempt?.expires_at);
-  const activeModule = useRef(null);
-  useEffect(() => {
-    activeModule.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [moduleId]);
+  const activeModule = useActiveTab(moduleId);
 
   return (
     <header className="cbt-header cbt-attempt">
@@ -109,10 +126,7 @@ export function ExamHeader({
 }
 
 export function PartNavigator({ sections, numbers, answers, active, onSelect }) {
-  const selected = useRef(null);
-  useEffect(() => {
-    selected.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active]);
+  const selected = useActiveTab(active);
   return (
     <nav className="cbt-parts" aria-label="Parts">
       {sections.map((section, i) => {

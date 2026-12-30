@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 export function ImageOrderingDropQuestion({ block, answers = {}, setAnswer = () => {} }) {
   const images = block.images || [];
   const slots = block.slots || [];
+  const slotColumns = block.slotColumns || block.columns;
   const [selectedImgId, setSelectedImgId] = useState(null);
   const [dragOverSlot, setDragOverSlot] = useState(null);
 
@@ -99,7 +100,7 @@ export function ImageOrderingDropQuestion({ block, answers = {}, setAnswer = () 
   return (
     <div className="image-ordering-drop-container">
       {block.instruction && (
-        <div className="instruction-box german-instruction" style={{ marginBottom: '16px' }}>
+        <div className="instruction-box german-instruction">
           {block.instruction}
         </div>
       )}
@@ -130,21 +131,25 @@ export function ImageOrderingDropQuestion({ block, answers = {}, setAnswer = () 
             const isAssigned = assignedImageIds.has(img.id);
             const isSelected = selectedImgId === img.id;
             return (
-              <div
+              <button
                 key={img.id}
+                type="button"
+                id={img.q != null ? `q-${img.q}` : undefined}
+                aria-pressed={isSelected}
+                aria-disabled={isAssigned}
                 className={`image-pool-card ${isAssigned ? 'assigned' : ''} ${isSelected ? 'selected' : ''}`}
                 draggable={!isAssigned}
                 onDragStart={(e) => !isAssigned && handleDragStart(e, img.id)}
                 onClick={() => handleImageClick(img)}
               >
-                <div className="image-card-badge">
+                <span className="image-card-badge">
                   {img.label || `Bild ${img.id.toUpperCase()}`}
-                </div>
-                <div className="image-card-thumb-wrap">
+                </span>
+                <span className="image-card-thumb-wrap">
                   <img src={img.src} alt={img.label || `Bild ${img.id}`} draggable="false" />
-                </div>
-                {isAssigned && <div className="image-assigned-overlay">✓ Platziert</div>}
-              </div>
+                </span>
+                {isAssigned && <span className="image-assigned-overlay">✓ Platziert</span>}
+              </button>
             );
           })}
         </div>
@@ -156,9 +161,7 @@ export function ImageOrderingDropQuestion({ block, answers = {}, setAnswer = () 
         </div>
         <div
           className="image-slots-grid"
-          style={
-            block.columns ? { gridTemplateColumns: `repeat(${block.columns}, 1fr)` } : undefined
-          }
+          style={slotColumns ? { gridTemplateColumns: `repeat(${slotColumns}, 1fr)` } : undefined}
         >
           {block.example && (
             <div className="image-slot-card has-image example-slot">
@@ -194,9 +197,11 @@ export function ImageOrderingDropQuestion({ block, answers = {}, setAnswer = () 
                 onDragLeave={() => setDragOverSlot((curr) => (curr === slot.value ? null : curr))}
                 onDrop={(e) => handleDrop(e, slot.value)}
                 onClick={() => handleSlotClick(slot.value)}
-                id={occupant ? `q-${occupant.q}` : undefined}
+                id={slot.q != null ? `q-${slot.q}` : undefined}
               >
-                <div className="slot-badge">{slot.label}</div>
+                <button type="button" className="slot-badge" disabled={!selectedImgId}>
+                  {slot.label}
+                </button>
                 <div className="slot-dropzone">
                   {occupant ? (
                     <div className="slot-placed-image-wrap">
