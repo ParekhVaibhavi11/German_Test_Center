@@ -17,6 +17,7 @@ export const batchesApi = {
   getBatch: (batchId, options = {}) => request(`/admin/batches/${batchId}`, options),
   createBatch: (payload) => mutate('/admin/batches', 'POST', payload),
   updateBatch: (batchId, payload) => mutate(`/admin/batches/${batchId}`, 'PATCH', payload),
+  deleteBatch: (batchId) => mutate(`/admin/batches/${batchId}`, 'DELETE'),
   updateCourses: (batchId, levels) => mutate(`/admin/batches/${batchId}/courses`, 'PUT', { levels }),
   addSchedule: (batchId, payload) => mutate(`/admin/batches/${batchId}/schedules`, 'POST', payload),
   deleteSchedule: (batchId, scheduleId) =>

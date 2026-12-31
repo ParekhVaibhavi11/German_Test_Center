@@ -68,7 +68,7 @@ Auth, admin, teacher, student, session, attempt, notification and library JSON r
   - `GET /api/admin/courses/levels` — list dynamic course levels from catalog
   - `GET /api/admin/batches` — paginated batches with `search`, `branchId`, `level`, `status`, `summary` (`totalBatches`, `activeBatches`, `uniqueStudents`, `uniqueTeachers`)
   - `GET /api/admin/batches/:id` — full batch details, enabled courses, schedules, members with assigned levels & other batches, and audit activity
-  - `POST /api/admin/batches` / `PATCH /api/admin/batches/:id` — create, edit, or archive/restore batch
+  - `POST /api/admin/batches` / `PATCH /api/admin/batches/:id` / `DELETE /api/admin/batches/:id` — create, edit, archive/restore, or permanently delete a batch (removes assigned student/teacher memberships and cascades schedules/exam sessions while preserving attempt history)
   - `PUT /api/admin/batches/:id/courses` — update enabled course levels
   - `POST /api/admin/batches/:id/schedules` / `DELETE /api/admin/batches/:id/schedules/:scheduleId` — manage schedule slots with conflict detection
   - `POST /api/admin/batches/:id/members` / `POST /api/admin/batches/:id/members/bulk` — single & bulk assignment with branch, capacity, course, and schedule conflict validation

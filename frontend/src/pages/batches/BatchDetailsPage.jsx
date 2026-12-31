@@ -9,6 +9,7 @@ import {
   History,
   Layers,
   Pencil,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { batchesApi } from './api/batchesApi.js';
@@ -17,6 +18,7 @@ import BatchMembersTab from './components/BatchMembersTab.jsx';
 import BatchCoursesTab from './components/BatchCoursesTab.jsx';
 import BatchScheduleTab from './components/BatchScheduleTab.jsx';
 import BatchActivityTab from './components/BatchActivityTab.jsx';
+import Modal from '../../components/common/Modal.jsx';
 
 const TABS = [
   { id: 'students', label: 'Students', icon: Users },
@@ -36,6 +38,9 @@ export default function BatchDetailsPage({ batchId, onBack }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showEdit, setShowEdit] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -160,6 +165,17 @@ export default function BatchDetailsPage({ batchId, onBack }) {
           <button type="button" className="portal-btn-primary" onClick={() => setShowEdit(true)}>
             <Pencil size={14} />
             Edit Batch
+          </button>
+          <button
+            type="button"
+            className="portal-btn-danger"
+            onClick={() => {
+              setDeleteError('');
+              setShowDelete(true);
+            }}
+          >
+            <Trash2 size={14} />
+            Delete Batch
           </button>
         </div>
       </div>
@@ -353,6 +369,59 @@ export default function BatchDetailsPage({ batchId, onBack }) {
           setShowEdit(false);
         }}
       />
+
+      <Modal
+        open={showDelete}
+        portal
+        title="Delete batch?"
+        onClose={deleting ? undefined : () => setShowDelete(false)}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Are you sure you want to permanently delete <strong>{batch.name}</strong>?
+            {(studentsCount > 0 || teachersCount > 0) && (
+              <>
+                {' '}
+                All assigned {studentsCount} student{studentsCount === 1 ? '' : 's'} and{' '}
+                {teachersCount} teacher{teachersCount === 1 ? '' : 's'} will be removed from this
+                batch.
+              </>
+            )}{' '}
+            Schedules and scheduled exam sessions for this batch will also be removed.
+          </p>
+          {deleteError && <div className="portal-alert-error">{deleteError}</div>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button
+              type="button"
+              className="portal-btn-outline"
+              disabled={deleting}
+              onClick={() => setShowDelete(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="portal-btn-danger"
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true);
+                setDeleteError('');
+                try {
+                  await batchesApi.deleteBatch(batch.id);
+                  setShowDelete(false);
+                  onBack?.();
+                } catch (err) {
+                  setDeleteError(err.message || 'Failed to delete batch');
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            >
+              {deleting ? 'Deleting…' : 'Delete batch'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

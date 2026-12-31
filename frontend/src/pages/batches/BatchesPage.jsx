@@ -4,6 +4,7 @@ import {
   Layers,
   Layers3,
   Pencil,
+  Trash2,
   UserCog,
   Users2,
 } from 'lucide-react';
@@ -11,6 +12,7 @@ import { batchesApi } from './api/batchesApi.js';
 import { useBatchesList } from './hooks/useBatchesList.js';
 import BatchFormModal from './components/BatchFormModal.jsx';
 import TeacherAssignmentsModal from './components/TeacherAssignmentsModal.jsx';
+import Modal from '../../components/common/Modal.jsx';
 import {
   DirectorySearch,
   DirectoryTabs,
@@ -43,6 +45,9 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
   const [modalMode, setModalMode] = useState(null); // null | 'create' | 'edit'
   const [editingBatch, setEditingBatch] = useState(null);
   const [assignmentBatch, setAssignmentBatch] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     Promise.all([batchesApi.getBranches(), batchesApi.getCourseLevels()])
@@ -62,6 +67,21 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
     setModalMode(null);
     setEditingBatch(null);
     reload();
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await batchesApi.deleteBatch(deleteTarget.id);
+      setDeleteTarget(null);
+      reload();
+    } catch (err) {
+      setDeleteError(err.message || 'Failed to delete batch');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const totalCount = Number(summary.totalBatches || 0);
@@ -218,6 +238,16 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
                           icon: <UserCog size={15} />,
                           onPick: () => setAssignmentBatch(b),
                         },
+                        {
+                          key: 'delete',
+                          label: 'Delete batch',
+                          icon: <Trash2 size={15} />,
+                          danger: true,
+                          onPick: () => {
+                            setDeleteError('');
+                            setDeleteTarget(b);
+                          },
+                        },
                       ]}
                     />
                   </td>
@@ -285,6 +315,52 @@ export default function BatchesView({ onOpenBatch, onViewStudents, onNavigate })
           onChanged={reload}
         />
       )}
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        portal
+        title="Delete batch?"
+        onClose={deleting ? undefined : () => setDeleteTarget(null)}
+      >
+        {deleteTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+              Are you sure you want to permanently delete{' '}
+              <strong>{deleteTarget.name}</strong>?
+              {(Number(deleteTarget.student_count || 0) > 0 ||
+                Number(deleteTarget.teacher_count || 0) > 0) && (
+                <>
+                  {' '}
+                  All assigned{' '}
+                  {countText(Number(deleteTarget.student_count || 0), 'student')} and{' '}
+                  {countText(Number(deleteTarget.teacher_count || 0), 'teacher')} will be
+                  removed from this batch.
+                </>
+              )}{' '}
+              Schedules and scheduled exam sessions for this batch will also be removed.
+            </p>
+            {deleteError && <div className="portal-alert-error">{deleteError}</div>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="portal-btn-danger"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+              >
+                {deleting ? 'Deleting…' : 'Delete batch'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }

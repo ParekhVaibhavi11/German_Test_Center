@@ -4,6 +4,7 @@ import {
   assignBatchMember,
   bulkAssignBatchMembers,
   createNewBatch,
+  deleteExistingBatch,
   getAllBatches,
   getBatchDetails,
   getBranchesCatalog,
@@ -43,6 +44,11 @@ export const createBatch = asyncHandler(async (req, res) => {
 export const updateBatch = asyncHandler(async (req, res) => {
   const batch = await updateExistingBatch(Number(req.params.id), req.body, req.user?.id);
   return res.json({ batch });
+});
+
+export const deleteBatch = asyncHandler(async (req, res) => {
+  const result = await deleteExistingBatch(Number(req.params.id));
+  return res.json(result);
 });
 
 export const updateCourses = asyncHandler(async (req, res) => {

@@ -5,6 +5,7 @@ import {
   bulkAssignMembers,
   createBatch,
   createSchedule,
+  deleteBatch,
   deleteSchedule,
   getBatch,
   listBatches,
@@ -37,6 +38,7 @@ router.get('/batches', validate(listBatchesQuerySchema), listBatches);
 router.get('/batches/:id', validate(batchIdParamSchema), getBatch);
 router.post('/batches', validate(createBatchSchema), createBatch);
 router.patch('/batches/:id', validate(updateBatchSchema), updateBatch);
+router.delete('/batches/:id', validate(batchIdParamSchema), deleteBatch);
 router.put('/batches/:id/courses', validate(updateCoursesSchema), updateCourses);
 router.post('/batches/:id/schedules', validate(createScheduleSchema), createSchedule);
 router.delete('/batches/:id/schedules/:scheduleId', validate(deleteScheduleSchema), deleteSchedule);

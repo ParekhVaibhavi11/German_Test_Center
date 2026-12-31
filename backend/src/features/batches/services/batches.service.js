@@ -524,3 +524,32 @@ export async function removeBatchMemberById(batchId, userId, reason, actorId) {
 
   return getBatchDetails(batchId);
 }
+
+export async function deleteExistingBatch(batchId) {
+  return withTransaction(async (client) => {
+    const batchRes = await client.query(
+      'SELECT id, name FROM batches WHERE id = $1 FOR UPDATE',
+      [batchId]
+    );
+    if (batchRes.rows.length === 0) throw new NotFoundError('Batch not found');
+    const batch = batchRes.rows[0];
+
+    const removedRes = await client.query(
+      'DELETE FROM batch_members WHERE batch_id = $1 RETURNING member_role',
+      [batchId]
+    );
+    const removedStudents = removedRes.rows.filter((r) => r.member_role === 'student').length;
+    const removedTeachers = removedRes.rows.filter((r) => r.member_role === 'teacher').length;
+
+    await client.query('DELETE FROM batches WHERE id = $1', [batchId]);
+
+    return {
+      deleted: {
+        id: batch.id,
+        name: batch.name,
+        removedStudents,
+        removedTeachers,
+      },
+    };
+  });
+}

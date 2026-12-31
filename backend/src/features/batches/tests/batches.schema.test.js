@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assignMemberSchema,
+  batchIdParamSchema,
   bulkAssignSchema,
   createBatchSchema,
   createScheduleSchema,
@@ -59,4 +60,10 @@ test('assignMemberSchema and bulkAssignSchema validate payloads', () => {
     levels: ['B1'],
   });
   assert.equal(bulk.success, true);
+});
+
+test('batchIdParamSchema validates positive integer batch id', () => {
+  assert.equal(batchIdParamSchema.params.safeParse({ id: '7' }).success, true);
+  assert.equal(batchIdParamSchema.params.safeParse({ id: '0' }).success, false);
+  assert.equal(batchIdParamSchema.params.safeParse({ id: 'abc' }).success, false);
 });

@@ -1,5 +1,10 @@
 # Development Status — BFF German CBT
 
+## Admin Batch Deletion · 2026-12-31
+
+- Added `DELETE /api/admin/batches/:id` (`deleteBatch` / `deleteExistingBatch`) in `backend/src/features/batches/` to remove all assigned student and teacher memberships from `batch_members` and delete the batch inside a transaction (cascading courses, schedules, audit logs, and exam sessions while preserving historical `attempts` via `ON DELETE SET NULL`).
+- Added `batchesApi.deleteBatch` and **Delete batch** actions with confirmation modals (showing assigned student/teacher removal warnings) in `frontend/src/pages/batches/BatchesPage.jsx` (`RowMenu`) and `frontend/src/pages/batches/BatchDetailsPage.jsx`.
+
 ## Remove Teacher User Creation · 2026-12-31
 
 - Removed the **Create user** button and `CreateUserModal` usage from `frontend/src/pages/users/TeacherStudentsPage.jsx`, removed `createStudent` from `frontend/src/pages/users/api/usersApi.js`, and simplified `frontend/src/pages/users/components/CreateUserModal.jsx` to admin-only.
