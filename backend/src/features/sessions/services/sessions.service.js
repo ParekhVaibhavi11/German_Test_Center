@@ -1,8 +1,82 @@
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
+import { logger } from '../../../core/utils/logger.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
 import { resolvePaperDir, updatePackageDurations } from '../../library/services/packageUtils.js';
+import { sendNotification } from '../../notifications/services/notifications.service.js';
 import * as repo from '../repositories/sessions.repository.js';
+
+const NOTIFICATION_TITLE_MAX = 160;
+
+export function buildExamScheduleNotification({
+  event = 'scheduled',
+  batchName,
+  title,
+  startDate,
+  durationMinutes,
+}) {
+  const safeBatch = String(batchName || 'Unknown batch').trim();
+  const safeTitle = String(title || 'Exam').trim();
+  const dateObj = startDate instanceof Date ? startDate : new Date(startDate);
+  const formattedDate = dateObj.toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const formattedTime = dateObj.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+  const prefix =
+    event === 'updated'
+      ? 'Exam Updated'
+      : event === 'cancelled'
+        ? 'Exam Cancelled'
+        : 'Exam Scheduled';
+
+  const rawTitle = `${prefix}: ${safeTitle} (${safeBatch})`;
+  const notifTitle =
+    rawTitle.length > NOTIFICATION_TITLE_MAX
+      ? `${rawTitle.slice(0, NOTIFICATION_TITLE_MAX - 1)}…`
+      : rawTitle;
+
+  let message;
+  if (event === 'updated') {
+    message = `Schedule updated for ${safeTitle} (batch "${safeBatch}"): ${formattedDate} at ${formattedTime} IST (${durationMinutes} min).`;
+  } else if (event === 'cancelled') {
+    message = `${safeTitle} scheduled for batch "${safeBatch}" on ${formattedDate} at ${formattedTime} IST has been cancelled.`;
+  } else {
+    message = `${safeTitle} is scheduled for batch "${safeBatch}" on ${formattedDate} at ${formattedTime} IST (${durationMinutes} min).`;
+  }
+
+  return {
+    title: notifTitle,
+    message,
+    severity: event === 'cancelled' ? 'warning' : 'info',
+  };
+}
+
+async function notifyExamScheduleChange(user, params) {
+  try {
+    const content = buildExamScheduleNotification(params);
+    await sendNotification(user, {
+      ...content,
+      targetRole: 'all',
+      targetRoles: ['admin', 'teacher', 'student'],
+      category: 'exam',
+    });
+  } catch (err) {
+    logger.warn('exam_schedule_notification_failed', {
+      event: params.event,
+      userId: user?.id,
+      error: err?.message,
+    });
+  }
+}
 
 export function assertValidScheduleStart(startDate) {
   if (!(startDate instanceof Date) || Number.isNaN(startDate.getTime())) {
@@ -119,14 +193,23 @@ export async function scheduleExamSession(user, payload) {
   assertValidScheduleStart(startDate);
   const endDate = new Date(startDate.getTime() + payload.durationMinutes * 60 * 1000);
 
+  const sessionTitle = payload.title || paper.name;
   const session = await repo.insertSession({
     batchId: payload.batchId,
     paperId: payload.paperId,
-    title: payload.title || paper.name,
+    title: sessionTitle,
     startTime: startDate.toISOString(),
     endTime: endDate.toISOString(),
     durationMinutes: payload.durationMinutes,
     createdBy: user.id,
+  });
+
+  await notifyExamScheduleChange(user, {
+    event: 'scheduled',
+    batchName: batch.name,
+    title: sessionTitle,
+    startDate,
+    durationMinutes: payload.durationMinutes,
   });
 
   return { session };
@@ -145,7 +228,19 @@ export async function cancelExamSession(user, sessionId) {
     }
   }
 
-  const session = await repo.cancelSessionById(sessionId);
+  const [session, batch] = await Promise.all([
+    repo.cancelSessionById(sessionId),
+    repo.findBatchById(existing.batch_id),
+  ]);
+
+  await notifyExamScheduleChange(user, {
+    event: 'cancelled',
+    batchName: batch?.name || `Batch #${existing.batch_id}`,
+    title: existing.title || 'Exam',
+    startDate: existing.start_time,
+    durationMinutes: existing.duration_minutes,
+  });
+
   return { session };
 }
 
@@ -180,11 +275,23 @@ export async function updateExamSession(user, sessionId, payload) {
   }
   const endDate = new Date(startDate.getTime() + payload.durationMinutes * 60 * 1000);
 
-  const session = await repo.updateSessionById(sessionId, {
-    paperId: targetPaperId,
-    title: payload.title !== undefined ? payload.title || paper.name : existing.title,
-    startTime: startDate.toISOString(),
-    endTime: endDate.toISOString(),
+  const updatedTitle = payload.title !== undefined ? payload.title || paper.name : existing.title;
+  const [session, batch] = await Promise.all([
+    repo.updateSessionById(sessionId, {
+      paperId: targetPaperId,
+      title: updatedTitle,
+      startTime: startDate.toISOString(),
+      endTime: endDate.toISOString(),
+      durationMinutes: payload.durationMinutes,
+    }),
+    repo.findBatchById(existing.batch_id),
+  ]);
+
+  await notifyExamScheduleChange(user, {
+    event: 'updated',
+    batchName: batch?.name || `Batch #${existing.batch_id}`,
+    title: updatedTitle || paper.name,
+    startDate,
     durationMinutes: payload.durationMinutes,
   });
 

@@ -1,5 +1,10 @@
 # Development Status — BFF German CBT
 
+## Exam Schedule & Update Notifications · 2026-12-31
+
+- Updated `scheduleExamSession`, `updateExamSession`, and `cancelExamSession` in `backend/src/features/sessions/services/sessions.service.js` to broadcast a notification (`targetRole: 'all'`, `targetRoles: ['admin', 'teacher', 'student']`, `category: 'exam'`) via `sendNotification` whenever an exam is scheduled, updated, or cancelled by a teacher or admin.
+- Added `buildExamScheduleNotification` formatting the test title, batch name, `Asia/Kolkata` date and time, and duration; added unit tests in `backend/src/features/sessions/tests/sessions.schema.test.js`.
+
 ## Admin Batch Deletion · 2026-12-31
 
 - Added `DELETE /api/admin/batches/:id` (`deleteBatch` / `deleteExistingBatch`) in `backend/src/features/batches/` to remove all assigned student and teacher memberships from `batch_members` and delete the batch inside a transaction (cascading courses, schedules, audit logs, and exam sessions while preserving historical `attempts` via `ON DELETE SET NULL`).

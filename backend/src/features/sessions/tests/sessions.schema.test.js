@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSessionSchema, listSessionsQuerySchema } from '../validators/sessions.schema.js';
-import { assertValidScheduleStart } from '../services/sessions.service.js';
+import {
+  assertValidScheduleStart,
+  buildExamScheduleNotification,
+} from '../services/sessions.service.js';
 
 test('createSessionSchema accepts valid payload', () => {
   const result = createSessionSchema.safeParse({
@@ -91,4 +94,42 @@ test('assertValidScheduleStart allows immediate scheduling without 5-minute buff
   assert.throws(() => assertValidScheduleStart(new Date(Date.now() - 2 * 60 * 1000)), {
     message: 'Start time cannot be in the past',
   });
+});
+
+test('buildExamScheduleNotification formats date, IST time, and batch for scheduled, updated, and cancelled events', () => {
+  const startDate = new Date('2026-12-31T09:00:00.000Z'); // 14:30 IST (02:30 pm)
+  const scheduled = buildExamScheduleNotification({
+    event: 'scheduled',
+    batchName: 'German A1 Evening Batch',
+    title: 'A1 Regular 1',
+    startDate,
+    durationMinutes: 60,
+  });
+  assert.match(scheduled.title, /Exam Scheduled: A1 Regular 1 \(German A1 Evening Batch\)/);
+  assert.match(scheduled.message, /German A1 Evening Batch/);
+  assert.match(scheduled.message, /31 Dec 2026/);
+  assert.match(scheduled.message, /02:30\s?pm IST/i);
+  assert.equal(scheduled.severity, 'info');
+
+  const updated = buildExamScheduleNotification({
+    event: 'updated',
+    batchName: 'German A1 Evening Batch',
+    title: 'A1 Regular 1',
+    startDate,
+    durationMinutes: 75,
+  });
+  assert.match(updated.title, /Exam Updated:/);
+  assert.match(updated.message, /Schedule updated/);
+  assert.match(updated.message, /75 min/);
+
+  const cancelled = buildExamScheduleNotification({
+    event: 'cancelled',
+    batchName: 'German A1 Evening Batch',
+    title: 'A1 Regular 1',
+    startDate,
+    durationMinutes: 60,
+  });
+  assert.match(cancelled.title, /Exam Cancelled:/);
+  assert.match(cancelled.message, /cancelled/);
+  assert.equal(cancelled.severity, 'warning');
 });
