@@ -154,9 +154,10 @@ export async function findBatchById(batchId) {
 
 export async function findPaperById(paperId) {
   const { rows } = await pool.query(
-    `SELECT id, name, level, status
-     FROM test_papers
-     WHERE id = $1`,
+    `SELECT tp.id, tp.name, tp.level, tp.status, tc.slug AS category_slug
+     FROM test_papers tp
+     LEFT JOIN test_categories tc ON tc.id = tp.category_id
+     WHERE tp.id = $1`,
     [paperId]
   );
   return rows[0] || null;

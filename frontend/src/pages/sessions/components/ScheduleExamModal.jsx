@@ -1,12 +1,17 @@
 import * as libraryApi from '../../library/api/libraryApi.js';
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Upload } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import Modal from '../../../components/common/Modal.jsx';
 import { createExamSession, fetchLibraryPapers, updateExamSession } from '../api/sessionsApi.js';
 import ModuleDurationsEditor, {
-  extractDurationsFromFiles,
   sumDurations,
 } from '../../library/components/ModuleDurationsEditor.jsx';
+
+const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet']);
+
+function isSchedulablePaper(paper) {
+  return paper?.status === 'published' && !WORKSHEET_SLUGS.has(paper?.category_slug);
+}
 
 function toLocalDateTimeInput(value) {
   if (!value) return '';
@@ -27,18 +32,13 @@ export default function ScheduleExamModal({
   const [selectedBatchId, setSelectedBatchId] = useState(batch?.id ? String(batch.id) : String(batches[0]?.id || ''));
   const activeBatch = batch || batches.find((b) => String(b.id) === String(selectedBatchId)) || null;
 
-  const [source, setSource] = useState('existing'); // 'existing' | 'upload'
   const [papers, setPapers] = useState([]);
   const [paperId, setPaperId] = useState(initialSession?.paper_id || '');
   const [title, setTitle] = useState(initialSession?.title || '');
-  const [startTime, setStartTime] = useState(toLocalDateTimeInput(initialSession?.start_time));
+  const [startTime, setStartTime] = useState(
+    toLocalDateTimeInput(initialSession?.start_time ?? new Date())
+  );
   const [durationMinutes, setDurationMinutes] = useState(initialSession?.duration_minutes || 60);
-
-  // Upload fields for new ZIP / folder
-  const [uploadId, setUploadId] = useState('');
-  const [uploadName, setUploadName] = useState('');
-  const [uploadLevel, setUploadLevel] = useState(activeBatch?.level || 'A1');
-  const [uploadFiles, setUploadFiles] = useState([]);
 
   const [moduleDurations, setModuleDurations] = useState({});
   const [detectedModules, setDetectedModules] = useState([]);
@@ -49,7 +49,7 @@ export default function ScheduleExamModal({
   useEffect(() => {
     fetchLibraryPapers()
       .then((res) => {
-        const list = res.papers || [];
+        const list = (res.papers || []).filter(isSchedulablePaper);
         setPapers(list);
         if (!initialSession?.paper_id && list.length > 0) setPaperId(list[0].id);
       })
@@ -59,7 +59,7 @@ export default function ScheduleExamModal({
   }, [initialSession?.paper_id]);
 
   useEffect(() => {
-    if (source !== 'existing' || !paperId) return;
+    if (!paperId) return;
     let active = true;
     libraryApi.fetchPaperDetails(paperId)
       .then((res) => {
@@ -81,28 +81,7 @@ export default function ScheduleExamModal({
     return () => {
       active = false;
     };
-  }, [source, paperId]);
-
-  const handleFolderPick = async (e) => {
-    const files = Array.from(e.target.files || []);
-    setUploadFiles(files);
-    if (files.length > 0 && files[0].webkitRelativePath) {
-      const folderName = files[0].webkitRelativePath.split('/')[0];
-      const cleanId = folderName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
-      setUploadId(cleanId);
-      setUploadName((prev) => prev || folderName);
-    }
-    if (files.length > 0) {
-      const extracted = await extractDurationsFromFiles(files);
-      setModuleDurations(extracted.durations || {});
-      setDetectedModules(extracted.modules || []);
-      const total = sumDurations(extracted.durations, extracted.modules);
-      if (total > 0) setDurationMinutes(total);
-    } else {
-      setModuleDurations({});
-      setDetectedModules([]);
-    }
-  };
+  }, [paperId]);
 
   const handleDurationsChange = (nextDurations) => {
     setModuleDurations(nextDurations);
@@ -133,29 +112,7 @@ export default function ScheduleExamModal({
 
     setSubmitting(true);
     try {
-      let targetPaperId = paperId;
-
-      if (source === 'upload') {
-        if (uploadFiles.length === 0) {
-          throw new Error('Please choose a test folder to upload.');
-        }
-        if (!uploadId.trim() || !uploadName.trim()) {
-          throw new Error('Package ID and name are required for upload.');
-        }
-        const formData = new FormData();
-        formData.append('id', uploadId.trim());
-        formData.append('name', uploadName.trim());
-        formData.append('level', uploadLevel);
-        if (Object.keys(moduleDurations).length > 0) {
-          formData.append('durations', JSON.stringify(moduleDurations));
-        }
-        for (const file of uploadFiles) {
-          const rel = (file.webkitRelativePath || file.name).replace(/\//g, '___');
-          formData.append('files', file, rel);
-        }
-        const uploaded = await libraryApi.uploadTestPackage(formData);
-        targetPaperId = uploaded?.paper?.id || uploadId.trim();
-      }
+      const targetPaperId = paperId;
 
       if (!targetPaperId) {
         throw new Error('Please select a test paper.');
@@ -212,12 +169,7 @@ export default function ScheduleExamModal({
             <select
               className="portal-select"
               value={selectedBatchId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSelectedBatchId(nextId);
-                const found = batches.find((b) => String(b.id) === String(nextId));
-                if (found?.level) setUploadLevel(found.level);
-              }}
+              onChange={(e) => setSelectedBatchId(e.target.value)}
               required
             >
               <option value="">Choose a batch...</option>
@@ -230,90 +182,24 @@ export default function ScheduleExamModal({
           </label>
         )}
 
-        <div className="portal-tabs" style={{ marginBottom: 4 }}>
-          <button
-            type="button"
-            className={`portal-tab ${source === 'existing' ? 'active' : ''}`}
-            onClick={() => setSource('existing')}
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600 }}>
+          Test paper
+          <select
+            className="portal-select"
+            value={paperId}
+            onChange={(e) => setPaperId(e.target.value)}
+            required
           >
-            Select uploaded test
-          </button>
-          <button
-            type="button"
-            className={`portal-tab ${source === 'upload' ? 'active' : ''}`}
-            onClick={() => setSource('upload')}
-          >
-            <Upload size={14} />
-            Upload new package
-          </button>
-        </div>
-
-        {source === 'existing' ? (
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600 }}>
-            Test paper
-            <select
-              className="portal-select"
-              value={paperId}
-              onChange={(e) => setPaperId(e.target.value)}
-              required
-            >
-              <option value="">Choose a test paper...</option>
-              {papers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.level}) — {p.status}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem', fontWeight: 600 }}>
-              Test folder
-              <input
-                type="file"
-                webkitdirectory="true"
-                directory="true"
-                multiple
-                onChange={handleFolderPick}
-              />
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 96px', gap: 10 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', fontWeight: 600, minWidth: 0 }}>
-                Package ID
-                <input
-                  className="portal-input"
-                  value={uploadId}
-                  onChange={(e) => setUploadId(e.target.value)}
-                  placeholder="a1-mock-01"
-                  required
-                />
-              </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', fontWeight: 600, minWidth: 0 }}>
-                Paper name
-                <input
-                  className="portal-input"
-                  value={uploadName}
-                  onChange={(e) => setUploadName(e.target.value)}
-                  placeholder="A1 Mock Test 1"
-                  required
-                />
-              </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', fontWeight: 600, minWidth: 0 }}>
-                Level
-                <select
-                  className="portal-select"
-                  style={{ width: '100%', boxSizing: 'border-box' }}
-                  value={uploadLevel}
-                  onChange={(e) => setUploadLevel(e.target.value)}
-                >
-                  <option value="A1">A1</option>
-                  <option value="A2">A2</option>
-                  <option value="B1">B1</option>
-                </select>
-              </label>
-            </div>
-          </div>
-        )}
+            <option value="">
+              {papers.length === 0 ? 'No published exam papers available' : 'Choose a test paper...'}
+            </option>
+            {papers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.level}){p.category_name ? ` — ${p.category_name}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <ModuleDurationsEditor
           durations={moduleDurations}

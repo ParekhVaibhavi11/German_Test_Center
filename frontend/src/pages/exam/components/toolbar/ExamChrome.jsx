@@ -178,7 +178,7 @@ export function ExamFooter({ children, isPreview, onNext, onSubmit, writing }) {
       <div className="footer-actions">
         {onNext ? (
           <button type="button" key="next" className="primary-button" onClick={onNext}>
-            Next part <ArrowRight size={18} />
+            {writing ? 'Next task' : 'Next part'} <ArrowRight size={18} />
           </button>
         ) : (
           !isPreview && (

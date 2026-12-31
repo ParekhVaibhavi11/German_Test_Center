@@ -10,7 +10,7 @@ after(() => rm(root, { recursive: true, force: true }));
 const { pool } = await import('../../../core/config/db.js');
 const service = await import('../services/library.service.js');
 const student = { id: 7, role: 'student' };
-const paper = { id: 'sample', name: 'Fixture', status: 'published', level: 'A2' };
+const paper = { id: 'sample', name: 'Fixture', status: 'published', level: 'A2', category_slug: 'worksheet' };
 const config = { durations: { reading: 17 } };
 for (const [file, data] of Object.entries({
   'config.json': config,
@@ -43,6 +43,7 @@ test('individual A2 takes precedence and student filters include publication, ca
   const result = await service.listLibrary(student, { categoryId: '8', q: ' Demo ', status: 'draft' });
   assert.deepEqual(result, { allowedLevels: ['A2'], counts, papers: [{ ...paper, modules: ['reading', 'writing'] }] });
   assert.match(calls[1].sql, /tp.status = 'published'/);
+  assert.match(calls[1].sql, /tc\.slug IN \('worksheet', 'b1-worksheet'\)/);
   assert.deepEqual(calls[1].params, [['A2'], 8, '%demo%']);
 });
 
@@ -58,6 +59,14 @@ test('no levels returns empty lists without counts', async t => {
   queries(t, [], [], [], []);
   assert.deepEqual(await service.listLibrary(student, {}), { papers: [], allowedLevels: [] });
   assert.deepEqual(await service.listLibraryCategories(student, {}), { categories: [], allowedLevels: [] });
+});
+
+test('staff type filter matches test_categories name across levels', async t => {
+  const calls = queries(t, [paper], [{}]);
+  const result = await service.listLibrary({ role: 'teacher' }, { type: 'Worksheet' });
+  assert.match(calls[0].sql, /tc\.name = \$1/);
+  assert.deepEqual(calls[0].params, ['Worksheet']);
+  assert.equal(result.papers.length, 1);
 });
 
 test('staff status filters, validated modules and missing package fallback', async t => {
@@ -79,6 +88,19 @@ test('published candidate bundle excludes corrections and writing answers', asyn
 test('published paper outside the individual course still requires assignment', async t => {
   queries(t, [paper], [{ course_level: 'B1' }], []);
   await assert.rejects(service.getPaperBundle(student, paper.id), { statusCode: 403 });
+});
+
+test('non-worksheet published paper is rejected in practice mode and allowed only via assignment', async t => {
+  const fullPaper = { ...paper, category_slug: 'full-test' };
+  queries(t, [fullPaper], [{ course_level: 'A2' }]);
+  await assert.rejects(service.accessiblePaper(student, fullPaper.id, true), { statusCode: 403 });
+
+  queries(t, [fullPaper], [{ course_level: 'A2' }], []);
+  await assert.rejects(service.accessiblePaper(student, fullPaper.id, false), { statusCode: 403 });
+
+  queries(t, [fullPaper], [{ course_level: 'A2' }], [{}]);
+  const allowed = await service.accessiblePaper(student, fullPaper.id, false);
+  assert.equal(allowed.id, fullPaper.id);
 });
 
 for (const state of ['assigned', 'cancelled', 'inactive', 'nonmember']) {
@@ -145,7 +167,7 @@ test('saveCorrection validates answers, preserves original marks, and blocks wri
   );
 
   t.mock.method(pool, 'query', async (sql, params) => {
-    if (/FROM test_papers WHERE id/i.test(sql)) return { rows: [corrPaper] };
+    if (/FROM test_papers\b/i.test(sql)) return { rows: [corrPaper] };
     if (/FROM question_corrections WHERE test_id/i.test(sql)) return { rows: [] };
     if (/INSERT INTO question_corrections/i.test(sql)) {
       return {
@@ -218,7 +240,7 @@ test('removeCorrection restores original answer and guards against ordering conf
       deleted = true;
       return { rows: [] };
     }
-    if (/FROM test_papers WHERE id/i.test(sql)) return { rows: [orderPaper] };
+    if (/FROM test_papers\b/i.test(sql)) return { rows: [orderPaper] };
     if (/^SELECT.*FROM question_corrections WHERE test_id/i.test(sql)) {
       return {
         rows: swapped

@@ -7,6 +7,19 @@ import { sendNotification } from '../../notifications/services/notifications.ser
 import * as repo from '../repositories/sessions.repository.js';
 
 const NOTIFICATION_TITLE_MAX = 160;
+const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet']);
+
+export function assertSchedulablePaper(paper) {
+  if (!paper) {
+    throw new NotFoundError('Selected test paper not found');
+  }
+  if (paper.status !== 'published') {
+    throw new BadRequestError('Only published test papers can be scheduled for an exam');
+  }
+  if (WORKSHEET_SLUGS.has(paper.category_slug)) {
+    throw new BadRequestError('Worksheets cannot be scheduled for an exam');
+  }
+}
 
 export function buildExamScheduleNotification({
   event = 'scheduled',
@@ -180,9 +193,7 @@ export async function scheduleExamSession(user, payload) {
   }
 
   const paper = await repo.findPaperById(payload.paperId);
-  if (!paper) {
-    throw new NotFoundError('Selected test paper not found');
-  }
+  assertSchedulablePaper(paper);
 
   if (payload.moduleDurations && Object.keys(payload.moduleDurations).length > 0) {
     const dirPath = await resolvePaperDir(paper.id, paper.name || '');
@@ -259,9 +270,7 @@ export async function updateExamSession(user, sessionId, payload) {
 
   const targetPaperId = payload.paperId || existing.paper_id;
   const paper = await repo.findPaperById(targetPaperId);
-  if (!paper) {
-    throw new NotFoundError('Selected test paper not found');
-  }
+  assertSchedulablePaper(paper);
 
   if (payload.moduleDurations && Object.keys(payload.moduleDurations).length > 0) {
     const dirPath = await resolvePaperDir(paper.id, paper.name || '');

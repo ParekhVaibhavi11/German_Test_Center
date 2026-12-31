@@ -1,5 +1,23 @@
 # Development Status — BFF German CBT
 
+## Non-Worksheet Practice History Cleanup · 2026-12-31
+
+- Added `backend/scripts/db/cleanupNonWorksheetPracticeHistory.js` (with `--dry-run` support) to delete `mode = 'practice'` `attempts` for non-worksheet papers (`Full Test` and `Unit Test`) inside a transaction (`ON DELETE CASCADE` to `attempt_papers`, `attempt_revisions`, and warning logs) while preserving all `Worksheet` practice attempts and all `mode = 'exam'` attempts.
+- Executed against PostgreSQL: removed `26` practice attempts (`13` Full Test, `13` Unit Test across `2` students), leaving `0` non-worksheet practice attempts.
+
+## Writing Footer Navigation & Default Exam Start Time · 2026-12-31
+
+- Updated `WritingExam.jsx`, `ExamChrome.jsx` (`ExamFooter`), and `WritingWorkspace.jsx` (`WritingNavigation`) so **Next task →** is rendered as the primary right-side footer button on earlier Writing tasks and converts to **Submit writing** on the final task, removing the duplicate left-side `Next task` button.
+- Updated `ScheduleExamModal.jsx` to default `startTime` to the current local date and time (`new Date()`) when scheduling a new exam while preserving `initialSession.start_time` when editing.
+
+## Worksheets-Only Practice, Categories UI Removal & Exam Scheduling Guards · 2026-12-31
+
+- Restricted student library listing (`backend/src/features/library/repositories/library.repository.js`) and practice access (`accessiblePaper` in `library.service.js`) to `published` worksheets (`tc.slug IN ('worksheet', 'b1-worksheet')`), keeping full tests and unit tests accessible only via scheduled exam assignments.
+- Added `assertSchedulablePaper` in `backend/src/features/sessions/services/sessions.service.js` (backed by `findPaperById` in `sessions.repository.js` joining `test_categories`) to reject `draft`, `archived`, and `worksheet` papers when scheduling or updating exam sessions.
+- Removed the **Categories** admin page and navigation entry (`adminNavigation.js`, `AdminPortal.jsx`, deleted `CategoriesPage.jsx` and `categoriesApi.js`, unmounted `/api/admin/categories` from `admin.routes.js`), and relabeled the 3 fixed test types (`Full Test`, `Unit Test`, `Worksheet`) as **Test Type** / **Type** in `LibraryPage.jsx`, `PapersTable.jsx`, and `PaperDetails.jsx`.
+- Simplified `frontend/src/pages/practice/PracticePage.jsx` and `PaperCard.jsx` to display published worksheets directly without category filters or category grouping, and updated `ScheduleExamModal.jsx` to remove the **Upload new package** tab and filter selectable papers to `published` non-worksheets.
+- Updated the **Type** filter in `LibraryPage.jsx`, `useLibraryList.js`, and `library.repository.js` (`type` param) to display and filter by **Full Test**, **Unit Test**, and **Worksheet** directly without per-level prefixes.
+
 ## Exam Schedule & Update Notifications · 2026-12-31
 
 - Updated `scheduleExamSession`, `updateExamSession`, and `cancelExamSession` in `backend/src/features/sessions/services/sessions.service.js` to broadcast a notification (`targetRole: 'all'`, `targetRoles: ['admin', 'teacher', 'student']`, `category: 'exam'`) via `sendNotification` whenever an exam is scheduled, updated, or cancelled by a teacher or admin.

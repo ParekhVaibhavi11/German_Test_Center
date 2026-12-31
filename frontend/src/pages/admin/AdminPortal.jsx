@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import UsersView from '../users/UsersPage.jsx';
 import BatchesView from '../batches/BatchesPage.jsx';
 import BatchDetailsPage from '../batches/BatchDetailsPage.jsx';
-import CategoriesView from './CategoriesPage.jsx';
 import TestLibraryView from '../library/LibraryPage.jsx';
 import ExamSessionsView from '../sessions/ExamSessionsPage.jsx';
 import ResultsOverviewView from '../exam-results/ExamResultsPage.jsx';
@@ -59,7 +58,6 @@ export default function AdminPortal({
       ) : null}
       {section === 'sessions' && <ExamSessionsView key={`sessions-${refreshKey}`} />}
       {section === 'library' && <TestLibraryView key={`library-${refreshKey}`} canDelete />}
-      {section === 'categories' && <CategoriesView key={`categories-${refreshKey}`} />}
       {section === 'results' && <ResultsOverviewView key={`results-${refreshKey}`} role="admin" />}
       {section === 'analysis' && <AnalysisReportView key={`analysis-${refreshKey}`} role="admin" focus={performanceFocus} />}
       {section === 'history' && <PracticeHistoryView key={`history-${refreshKey}`} role="admin" />}
@@ -78,7 +76,6 @@ export default function AdminPortal({
         'batches',
         'sessions',
         'library',
-        'categories',
         'results',
         'analysis',
         'history',

@@ -41,7 +41,7 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
             ...(debouncedSearch ? { search: debouncedSearch } : {}),
             ...(tab !== 'all' ? { status: tab } : {}),
             ...(levelFilter ? { level: levelFilter } : {}),
-            ...(categoryFilter ? { categoryId: categoryFilter } : {}),
+            ...(categoryFilter ? { type: categoryFilter } : {}),
             page,
             limit: pageSize,
           },

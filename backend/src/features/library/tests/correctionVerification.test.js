@@ -102,7 +102,7 @@ test('corrections across all A1/A2 objective types preserve marks, update future
       dbRows.delete(`${params[1]}:${params[2]}`);
       return { rows: [] };
     }
-    if (/FROM test_papers WHERE id/i.test(sql)) return { rows: [paper] };
+    if (/FROM test_papers\b/i.test(sql)) return { rows: [paper] };
     if (/^SELECT.*FROM question_corrections/i.test(sql)) {
       return { rows: [...dbRows.values()] };
     }

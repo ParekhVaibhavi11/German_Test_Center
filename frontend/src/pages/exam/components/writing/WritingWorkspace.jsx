@@ -154,11 +154,6 @@ export function WritingNavigation({ test, active, setActive }) {
           Previous task
         </button>
       )}
-      {active + 1 < test.tasks.length && (
-        <button type="button" onClick={() => setActive(active + 1)}>
-          Next task
-        </button>
-      )}
     </span>
   );
 }

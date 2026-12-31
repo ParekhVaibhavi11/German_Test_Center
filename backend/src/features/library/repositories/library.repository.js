@@ -46,13 +46,14 @@ export async function listCategories(allowedLevels, level) {
 
 export async function listPapers(
   allowedLevels,
-  { status, level, categoryId, q, search, page = 1, limit = 25, isPaged = false }
+  { status, level, categoryId, type, q, search, page = 1, limit = 25, isPaged = false }
 ) {
   const conditions = [];
   const params = [];
 
   if (allowedLevels) {
     conditions.push(`tp.status = 'published'`);
+    conditions.push(`tc.slug IN ('worksheet', 'b1-worksheet')`);
     params.push(allowedLevels);
     conditions.push(`tp.level = ANY($${params.length}::text[])`);
   } else if (status && ['draft', 'published', 'archived'].includes(status)) {
@@ -68,6 +69,11 @@ export async function listPapers(
   if (categoryId) {
     params.push(Number(categoryId));
     conditions.push(`tp.category_id = $${params.length}`);
+  }
+
+  if (type && ['Full Test', 'Unit Test', 'Worksheet'].includes(type)) {
+    params.push(type);
+    conditions.push(`tc.name = $${params.length}`);
   }
 
   const term = String(search ?? q ?? '').trim();
@@ -89,7 +95,10 @@ export async function listPapers(
 
   if (isPaged) {
     const countRes = await pool.query(
-      `SELECT COUNT(*)::int AS total FROM test_papers tp ${whereClause}`,
+      `SELECT COUNT(*)::int AS total
+       FROM test_papers tp
+       LEFT JOIN test_categories tc ON tc.id = tp.category_id
+       ${whereClause}`,
       params
     );
     total = countRes.rows[0]?.total || 0;
@@ -149,7 +158,10 @@ export async function getCorrections(id) {
 
 export async function getPaper(id) {
   const { rows } = await pool.query(
-    'SELECT id, name, level, status FROM test_papers WHERE id = $1',
+    `SELECT tp.id, tp.name, tp.level, tp.status, tc.slug AS category_slug
+     FROM test_papers tp
+     LEFT JOIN test_categories tc ON tc.id = tp.category_id
+     WHERE tp.id = $1`,
     [id]
   );
   return rows[0];

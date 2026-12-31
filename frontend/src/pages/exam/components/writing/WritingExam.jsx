@@ -141,6 +141,7 @@ export function WritingExam({
       <ExamFooter
         writing
         isPreview={isPreview}
+        onNext={active + 1 < test.tasks.length ? () => setActive(active + 1) : null}
         onSubmit={submitExam}
       >
         <WritingNavigation test={test} active={active} setActive={setActive} />

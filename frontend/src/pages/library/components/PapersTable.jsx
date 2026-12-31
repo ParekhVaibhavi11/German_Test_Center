@@ -104,7 +104,7 @@ export default function LibraryPapersTable({
               />
             </th>
             <th scope="col">Paper</th>
-            <th scope="col">Category</th>
+            <th scope="col">Type</th>
             <th scope="col">Status</th>
             <th scope="col">Checks</th>
             <th scope="col">Audio</th>
@@ -146,7 +146,7 @@ export default function LibraryPapersTable({
                     </span>
                   </div>
                 </td>
-                <td className="ud-cell-batch">{paper.category_name || 'Uncategorized'}</td>
+                <td className="ud-cell-batch">{paper.category_name || 'Unassigned'}</td>
                 <td className="ud-cell-status">
                   <span className={`ud-status lib-is-${paper.status}`}>
                     {paper.status

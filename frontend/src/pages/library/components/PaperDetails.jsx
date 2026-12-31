@@ -38,7 +38,7 @@ export default function LibraryDetailsDialog({ paper, onClose }) {
         ['Name', details.name],
         ['Package ID', details.id],
         ['Level', details.level || 'Unavailable'],
-        ['Category', details.category_name || 'Uncategorized'],
+        ['Type', details.category_name || 'Unassigned'],
         ['Status', details.status || 'Unavailable'],
         ['Created', dateLabel(details.created_at, true)],
         ['Updated', dateLabel(details.updated_at, true)],

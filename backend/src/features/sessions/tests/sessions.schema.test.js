@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSessionSchema, listSessionsQuerySchema } from '../validators/sessions.schema.js';
 import {
+  assertSchedulablePaper,
   assertValidScheduleStart,
   buildExamScheduleNotification,
 } from '../services/sessions.service.js';
@@ -85,6 +86,32 @@ test('createSessionSchema accepts partial moduleDurations and rejects invalid ke
       moduleDurations: { listening: 0 },
     }).success,
     false
+  );
+});
+
+test('assertSchedulablePaper allows published non-worksheets and rejects drafts, archived, and worksheets', () => {
+  assert.doesNotThrow(() =>
+    assertSchedulablePaper({ id: 'a1-full-test-1', status: 'published', category_slug: 'full-test' })
+  );
+  assert.doesNotThrow(() =>
+    assertSchedulablePaper({ id: 'a2-unit-1', status: 'published', category_slug: 'unit-test' })
+  );
+  assert.throws(() => assertSchedulablePaper(null), { statusCode: 404 });
+  assert.throws(
+    () => assertSchedulablePaper({ id: 'a1-draft', status: 'draft', category_slug: 'full-test' }),
+    { statusCode: 400 }
+  );
+  assert.throws(
+    () => assertSchedulablePaper({ id: 'a1-arch', status: 'archived', category_slug: 'unit-test' }),
+    { statusCode: 400 }
+  );
+  assert.throws(
+    () => assertSchedulablePaper({ id: 'a1-ws-1', status: 'published', category_slug: 'worksheet' }),
+    { statusCode: 400 }
+  );
+  assert.throws(
+    () => assertSchedulablePaper({ id: 'b1-ws-1', status: 'published', category_slug: 'b1-worksheet' }),
+    { statusCode: 400 }
   );
 });
 

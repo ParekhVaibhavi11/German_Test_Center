@@ -6,7 +6,6 @@ import {
   Layers,
   CalendarClock,
   BookOpen,
-  FolderTree,
   FileCheck2,
   BarChart3,
   History,
@@ -28,7 +27,6 @@ const NAV_GROUPS = [
     items: [
       { id: 'sessions', label: 'Exam sessions', icon: CalendarClock },
       { id: 'library', label: 'Test library', icon: BookOpen },
-      { id: 'categories', label: 'Categories', icon: FolderTree },
     ],
   },
   {

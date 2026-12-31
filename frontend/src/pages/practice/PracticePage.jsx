@@ -15,35 +15,26 @@ export default function StudentTestLibraryView({
 }) {
   const [selection, setSelection] = useState(null);
   const [papers, setPapers] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [allowedLevels, setAllowedLevels] = useState([]);
   const [level, setLevel] = useState(initialLevel);
-  const [categoryId, setCategoryId] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     setLevel(initialLevel);
-    setCategoryId('');
   }, [initialLevel]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       setError('');
-      const [paperRes, catRes] = await Promise.all([
-        libraryApi.fetchLibrary(),
-        libraryApi.fetchLibraryCategories(),
-      ]);
+      const paperRes = await libraryApi.fetchLibrary();
       const loadedPapers = paperRes.papers || [];
       setPapers(loadedPapers);
-      setCategories(catRes.categories || []);
       const rawLevels = Array.isArray(paperRes.allowedLevels)
         ? paperRes.allowedLevels
-        : Array.isArray(catRes.allowedLevels)
-          ? catRes.allowedLevels
-          : [...new Set(loadedPapers.map((p) => p.level).filter(Boolean))];
+        : [...new Set(loadedPapers.map((p) => p.level).filter(Boolean))];
       const uniqueLevels = [...new Set(rawLevels.filter(Boolean))];
       const orderedLevels = [
         ...['A1', 'A2', 'B1'].filter((l) => uniqueLevels.includes(l)),
@@ -52,13 +43,12 @@ export default function StudentTestLibraryView({
       setAllowedLevels(orderedLevels);
       setLevel((prev) => {
         if (orderedLevels.length > 0 && !orderedLevels.includes(prev)) {
-          setCategoryId('');
           return orderedLevels[0];
         }
         return prev;
       });
     } catch (err) {
-      setError(err.message || 'Failed to load published tests');
+      setError(err.message || 'Failed to load published worksheets');
     } finally {
       setLoading(false);
     }
@@ -73,34 +63,18 @@ export default function StudentTestLibraryView({
   const a1Count = papers.filter((p) => p.level === 'A1').length;
   const a2Count = papers.filter((p) => p.level === 'A2').length;
   const b1Count = papers.filter((p) => p.level === 'B1').length;
-  const levelCategories = categories.filter((c) => c.level === level);
 
   const filtered = papers.filter((p) => {
     if (p.level !== level) return false;
-    if (categoryId && String(p.category_id) !== String(categoryId)) return false;
-    return matchesAnyGermanSearch([p.name, p.id, p.category_name], search);
+    return matchesAnyGermanSearch([p.name, p.id], search);
   });
 
-  // Group filtered papers by category (synced with Admin test_categories)
-  const groupsMap = new Map();
-  filtered.forEach((paper) => {
-    const key = paper.category_id ? String(paper.category_id) : 'uncategorized';
-    const catName =
-      levelCategories.find((c) => String(c.id) === key)?.name ||
-      paper.category_name ||
-      'Uncategorized';
-    if (!groupsMap.has(key)) {
-      groupsMap.set(key, { key, name: catName, items: [] });
-    }
-    groupsMap.get(key).items.push(paper);
-  });
-  const groups = Array.from(groupsMap.values());
   const levelTabs = allowedLevels.map((lvl) => ({
     key: lvl,
     label: lvl,
     count: lvl === 'A1' ? a1Count : lvl === 'A2' ? a2Count : b1Count,
   }));
-  const hasFilters = Boolean(search.trim() || categoryId);
+  const hasFilters = Boolean(search.trim());
 
   return (
     <section className="ud">
@@ -108,8 +82,8 @@ export default function StudentTestLibraryView({
         <div>
           <h2 className="ud-title">Practice Area</h2>
           <p className="ud-sub">
-            Practise a section or complete all available modules · {countText(filtered.length, 'test')}
-            {hasFilters && <> matching the current filters</>}
+            Practise a section or complete all available worksheets · {countText(filtered.length, 'worksheet')}
+            {hasFilters && <> matching the current search</>}
           </p>
         </div>
       </header>
@@ -118,11 +92,8 @@ export default function StudentTestLibraryView({
         <DirectoryTabs
           tabs={levelTabs}
           current={level}
-          onPick={(lvl) => {
-            setLevel(lvl);
-            setCategoryId('');
-          }}
-          ariaLabel="Filter practice tests by level"
+          onPick={(lvl) => setLevel(lvl)}
+          ariaLabel="Filter practice worksheets by level"
         />
       )}
 
@@ -130,34 +101,15 @@ export default function StudentTestLibraryView({
         <DirectorySearch
           value={search}
           onChange={setSearch}
-          placeholder="Search by test name or category…"
+          placeholder="Search by worksheet name…"
         />
-        <label className="ud-filter-label">
-          <span>Category</span>
-          <select
-            className="ud-select"
-            aria-label="Filter by Category"
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-          >
-            <option value="">All Categories</option>
-            {levelCategories.map((cat) => (
-              <option key={cat.id} value={String(cat.id)}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </label>
         {hasFilters && (
           <button
             type="button"
             className="ud-clear"
-            onClick={() => {
-              setSearch('');
-              setCategoryId('');
-            }}
+            onClick={() => setSearch('')}
           >
-            Clear filters
+            Clear search
           </button>
         )}
       </div>
@@ -184,40 +136,28 @@ export default function StudentTestLibraryView({
             access A1, A2, or B1 practice materials.
           </p>
         </div>
-      ) : groups.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="ud-empty">
           <strong>
-            {hasFilters ? `No ${level} tests match those filters` : `No published ${level} tests`}
+            {hasFilters ? `No ${level} worksheets match that search` : `No published ${level} worksheets`}
           </strong>
           <p>
             {hasFilters
-              ? 'Try clearing or adjusting your search and category filter.'
-              : 'Published practice tests for this level will appear here.'}
+              ? 'Try clearing or adjusting your search.'
+              : 'Published practice worksheets for this level will appear here.'}
           </p>
         </div>
       ) : (
-        groups.map((group) => (
-          <div key={group.key} className="practice-category-group">
-            <div className="practice-category-header">
-              <h2 className="practice-category-heading">{group.name}</h2>
-              <span className="practice-category-count">
-                {group.items.length} {group.items.length === 1 ? 'test' : 'tests'}
-              </span>
-            </div>
-
-            <div className="practice-grid">
-              {group.items.map((paper) => (
-                <PaperCard
-                  key={paper.id}
-                  paper={paper}
-                  category={group}
-                  busy={loadingTestId === paper.id}
-                  onStart={(paperId, module) => setSelection({ paper, module })}
-                />
-              ))}
-            </div>
-          </div>
-        ))
+        <div className="practice-grid">
+          {filtered.map((paper) => (
+            <PaperCard
+              key={paper.id}
+              paper={paper}
+              busy={loadingTestId === paper.id}
+              onStart={(paperId, module) => setSelection({ paper, module })}
+            />
+          ))}
+        </div>
       )}
       <Modal
         open={Boolean(selection)}

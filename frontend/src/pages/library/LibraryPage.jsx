@@ -626,18 +626,16 @@ export default function TestLibraryView({ canDelete = false }) {
           </select>
         </label>
         <label className="ud-filter-label">
-          Category
+          Type
           <select
             className="ud-select"
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
           >
-            <option value="">All categories</option>
-            {visibleCategories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.level} — {category.name}
-              </option>
-            ))}
+            <option value="">All types</option>
+            <option value="Full Test">Full Test</option>
+            <option value="Unit Test">Unit Test</option>
+            <option value="Worksheet">Worksheet</option>
           </select>
         </label>
         {(search || levelFilter || categoryFilter) && (
@@ -832,13 +830,13 @@ export default function TestLibraryView({ canDelete = false }) {
             </div>
 
             <div className="auth-field">
-              <label>Category</label>
+              <label>Test Type</label>
               <select
                 className="auth-input"
                 value={uploadForm.categoryId}
                 onChange={(e) => setUploadForm({ ...uploadForm, categoryId: e.target.value })}
               >
-                <option value="">Select category...</option>
+                <option value="">Select type...</option>
                 {categories
                   .filter((c) => c.level === uploadForm.level)
                   .map((c) => (
@@ -946,14 +944,14 @@ export default function TestLibraryView({ canDelete = false }) {
                     </select>
                   </div>
                   <div className="auth-field">
-                    <label>Category</label>
+                    <label>Test Type</label>
                     <select
                       className="portal-select"
                       style={{ width: '100%' }}
                       value={editMeta.categoryId}
                       onChange={(e) => setEditMeta((p) => ({ ...p, categoryId: e.target.value }))}
                     >
-                      <option value="">Uncategorized</option>
+                      <option value="">Unassigned</option>
                       {categories
                         .filter((c) => !editMeta.level || c.level === editMeta.level)
                         .map((c) => (

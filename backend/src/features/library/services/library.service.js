@@ -68,13 +68,25 @@ export async function getModuleQuestions(id, module) {
   }
 }
 
+const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet']);
+
 export async function accessiblePaper(user, id, practice = false) {
   const paper = await repo.getPaper(id);
   if (!paper) throw new NotFoundError('Test paper not found');
   const levels = await allowedLevelsFor(user);
-  if (levels && (paper.status !== 'published' || !levels.includes(paper.level))) {
-    if (practice || !(await repo.hasAssignment(user.id, id))) {
-      throw new ForbiddenError('This test paper is not available for your assigned course');
+  if (levels) {
+    const isWorksheet = WORKSHEET_SLUGS.has(paper.category_slug);
+    const levelAllowed = paper.status === 'published' && levels.includes(paper.level);
+    if (practice) {
+      if (!levelAllowed || !isWorksheet) {
+        throw new ForbiddenError('Only published worksheets are available for practice');
+      }
+      return paper;
+    }
+    if (!levelAllowed || !isWorksheet) {
+      if (!(await repo.hasAssignment(user.id, id))) {
+        throw new ForbiddenError('This test paper is not available for your assigned course');
+      }
     }
   }
   return paper;
