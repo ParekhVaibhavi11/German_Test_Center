@@ -185,6 +185,47 @@ button.lib-checks {
   justify-content: flex-end;
   margin-top: 24px;
 }
+.lib-upload-hint {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+.lib-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lib-upload-form .auth-field {
+  margin-bottom: 0;
+}
+.lib-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.lib-upload-selected {
+  font-size: 0.78rem;
+  color: #047857;
+  margin-top: 4px;
+}
+.lib-upload-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+@media (min-width: 720px) {
+  .portal-modal.lib-upload-modal {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+}
+@media (max-width: 700px) {
+  .lib-upload-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .portal-shell .portal-main:has(> .library-page) {
   padding: 16px 20px 40px;
   overflow-y: auto;

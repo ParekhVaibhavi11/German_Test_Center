@@ -1,5 +1,9 @@
 # Development Status — BFF German CBT
 
+## Upload Package Modal Desktop Layout · 2026-12-31
+
+- Widened the **Upload test package** modal in `frontend/src/pages/library/LibraryPage.jsx` (`maxWidth={720}`, `lib-upload-modal`) with a 2-column `.lib-upload-grid` and compact spacing in `LibraryPage.css`, removing vertical scrolling on desktop (`>= 720px`) while retaining scrollability on smaller viewports.
+
 ## Test Library Audio Duration & Backfill · 2026-12-31
 
 - Added pure-Node audio duration measurement (`backend/src/features/library/services/audioDuration.js`) that sums `.mp3` and `.wav` durations referenced in `config.json` and `listening/questions.json` (`0` for non-listening packages).

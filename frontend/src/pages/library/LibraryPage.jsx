@@ -763,36 +763,37 @@ export default function TestLibraryView({ canDelete = false }) {
         open={showUpload}
         onClose={() => setShowUpload(false)}
         title="Upload test package"
-        maxWidth={540}
+        maxWidth={720}
+        className="lib-upload-modal"
       >
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
+        <p className="lib-upload-hint">
           Choose one package folder containing <code>config.json</code> and module folders (
           <code>listening/</code>, <code>reading/</code>, <code>writing/</code>). The folder name
           becomes the paper&apos;s permanent ID.
         </p>
-        <form onSubmit={handleUploadSubmit}>
-          <div className="auth-field">
-            <label>Package folder</label>
-            <input type="file" webkitdirectory="" multiple onChange={handleFolderSelect} />
-            {uploadFiles.length > 0 && (
-              <div style={{ fontSize: '0.8rem', color: '#047857', marginTop: 6 }}>
-                {uploadFiles.length} files selected (ID: <strong>{uploadForm.id}</strong>)
-              </div>
-            )}
-          </div>
+        <form onSubmit={handleUploadSubmit} className="lib-upload-form">
+          <div className="lib-upload-grid">
+            <div className="auth-field">
+              <label>Package folder</label>
+              <input type="file" webkitdirectory="" multiple onChange={handleFolderSelect} />
+              {uploadFiles.length > 0 && (
+                <div className="lib-upload-selected">
+                  {uploadFiles.length} files selected (ID: <strong>{uploadForm.id}</strong>)
+                </div>
+              )}
+            </div>
 
-          <div className="auth-field">
-            <label>Paper name</label>
-            <input
-              className="auth-input"
-              placeholder="e.g. Unit 14"
-              required
-              value={uploadForm.name}
-              onChange={(e) => setUploadForm({ ...uploadForm, name: e.target.value })}
-            />
-          </div>
+            <div className="auth-field">
+              <label>Paper name</label>
+              <input
+                className="auth-input"
+                placeholder="e.g. Unit 14"
+                required
+                value={uploadForm.name}
+                onChange={(e) => setUploadForm({ ...uploadForm, name: e.target.value })}
+              />
+            </div>
 
-          <div className="auth-grid-2">
             <div className="auth-field">
               <label>Level</label>
               <select
@@ -805,6 +806,7 @@ export default function TestLibraryView({ canDelete = false }) {
                 <option value="B1">B1</option>
               </select>
             </div>
+
             <div className="auth-field">
               <label>Category</label>
               <select
@@ -850,7 +852,7 @@ export default function TestLibraryView({ canDelete = false }) {
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
+          <div className="lib-upload-actions">
             <button
               type="button"
               className="portal-btn-outline"
