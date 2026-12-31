@@ -14,20 +14,15 @@ const EMPTY_FORM = {
   role: 'student',
   courseLevel: 'A1',
   branchId: '',
-  batchId: '',
 };
 
 export default function CreateUserModal({
   isOpen,
-  mode = 'admin',
   branches = EMPTY_LIST,
-  batches = EMPTY_LIST,
   defaultBranchId = '',
-  defaultBatchId = '',
   onClose,
   onSuccess,
 }) {
-  const isTeacher = mode === 'teacher';
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -43,23 +38,20 @@ export default function CreateUserModal({
       ...EMPTY_FORM,
       role: 'student',
       branchId: defaultBranchId || String(branches[0]?.id || ''),
-      batchId: defaultBatchId || String(batches[0]?.id || ''),
     });
-  }, [isOpen, defaultBranchId, defaultBatchId, branches, batches]);
+  }, [isOpen, defaultBranchId, branches]);
 
   useEffect(() => {
     if (!isOpen) return;
     const fallbackBranchId = defaultBranchId || String(branches[0]?.id || '');
-    const fallbackBatchId = defaultBatchId || String(batches[0]?.id || '');
     setForm((prev) => {
       const nextBranchId = prev.branchId || fallbackBranchId;
-      const nextBatchId = prev.batchId || fallbackBatchId;
-      if (nextBranchId === prev.branchId && nextBatchId === prev.batchId) {
+      if (nextBranchId === prev.branchId) {
         return prev;
       }
-      return { ...prev, branchId: nextBranchId, batchId: nextBatchId };
+      return { ...prev, branchId: nextBranchId };
     });
-  }, [isOpen, defaultBranchId, defaultBatchId, branches, batches]);
+  }, [isOpen, defaultBranchId, branches]);
 
   if (!isOpen) return null;
 
@@ -81,9 +73,6 @@ export default function CreateUserModal({
     if (!form.password || form.password.length < 8) {
       errs.password = 'Password must be at least 8 characters.';
     }
-    if (isTeacher && !form.batchId) {
-      errs.batchId = 'Please select an assigned batch.';
-    }
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       return;
@@ -91,30 +80,17 @@ export default function CreateUserModal({
 
     setSubmitting(true);
     try {
-      const payload = isTeacher
-        ? {
-            name: form.name,
-            email: form.email,
-            username: form.username,
-            mobile: form.mobile,
-            qualification: form.qualification,
-            password: form.password,
-            courseLevel: form.courseLevel,
-            batchId: Number(form.batchId),
-          }
-        : {
-            username: form.username,
-            name: form.name,
-            email: form.email,
-            mobile: form.mobile,
-            qualification: form.qualification,
-            password: form.password,
-            role: form.role,
-            courseLevel: form.courseLevel,
-            branchId: form.branchId ? Number(form.branchId) : undefined,
-          };
-
-      await (isTeacher ? usersApi.createStudent : usersApi.createUser)(payload);
+      await usersApi.createUser({
+        username: form.username,
+        name: form.name,
+        email: form.email,
+        mobile: form.mobile,
+        qualification: form.qualification,
+        password: form.password,
+        role: form.role,
+        courseLevel: form.courseLevel,
+        branchId: form.branchId ? Number(form.branchId) : undefined,
+      });
       setErrors({});
       setForm(EMPTY_FORM);
       onSuccess?.();
@@ -130,7 +106,7 @@ export default function CreateUserModal({
     <div className="portal-modal-backdrop" onClick={onClose}>
       <div className="portal-modal cu-modal" onClick={(e) => e.stopPropagation()}>
         <div className="cu-modal-header">
-          <h3 className="cu-modal-title">{isTeacher ? 'Create student' : 'Create user'}</h3>
+          <h3 className="cu-modal-title">Create user</h3>
           <button type="button" className="cu-modal-close" onClick={onClose}>
             Close
           </button>
@@ -164,7 +140,7 @@ export default function CreateUserModal({
                 </div>
               </div>
               <div className="cu-summary-badges">
-                <span className="cu-pill cu-pill--role">{isTeacher ? 'student' : form.role}</span>
+                <span className="cu-pill cu-pill--role">{form.role}</span>
                 <span className="cu-pill cu-pill--status">Approved</span>
               </div>
             </div>
@@ -244,59 +220,33 @@ export default function CreateUserModal({
             <div className="cu-section">
               <div className="cu-section-title">Account &amp; Access</div>
               <div className="cu-grid cu-grid--3">
-                {!isTeacher && (
-                  <>
-                    <div className="cu-field">
-                      <label className="cu-label is-required">Role</label>
-                      <select
-                        className="cu-input"
-                        value={form.role}
-                        onChange={(e) => setForm({ ...form, role: e.target.value })}
-                      >
-                        <option value="student">Student</option>
-                        <option value="teacher">Teacher</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </div>
-                    <div className="cu-field">
-                      <label className="cu-label">Branch</label>
-                      <select
-                        className="cu-input"
-                        value={form.branchId}
-                        onChange={(e) => setForm({ ...form, branchId: e.target.value })}
-                      >
-                        {branches.map((br) => (
-                          <option key={br.id} value={br.id}>
-                            {br.name} ({br.code})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-                {isTeacher && (
-                  <div className="cu-field">
-                    <label className="cu-label is-required">Assigned batch</label>
-                    <select
-                      className="cu-input"
-                      required
-                      value={form.batchId}
-                      onChange={(e) => {
-                        setForm({ ...form, batchId: e.target.value });
-                        setErrors((p) => ({ ...p, batchId: '', _form: '' }));
-                      }}
-                    >
-                      <option value="">Select batch</option>
-                      {batches.map((b) => (
-                        <option key={b.id} value={String(b.id)}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.batchId && <div className="cu-error">{errors.batchId}</div>}
-                  </div>
-                )}
-                {(isTeacher || form.role === 'student') && (
+                <div className="cu-field">
+                  <label className="cu-label is-required">Role</label>
+                  <select
+                    className="cu-input"
+                    value={form.role}
+                    onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  >
+                    <option value="student">Student</option>
+                    <option value="teacher">Teacher</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div className="cu-field">
+                  <label className="cu-label">Branch</label>
+                  <select
+                    className="cu-input"
+                    value={form.branchId}
+                    onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                  >
+                    {branches.map((br) => (
+                      <option key={br.id} value={br.id}>
+                        {br.name} ({br.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {form.role === 'student' && (
                   <div className="cu-field">
                     <label className="cu-label">Student course</label>
                     <select
@@ -348,7 +298,7 @@ export default function CreateUserModal({
               Cancel
             </button>
             <button type="submit" className="cu-btn-submit" disabled={submitting}>
-              {submitting ? 'Creating…' : isTeacher ? 'Create student' : 'Create user'}
+              {submitting ? 'Creating…' : 'Create user'}
             </button>
           </div>
         </form>

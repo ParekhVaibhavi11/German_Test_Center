@@ -1,11 +1,10 @@
 import * as usersApi from './api/usersApi.js';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, FileSpreadsheet, Trash2, TrendingUp, UserCog, UserPlus } from 'lucide-react';
+import { CheckCircle2, FileSpreadsheet, Trash2, TrendingUp, UserCog } from 'lucide-react';
 import { apiRequest } from '../../shared/api/client.js';
 import { isAbortError } from '../../shared/api/errorHandler.js';
 import { useDebouncedSearch } from '../../hooks/useDebounce.js';
 import { DirectorySearch, Pagination, RowMenu, countText } from '../../components/DirectoryUI.jsx';
-import CreateUserModal from './components/CreateUserModal.jsx';
 import ManageTeacherStudentModal from './components/ManageTeacherStudentModal.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import { exportToCsv } from '../../utils/exportCsv.js';
@@ -46,7 +45,6 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
-  const [showCreate, setShowCreate] = useState(false);
   const [managingStudent, setManagingStudent] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [statusSaving, setStatusSaving] = useState(false);
@@ -213,13 +211,6 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
             title="Download Students Directory as Excel CSV"
           >
             <FileSpreadsheet size={16} /> Export to Excel
-          </button>
-          <button
-            type="button"
-            className="ud-create"
-            onClick={() => setShowCreate(true)}
-          >
-            <UserPlus size={16} /> Create user
           </button>
         </div>
       </header>
@@ -439,15 +430,6 @@ export default function TeacherStudentsPage({ initialBatchId = '', onNavigate })
           setPageSize(value);
           setPage(1);
         }}
-      />
-
-      <CreateUserModal
-        isOpen={showCreate}
-        mode="teacher"
-        batches={batches}
-        defaultBatchId={batchId}
-        onClose={() => setShowCreate(false)}
-        onSuccess={() => setReloadToken((n) => n + 1)}
       />
 
       <ManageTeacherStudentModal

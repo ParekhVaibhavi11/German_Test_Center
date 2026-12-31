@@ -48,4 +48,3 @@ export function fetchTeacherBatches(options = {}) {
 }
 
 export const fetchTeacherStudents = (options = {}) => request('/teacher/students', options);
-export const createStudent = payload => mutate('/teacher/students', 'POST', payload);

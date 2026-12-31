@@ -1,5 +1,10 @@
 # Development Status — BFF German CBT
 
+## Remove Teacher User Creation · 2026-12-31
+
+- Removed the **Create user** button and `CreateUserModal` usage from `frontend/src/pages/users/TeacherStudentsPage.jsx`, removed `createStudent` from `frontend/src/pages/users/api/usersApi.js`, and simplified `frontend/src/pages/users/components/CreateUserModal.jsx` to admin-only.
+- Removed `POST /api/teacher/students` (`createTeacherStudent`, `createStudentForTeacher`, `createTeacherStudentSchema`) from `backend/src/features/teacher/`.
+
 ## Create User / Student Modal Input Fix · 2026-12-31
 
 - Fixed `frontend/src/pages/users/components/CreateUserModal.jsx` resetting `form` on every keystroke: replaced inline `[]` default props (`branches`, `batches`) with a stable `EMPTY_LIST` reference and gated full form reset on `isOpen` transitioning from `false` to `true` (`wasOpenRef`), while filling empty `branchId`/`batchId` defaults if options load asynchronously.

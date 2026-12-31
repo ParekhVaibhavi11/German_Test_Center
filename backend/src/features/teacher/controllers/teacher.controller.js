@@ -2,7 +2,6 @@ import { asyncHandler } from '../../../core/utils/asyncHandler.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import { presence } from '../../notifications/services/presence.js';
 import {
-  createStudentForTeacher,
   findBatchesByTeacherId,
   findStudentsByTeacherId,
   updateStudentForTeacher,
@@ -39,18 +38,6 @@ export const listTeacherStudents = asyncHandler(async (req, res) => {
     });
   }
   return res.json({ data: students, students, onlineCount });
-});
-
-export const createTeacherStudent = asyncHandler(async (req, res) => {
-  try {
-    const student = await createStudentForTeacher(req.user.id, req.body);
-    return res.status(201).json({ student, data: student });
-  } catch (err) {
-    if (err.status) {
-      return res.status(err.status).json({ error: err.message });
-    }
-    throw err;
-  }
 });
 
 export const updateTeacherStudent = asyncHandler(async (req, res) => {
