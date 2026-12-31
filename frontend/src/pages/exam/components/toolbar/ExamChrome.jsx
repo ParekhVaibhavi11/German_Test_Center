@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ArrowLeft, ArrowRight, Check, Clock, RotateCcw, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock, Send } from 'lucide-react';
 import { BRAND_LOGO, MODULE_META } from '../../../../config.js';
 import ThemeToggle from '../../../../components/ThemeToggle.jsx';
 import { formatTime } from '../../../../utils/time.js';
@@ -171,16 +171,11 @@ export function PaperIntro({ test }) {
   ) : null;
 }
 
-export function ExamFooter({ children, isPreview, onReset, onNext, onSubmit, writing }) {
+export function ExamFooter({ children, isPreview, onNext, onSubmit, writing }) {
   return (
     <footer className="exam-footer">
       {children}
       <div className="footer-actions">
-        {!isPreview && (
-          <button type="button" className="secondary-button" onClick={onReset}>
-            <RotateCcw size={16} /> Reset
-          </button>
-        )}
         {onNext ? (
           <button type="button" key="next" className="primary-button" onClick={onNext}>
             Next part <ArrowRight size={18} />

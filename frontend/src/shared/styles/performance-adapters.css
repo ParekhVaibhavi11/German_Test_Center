@@ -122,10 +122,6 @@
   padding: 20px 24px 28px;
   border-radius: 18px;
 }
-.portal-shell .writing-review .ud-table-wrap {
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-}
 @media (max-width: 640px) {
   .result-detail {
     padding: 16px;

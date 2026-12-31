@@ -65,7 +65,6 @@ export function ObjectiveExam({
   );
   const [saved, setSaved] = useState(null);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
   const [leavePracticeOpen, setLeavePracticeOpen] = useState(false);
 
   const submitExam = () => {
@@ -187,13 +186,6 @@ export function ObjectiveExam({
   };
 
   const setAnswer = (q, value) => setAnswers((previous) => ({ ...previous, [q]: value }));
-  const reset = () => {
-    setResetOpen(false);
-    attemptService.clearModuleAnswers(test);
-    setAnswers({});
-    setTimeLeft(timerDurationMinutes * 60);
-    setActive(0);
-  };
 
   return (
     <ExamFlagContext.Provider value={{ flags, toggleFlag }}>
@@ -277,7 +269,6 @@ export function ObjectiveExam({
 
         <ExamFooter
           isPreview={isPreview}
-          onReset={() => setResetOpen(true)}
           onNext={isLastSection ? null : () => setActive(active + 1)}
           onSubmit={submitExam}
         >
@@ -290,22 +281,6 @@ export function ObjectiveExam({
           />
         </ExamFooter>
 
-        <AttemptConfirmDialog
-          open={resetOpen}
-          title="Restart module?"
-          message="All answers in this module will be cleared."
-          confirmLabel="Restart"
-          onCancel={() => setResetOpen(false)}
-          onConfirm={() => {
-            setFlags({});
-            try {
-              localStorage.removeItem(flagsStorageKey);
-            } catch {
-              // ignore
-            }
-            reset();
-          }}
-        />
         <AttemptConfirmDialog
           open={!isPreview && confirmSubmitOpen}
           title="Submit module?"

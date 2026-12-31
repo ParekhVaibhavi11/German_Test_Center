@@ -414,26 +414,30 @@ export async function getAttemptsAnalysis(user, query) {
 
 const reviewableStatuses = new Set(['submitted', 'pending_review', 'graded']);
 
+async function resolveAttemptPaper(attempt, client) {
+  const saved = await repo.attemptPaper(attempt.id, client);
+  if (saved) return saved;
+  const paper = await repo.findPaperById(attempt.paper_id);
+  if (!paper) throw new NotFoundError('No historical paper snapshot available.');
+  const raw = await readPaperBundle(paper).catch(() => null);
+  if (!raw) throw new NotFoundError('No historical paper snapshot available.');
+  try {
+    return preparePaper(raw, null);
+  } catch {
+    const sequence = Array.isArray(raw.config?.sections)
+      ? raw.config.sections.filter((key) => raw.modules.includes(key) && raw[key]?.data)
+      : raw.modules.filter((key) => raw[key]?.data);
+    const frozen = { paper: raw.paper, config: raw.config || {}, modules: sequence };
+    for (const mod of sequence) {
+      frozen[mod] = raw[mod];
+    }
+    return frozen;
+  }
+}
+
 export async function getAttemptPaper(user, attemptId) {
   const { attempt } = await getAttemptDetail(user, attemptId);
-  let frozen = await repo.attemptPaper(attemptId);
-  if (!frozen) {
-    const paper = await repo.findPaperById(attempt.paper_id);
-    if (!paper) throw new NotFoundError('No historical paper snapshot available.');
-    const raw = await readPaperBundle(paper).catch(() => null);
-    if (!raw) throw new NotFoundError('No historical paper snapshot available.');
-    try {
-      frozen = preparePaper(raw, null);
-    } catch {
-      const sequence = Array.isArray(raw.config?.sections)
-        ? raw.config.sections.filter((key) => raw.modules.includes(key) && raw[key]?.data)
-        : raw.modules.filter((key) => raw[key]?.data);
-      frozen = { paper: raw.paper, config: raw.config || {}, modules: sequence };
-      for (const mod of sequence) {
-        frozen[mod] = raw[mod];
-      }
-    }
-  }
+  const frozen = await resolveAttemptPaper(attempt);
   const result = candidatePaper(frozen);
   if (!reviewableStatuses.has(attempt.status)) return result;
   const staff = user.role !== 'student';
@@ -480,8 +484,7 @@ function revisionResult(attempt, revision, frozen) {
 export async function getAttemptRevision(user, attemptId) {
   const attempt = await repo.findAttemptById(attemptId);
   requireStudentReview(user, attempt);
-  const frozen = await repo.attemptPaper(attemptId);
-  if (!frozen) throw new NotFoundError('No historical paper snapshot available.');
+  const frozen = await resolveAttemptPaper(attempt);
   const revision = await repo.findRevisionByAttemptId(attemptId) || buildInitialRevision(attempt);
   return revisionResult(attempt, revision, frozen);
 }
@@ -490,14 +493,15 @@ async function revise(user, attemptId, { module, questionId, responses }) {
   return withTransaction(async client => {
     const attempt = await repo.lockAttempt(client, attemptId);
     requireStudentReview(user, attempt);
-    const frozen = await repo.attemptPaper(attemptId, client);
+    const frozen = await resolveAttemptPaper(attempt, client);
     if (!frozen?.modules.includes(module)) throw new BadRequestError('Module unavailable.');
     const base = await repo.findRevisionByAttemptId(attemptId, client) || buildInitialRevision(attempt);
     const revealed = base.revealed_questions_json;
     const locked = new Set(revealed[module] || []);
     const revised = base.revised_responses_json;
-    const answers = revised[module].answers;
-    const original = reviewRows(frozen[module], attempt.responses_json[module].answers, false);
+    revised[module] ||= { answers: {} };
+    const answers = revised[module].answers ||= {};
+    const original = reviewRows(frozen[module], attempt.responses_json?.[module]?.answers || {}, false);
     if (questionId) {
       if (!original.some(row => row.q === questionId)) throw new BadRequestError('Unknown question.');
       locked.add(questionId);
@@ -519,7 +523,7 @@ async function revise(user, attemptId, { module, questionId, responses }) {
     let revisedScore = 0;
     let revisedMax = 0;
     for (const key of frozen.modules) {
-      if (key === 'writing') continue;
+      if (key === 'writing' || !revised[key]?.answers) continue;
       const marks = gradeModule(frozen[key], revised[key].answers);
       Object.assign(revised[key], marks);
       revisedScore += marks.score;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSessionSchema, listSessionsQuerySchema } from '../validators/sessions.schema.js';
+import { assertValidScheduleStart } from '../services/sessions.service.js';
 
 test('createSessionSchema accepts valid payload', () => {
   const result = createSessionSchema.safeParse({
@@ -82,4 +83,12 @@ test('createSessionSchema accepts partial moduleDurations and rejects invalid ke
     }).success,
     false
   );
+});
+
+test('assertValidScheduleStart allows immediate scheduling without 5-minute buffer and rejects past times', () => {
+  assert.doesNotThrow(() => assertValidScheduleStart(new Date()));
+  assert.doesNotThrow(() => assertValidScheduleStart(new Date(Date.now() - 30 * 1000)));
+  assert.throws(() => assertValidScheduleStart(new Date(Date.now() - 2 * 60 * 1000)), {
+    message: 'Start time cannot be in the past',
+  });
 });

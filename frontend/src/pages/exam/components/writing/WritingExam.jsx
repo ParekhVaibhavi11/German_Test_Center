@@ -26,7 +26,6 @@ export function WritingExam({
   const [saved, setSaved] = useState(null);
   const [active, setActive] = useState(0);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
   const [leavePracticeOpen, setLeavePracticeOpen] = useState(false);
 
   const submitExam = () => {
@@ -105,14 +104,6 @@ export function WritingExam({
     });
   };
 
-  const reset = () => {
-    setResetOpen(false);
-    setActive(0);
-    attemptService.clearWritingResponses(test);
-    setResponses({ part1: {}, part2: '', letters: {} });
-    setTimeLeft(test.durationMinutes * 60);
-  };
-
   return (
     <div className="exam-shell cbt-exam writing-shell german-writing-shell">
       {(fullscreenExited || (leaveWarningOpen && warningReason !== 'leave_attempt')) && (
@@ -150,20 +141,11 @@ export function WritingExam({
       <ExamFooter
         writing
         isPreview={isPreview}
-        onReset={() => setResetOpen(true)}
         onSubmit={submitExam}
       >
         <WritingNavigation test={test} active={active} setActive={setActive} />
       </ExamFooter>
 
-      <AttemptConfirmDialog
-        open={!isPreview && resetOpen}
-        title="Restart module?"
-        message="All writing answers in this module will be cleared."
-        confirmLabel="Restart"
-        onCancel={() => setResetOpen(false)}
-        onConfirm={reset}
-      />
       <AttemptConfirmDialog
         open={!isPreview && confirmSubmitOpen}
         title="Submit writing?"

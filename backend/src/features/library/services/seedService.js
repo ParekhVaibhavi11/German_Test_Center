@@ -9,6 +9,7 @@ import {
   validatePackage,
 } from './packageUtils.js';
 import { answerKeyProblems, collectAssets, collectQuestions } from '../../scoring/paperValidation.js';
+import { measurePackageAudioSeconds } from './audioDuration.js';
 
 export const SUPPORTED_LEVELS = new Set(['A1', 'A2', 'B1']);
 export const VALID_MODULES = ['listening', 'reading', 'grammar', 'writing'];
@@ -306,6 +307,7 @@ export async function upsertAndPublishInTransaction(
     packageHash,
     validationReport,
     sourceMetadata,
+    audioSeconds = 0,
     publish = true,
   }
 ) {
@@ -364,6 +366,7 @@ export async function upsertAndPublishInTransaction(
              package_hash = $6,
              validation = $7,
              source_metadata = $8,
+             audio_seconds = $9,
              updated_at = NOW()
          WHERE id = $1 AND status = 'draft'`,
         [
@@ -375,6 +378,7 @@ export async function upsertAndPublishInTransaction(
           packageHash,
           JSON.stringify(validationReport),
           JSON.stringify(sourceMetadata),
+          audioSeconds,
         ]
       );
     } else {
@@ -404,9 +408,9 @@ export async function upsertAndPublishInTransaction(
       await client.query(
         `INSERT INTO test_papers (
            id, paper_uid, content_version, name, level, category_id, status,
-           package_hash, validation, replaces_test_id, source_metadata
+           package_hash, validation, audio_seconds, replaces_test_id, source_metadata
          )
-         VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7, $8, $9, $10)`,
+         VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7, $8, $9, $10, $11)`,
         [
           targetId,
           paperUid,
@@ -416,6 +420,7 @@ export async function upsertAndPublishInTransaction(
           categoryId,
           packageHash,
           JSON.stringify(validationReport),
+          audioSeconds,
           existing.id,
           JSON.stringify(sourceMetadata),
         ]
@@ -425,9 +430,9 @@ export async function upsertAndPublishInTransaction(
     await client.query(
       `INSERT INTO test_papers (
          id, paper_uid, content_version, name, level, category_id, status,
-         package_hash, validation, source_metadata
+         package_hash, validation, audio_seconds, source_metadata
        )
-       VALUES ($1, $2, 1, $3, $4, $5, 'draft', $6, $7, $8)`,
+       VALUES ($1, $2, 1, $3, $4, $5, 'draft', $6, $7, $8, $9)`,
       [
         targetId,
         paperUid,
@@ -436,6 +441,7 @@ export async function upsertAndPublishInTransaction(
         categoryId,
         packageHash,
         JSON.stringify(validationReport),
+        audioSeconds,
         JSON.stringify(sourceMetadata),
       ]
     );
@@ -602,6 +608,7 @@ export async function runControlledSeed(
       let staging = { staged: false, cleanup: async () => {} };
       try {
         staging = await stagePackageIntoRoot(pkg.pkgDir, path.join(targetRoot, pkg.folderName));
+        const { audioSeconds } = await measurePackageAudioSeconds(pkg.pkgDir);
         await client.query('BEGIN');
         const dbOutcome = await upsertAndPublishInTransaction(client, {
           canonicalId: idRes.canonicalId,
@@ -616,6 +623,7 @@ export async function runControlledSeed(
             sourceRoot: path.basename(sourceRoot),
             seededAt: new Date().toISOString(),
           },
+          audioSeconds,
           publish: shouldPublish,
         });
         await client.query('COMMIT');

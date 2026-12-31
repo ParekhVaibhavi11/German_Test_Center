@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool, withTransaction } from '../../../core/config/db.js';
 import { TESTS_ROOT, computePackageHash, resolvePaperDir, updatePackageDurations, validatePackage } from '../services/packageUtils.js';
+import { measurePackageAudioSeconds } from '../services/audioDuration.js';
 import * as library from '../services/library.service.js';
 import { NotFoundError } from '../../../core/errors/AppError.js';
 import { logger } from '../../../core/utils/logger.js';
@@ -137,10 +138,11 @@ export async function validatePaper(req, res) {
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
     const validation = await validatePackage(dirPath, id, existing[0].paper_uid);
+    const { audioSeconds } = await measurePackageAudioSeconds(dirPath);
     if (existing[0].status !== 'draft') return res.json({ paper: existing[0], validation });
     const { rows } = await pool.query(
-      `UPDATE test_papers SET validation = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
-      [JSON.stringify(validation), id]
+      `UPDATE test_papers SET validation = $1, audio_seconds = $2, updated_at = NOW() WHERE id = $3 RETURNING *`,
+      [JSON.stringify(validation), audioSeconds, id]
     );
     return res.json({ paper: rows[0], validation });
   } catch (err) {
@@ -165,16 +167,18 @@ export async function publishPaper(req, res) {
     }
     if (existing[0].status === 'published') return res.json({ paper: existing[0] });
     const packageHash = await computePackageHash(dirPath);
+    const { audioSeconds } = await measurePackageAudioSeconds(dirPath);
     const { rows } = await pool.query(
       `UPDATE test_papers
        SET status = 'published',
            published_at = COALESCE(published_at, NOW()),
            package_hash = $1,
            validation = $2,
+           audio_seconds = $3,
            updated_at = NOW()
-       WHERE id = $3
+       WHERE id = $4
        RETURNING *`,
-      [packageHash, JSON.stringify(validation), id]
+      [packageHash, JSON.stringify(validation), audioSeconds, id]
     );
     return res.json({ paper: rows[0] });
   } catch (err) {
@@ -437,12 +441,13 @@ export async function bulkLibraryAction(req, res) {
             continue;
           }
           const packageHash = await computePackageHash(dirPath);
+          const { audioSeconds } = await measurePackageAudioSeconds(dirPath);
           const { rows } = await pool.query(
             `UPDATE test_papers
-             SET status = 'published', published_at = COALESCE(published_at, NOW()), package_hash = $1, validation = $2, updated_at = NOW()
-             WHERE id = $3
+             SET status = 'published', published_at = COALESCE(published_at, NOW()), package_hash = $1, validation = $2, audio_seconds = $3, updated_at = NOW()
+             WHERE id = $4
              RETURNING *`,
-            [packageHash, JSON.stringify(validation), id]
+            [packageHash, JSON.stringify(validation), audioSeconds, id]
           );
           succeeded.push(rows[0]);
         } else if (action === 'unpublish') {

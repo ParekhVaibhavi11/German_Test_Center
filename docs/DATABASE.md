@@ -48,9 +48,10 @@ Migration 018 adds attempt_papers with one private JSONB bundle per attempt. Del
 | `021_search_ignore_hyphens_and_spaces.sql` | Search normalization ignoring hyphens and spaces |
 | `022_allow_paper_lifecycle_transitions.sql` | Updates `immutable_published_paper()` trigger so published papers can unpublish to `draft`, archived papers can unarchive to `draft` or re-publish to `published`, and non-published papers can be deleted |
 | `023_notification_targeting_and_expiry.sql` | Adds `target_roles TEXT[]` and `expires_at TIMESTAMPTZ` to `notifications` |
+| `024_allow_audio_seconds_metadata.sql` | Allows `audio_seconds` metadata updates/backfills on published and archived papers |
 
 The runner identifies applied migrations by full filename. Preserve both 019 names.
-Use 024 for the next migration. Database scripts live in `backend/scripts/db/`.
+Use 025 for the next migration. Database scripts live in `backend/scripts/db/`.
 
 ## Core Tables (Verified from `001_init.sql` & `005_test_papers_hybrid.sql`)
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import multer from 'multer';
 import { pool } from '../../../core/config/db.js';
 import { TESTS_ROOT, updatePackageDurations, validatePackage } from '../services/packageUtils.js';
+import { measurePackageAudioSeconds } from '../services/audioDuration.js';
 import { BadRequestError } from '../../../core/errors/AppError.js';
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -94,10 +95,11 @@ export async function uploadTestPackage(req, res) {
     }
 
     const validation = await validatePackage(stagingDir, cleanId);
+    const { audioSeconds } = await measurePackageAudioSeconds(stagingDir);
 
     const { rows } = await client.query(
-      `INSERT INTO test_papers (id, name, level, category_id, status, validation, replaces_test_id, created_by)
-       VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7)
+      `INSERT INTO test_papers (id, name, level, category_id, status, validation, audio_seconds, replaces_test_id, created_by)
+       VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8)
        RETURNING *`,
       [
         cleanId,
@@ -105,6 +107,7 @@ export async function uploadTestPackage(req, res) {
         ['A1', 'A2', 'B1'].includes(level) ? level : 'A1',
         categoryId ? Number(categoryId) : null,
         JSON.stringify(validation),
+        audioSeconds,
         replacesTestId || null,
         req.user.id,
       ]

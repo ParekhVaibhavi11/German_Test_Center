@@ -43,5 +43,6 @@ test('validation needs explicit evidence before it is labelled passed', () => {
 test('audio measurements are separate from unmeasured legacy zeros', () => {
   for (const seconds of [undefined, null, 0, -1, 'unknown'])
     assert.equal(audioLabel(seconds), 'Unavailable');
+  assert.equal(audioLabel(0, false), 'Not applicable');
   assert.equal(audioLabel(125), '2:05');
 });

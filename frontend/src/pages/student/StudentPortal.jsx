@@ -3,6 +3,7 @@ import StudentTestLibraryView from '../practice/PracticePage.jsx';
 import StudentAssignedExamsView from '../sessions/components/StudentSessions.jsx';
 import StudentResultsView from '../exam-results/StudentResultsPage.jsx';
 import PracticeHistoryView from '../practice-history/PracticeHistoryPage.jsx';
+import { attemptKind } from '../practice-history/utils/historyModel.js';
 import AnalysisReportView from '../analysis/AnalysisPage.jsx';
 import ProfilePage from '../profile/ProfilePage.jsx';
 
@@ -39,7 +40,19 @@ export default function StudentPortal({
       case 'results':
         return <StudentResultsView user={user} />;
       case 'history':
-        return <PracticeHistoryView role="student" />;
+        return (
+          <PracticeHistoryView
+            role="student"
+            busy={Boolean(loadingTestId)}
+            onResume={(attempt) => {
+              const kind = attemptKind(attempt);
+              onSelectTest?.(attempt.paper_id, kind === 'full' ? null : kind);
+            }}
+            onRetake={(group) =>
+              onSelectTest?.(group.testId, group.kind === 'full' ? null : group.kind)
+            }
+          />
+        );
       case 'performance':
         return <AnalysisReportView role="student" />;
       case 'practice':

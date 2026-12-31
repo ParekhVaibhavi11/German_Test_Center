@@ -1,5 +1,21 @@
 # Development Status — BFF German CBT
 
+## Test Library Audio Duration & Backfill · 2026-12-31
+
+- Added pure-Node audio duration measurement (`backend/src/features/library/services/audioDuration.js`) that sums `.mp3` and `.wav` durations referenced in `config.json` and `listening/questions.json` (`0` for non-listening packages).
+- Wired `audio_seconds` calculation into `upload.controller.js`, `library.controller.js` (`validatePaper`, `publishPaper`, `bulkAction`), and `seedService.js`.
+- Added migration `024_allow_audio_seconds_metadata.sql` and `backend/scripts/db/backfillAudioSeconds.js`, and backfilled all `110` papers in PostgreSQL (`65` listening papers measured, `45` non-listening papers).
+- Updated `libraryPresentation.js` (`hasListeningModule`, `audioLabel`), `PapersTable.jsx`, and `PaperDetails.jsx` so papers without `listening` display `Not applicable` and listening papers display summed `m:ss` durations.
+
+## Exam Runner Reset Button Removal · 2026-12-31
+
+- Removed the **Reset** button (`ExamFooter`) from `frontend/src/pages/exam/components/toolbar/ExamChrome.jsx` and removed the corresponding `resetOpen` state, `reset()` handlers, and `"Restart module?"` `AttemptConfirmDialog`s from `ExamRunner.jsx` and `WritingExam.jsx`.
+
+## Exam Scheduling 5-Minute Buffer Removal · 2026-12-31
+
+- Removed `MIN_SCHEDULE_LEAD_MS` (`5 * 60 * 1000`) from `backend/src/features/sessions/services/sessions.service.js` (`assertValidScheduleStart`) and `frontend/src/pages/sessions/components/ScheduleExamModal.jsx` (validation check, `min` input constraint, and helper text), allowing immediate/current-minute exam scheduling while still rejecting past times (> 60s old).
+- Added unit test in `backend/src/features/sessions/tests/sessions.schema.test.js` covering immediate scheduling and past-time rejection.
+
 ## Dead & Duplicate Code Cleanup · 2026-12-30
 
 - Deleted unused `frontend/src/pages/auth/schemas/registration.schema.js`.

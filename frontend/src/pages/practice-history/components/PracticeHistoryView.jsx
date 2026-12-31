@@ -10,6 +10,7 @@ export function PracticeHistoryView({
   onBack = null,
   onResume = null,
   onRetake = null,
+  busy = false,
   initialSection = null,
 }) {
   const staff = role !== 'student';
@@ -92,7 +93,7 @@ export function PracticeHistoryView({
         groups={bySection[section.key] || []}
         latestScores={latestScores}
         staff={staff}
-        busy={false}
+        busy={busy}
         query={query}
         page={page}
         onQuery={(value) => {

@@ -2,7 +2,13 @@ import React from 'react';
 import PerformanceBrowse from '../../components/PerformanceBrowse.jsx';
 import { PracticeHistoryView } from './components/PracticeHistoryView.jsx';
 
-export default function PracticeHistoryPage({ role = 'admin', focus }) {
+export default function PracticeHistoryPage({
+  role = 'admin',
+  focus,
+  onResume = null,
+  onRetake = null,
+  busy = false,
+}) {
   return (
     <PerformanceBrowse
       role={role}
@@ -11,7 +17,16 @@ export default function PracticeHistoryPage({ role = 'admin', focus }) {
       focus={focus}
       includePracticeStats
     >
-      {(scope) => <PracticeHistoryView key={scope.student?.id || 'own'} role={role} {...scope} />}
+      {(scope) => (
+        <PracticeHistoryView
+          key={scope.student?.id || 'own'}
+          role={role}
+          onResume={onResume}
+          onRetake={onRetake}
+          busy={busy}
+          {...scope}
+        />
+      )}
     </PerformanceBrowse>
   );
 }

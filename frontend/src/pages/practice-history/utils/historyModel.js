@@ -6,6 +6,12 @@ export const pctOrDash = (value) =>
   value === null || value === undefined ? '—' : `${Number(value).toFixed(1)}%`;
 
 export function attemptKind(attempt) {
+  if (attempt?.target_module && MODULE_KEYS.includes(attempt.target_module)) {
+    return attempt.target_module;
+  }
+  if (Array.isArray(attempt?.paper_modules) && attempt.paper_modules.length > 1) {
+    return 'full';
+  }
   const responses = attempt?.responses_json || {};
   const active = MODULE_KEYS.filter((key) => {
     if (key === 'writing') {

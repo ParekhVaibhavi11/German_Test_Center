@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { pool } from '../../../core/config/db.js';
 import {
   getAttemptPaper, getAttemptRevision, revealRevisionQuestion, saveAttemptRevision,
@@ -81,4 +83,65 @@ test('review reads, saves and reveals require the owning student and a finished 
   const paper = await getAttemptPaper(owner, 1);
   assert.equal(paper.grammar.reviewRows, undefined);
   assert.equal(paper.grammar.answers, undefined);
+});
+
+test('review falls back to the paper bundle when attempt_papers has no snapshot', async t => {
+  const attempt = {
+    id: 1, user_id: owner.id, mode: 'practice', status: 'submitted', paper_id: 'sample',
+    responses_json: { grammar: { answers: { 1: 'die', 2: 'das' } } },
+    objective_score: 1, objective_max: 2,
+  };
+  const files = new Map([
+    [path.join('sample', 'config.json'), JSON.stringify({ sections: ['reading', 'grammar'] })],
+    [path.join('sample', 'reading', 'questions.json'), JSON.stringify({ sections: [{ blocks: [{ type: 'textInput', q: 10 }] }] })],
+    [path.join('sample', 'reading', 'answers.json'), JSON.stringify({ answers: { 10: 'ja' } })],
+    [path.join('sample', 'grammar', 'questions.json'), JSON.stringify({ sections: [{ blocks: [1, 2].map(q => ({ type: 'textInput', q })) }] })],
+    [path.join('sample', 'grammar', 'answers.json'), JSON.stringify({ answers: { 1: 'der', 2: 'das' } })],
+  ]);
+  const matchFile = (p) => {
+    for (const [rel, content] of files) {
+      if (String(p).endsWith(rel)) return content;
+    }
+    return null;
+  };
+  t.mock.method(fs, 'access', async (p) => {
+    if (String(p).endsWith('sample') || matchFile(p) !== null) return;
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+  });
+  t.mock.method(fs, 'readFile', async (p) => {
+    const content = matchFile(p);
+    if (content !== null) return content;
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+  });
+
+  let paperRow = { id: 'sample', name: 'Sample', level: 'B1', status: 'published' };
+  let revision;
+  const query = async (sql, args) => {
+    if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return {};
+    if (sql.includes('FROM attempts ')) return { rows: [attempt] };
+    if (sql.includes('FROM attempt_papers')) return { rows: [] };
+    if (sql.includes('FROM test_papers')) return { rows: paperRow ? [paperRow] : [] };
+    if (sql.includes('INSERT INTO attempt_revisions')) {
+      revision = {
+        revised_responses_json: JSON.parse(args[2]), revealed_questions_json: JSON.parse(args[3]),
+        revised_score: args[4], revised_max: args[5],
+      };
+    } else if (!sql.includes('FROM attempt_revisions')) {
+      assert.fail('Unexpected database operation: ' + sql);
+    }
+    return { rows: revision ? [structuredClone(revision)] : [] };
+  };
+  t.mock.method(pool, 'query', query);
+  t.mock.method(pool, 'connect', async () => ({ query, release() {} }));
+
+  const rev = await getAttemptRevision(owner, 1);
+  assert.equal(rev.rows.grammar[0].correct, '');
+  const saved = await saveAttemptRevision(owner, 1, change);
+  assert.equal(saved.revision.revised_score, 2);
+  const revealed = await revealRevisionQuestion(owner, 1, reveal);
+  assert.equal(revealed.rows.grammar[0].correct, 'der');
+  assert.equal((await getAttemptPaper(owner, 1)).grammar.reviewRows[0].correct, 'der');
+
+  paperRow = null;
+  await assert.rejects(getAttemptRevision(owner, 1), { statusCode: 404 });
 });

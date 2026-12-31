@@ -41,7 +41,18 @@ export function dateLabel(value, full = false) {
   });
 }
 
-export function audioLabel(seconds) {
+export function hasListeningModule(paper) {
+  if (typeof paper?.has_listening === 'boolean') return paper.has_listening;
+  const mods = paper?.validation?.modules;
+  if (Array.isArray(mods)) return mods.includes('listening');
+  if (mods && typeof mods === 'object' && Object.keys(mods).length > 0) {
+    return Object.prototype.hasOwnProperty.call(mods, 'listening');
+  }
+  return true;
+}
+
+export function audioLabel(seconds, hasListening = true) {
+  if (hasListening === false) return 'Not applicable';
   // Legacy packages can contain an unmeasured zero; configured listening time is different.
   if (!Number.isFinite(Number(seconds)) || Number(seconds) <= 0) return 'Unavailable';
   const value = Math.round(Number(seconds));

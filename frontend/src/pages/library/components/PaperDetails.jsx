@@ -2,7 +2,7 @@ import * as libraryApi from '../api/libraryApi.js';
 import React, { useEffect, useState } from 'react';
 import Modal from '../../../components/common/Modal.jsx';
 import { ChecksBadge } from './PapersTable.jsx';
-import { audioLabel, checksOf, dateLabel, moduleLabel } from '../utils/libraryPresentation.js';
+import { audioLabel, checksOf, dateLabel, hasListeningModule, moduleLabel } from '../utils/libraryPresentation.js';
 
 export default function LibraryDetailsDialog({ paper, onClose }) {
   const [data, setData] = useState(null);
@@ -43,7 +43,7 @@ export default function LibraryDetailsDialog({ paper, onClose }) {
         ['Created', dateLabel(details.created_at, true)],
         ['Updated', dateLabel(details.updated_at, true)],
         ['Uploaded by', 'Unavailable'],
-        ['Listening audio', audioLabel(details.audio_seconds)],
+        ['Listening audio', audioLabel(details.audio_seconds, hasListeningModule(details))],
         [
           'Configured test duration',
           completeDurations

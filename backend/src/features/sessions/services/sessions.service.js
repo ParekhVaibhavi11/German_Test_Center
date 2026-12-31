@@ -4,14 +4,12 @@ import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
 import { resolvePaperDir, updatePackageDurations } from '../../library/services/packageUtils.js';
 import * as repo from '../repositories/sessions.repository.js';
 
-const MIN_SCHEDULE_LEAD_MS = 5 * 60 * 1000;
-
-function assertValidScheduleStart(startDate) {
+export function assertValidScheduleStart(startDate) {
   if (!(startDate instanceof Date) || Number.isNaN(startDate.getTime())) {
     throw new BadRequestError('Valid start date and time is required');
   }
-  if (startDate.getTime() < Date.now() + MIN_SCHEDULE_LEAD_MS) {
-    throw new BadRequestError('Start time must be at least 5 minutes from now');
+  if (startDate.getTime() < Date.now() - 60 * 1000) {
+    throw new BadRequestError('Start time cannot be in the past');
   }
 }
 

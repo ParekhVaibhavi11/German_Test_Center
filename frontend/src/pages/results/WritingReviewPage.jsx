@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, PenLine } from 'lucide-react';
-import SearchToolbar from '../../components/common/SearchToolbar.jsx';
-import { Pagination } from '../../components/DirectoryUI.jsx';
+import { countText, DirectorySearch, Pagination } from '../../components/DirectoryUI.jsx';
 import { useDebouncedSearch } from '../../hooks/useDebounce.js';
 import { isAbortError } from '../../shared/api/errorHandler.js';
 import { fetchWritingReviewQueue, gradeAttemptWriting } from '../exam/api/attemptsApi.js';
@@ -515,50 +514,73 @@ export default function WritingReviewView() {
     );
   }
 
+  const filtered = Boolean(search || batchFilter || statusFilter !== 'all');
+
   return (
-    <div className="portal-panel german-extension writing-review">
-      <div className="portal-page-header">
-        <div>
-          <h1 className="portal-page-title">Writing review</h1>
-          <p className="portal-page-sub">
-            Grade pending writing submissions for your assigned batches
+    <section className="ud writing-review">
+      <header className="ud-head">
+        <div className="ud-head-text">
+          <h2 className="ud-title">Writing review</h2>
+          <p className="ud-sub">
+            {countText(pagination.total, 'submission')} · Grade pending writing submissions for
+            your assigned batches
           </p>
         </div>
+      </header>
+
+      <div className="ud-tabs" role="tablist" aria-label="Submission status">
+        {[
+          { key: 'all', label: 'All' },
+          { key: 'pending_review', label: 'Pending review' },
+          { key: 'graded', label: 'Graded' },
+        ].map((tabItem) => {
+          const isCurrent = statusFilter === tabItem.key;
+          return (
+            <button
+              key={tabItem.key}
+              type="button"
+              role="tab"
+              aria-selected={isCurrent}
+              className={`ud-tab${isCurrent ? ' is-current' : ''}`}
+              onClick={() => {
+                setStatusFilter(tabItem.key);
+                setPage(1);
+              }}
+            >
+              <span>{tabItem.label}</span>
+              {isCurrent && (
+                <span className="ud-tab-count">{Number(pagination.total || 0).toLocaleString()}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <SearchToolbar
-        value={search}
-        onChange={setSearch}
-        placeholder="Search by student, email, or test..."
-      >
-        <select
-          className="portal-select"
-          value={batchFilter}
-          onChange={(e) => {
-            setBatchFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All batches</option>
-          {batchOptions.map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
-          ))}
-        </select>
-        <select
-          className="portal-select"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="all">All statuses</option>
-          <option value="pending_review">Pending review</option>
-          <option value="graded">Graded</option>
-        </select>
-        {(search || batchFilter || statusFilter !== 'all') && (
+      <div className="ud-filters">
+        <DirectorySearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by student, email, or test"
+        />
+        <label className="ud-filter-label">
+          Batch
+          <select
+            className="ud-select"
+            value={batchFilter}
+            onChange={(e) => {
+              setBatchFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All batches</option>
+            {batchOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+        </label>
+        {filtered && (
           <button
             type="button"
             className="ud-clear"
@@ -572,9 +594,21 @@ export default function WritingReviewView() {
             Clear all filters
           </button>
         )}
-      </SearchToolbar>
+      </div>
 
-      {error && <div className="auth-alert error">{error}</div>}
+      {error && (
+        <div className="ud-error" role="alert">
+          {error}{' '}
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={loadQueue}
+            disabled={loading}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="ud-table-wrap">
         <table className="ud-table">
@@ -585,43 +619,21 @@ export default function WritingReviewView() {
               <th>Batch</th>
               <th>Submitted</th>
               <th>Status</th>
-              <th style={{ width: 120 }}></th>
+              <th className="ud-actions-col"></th>
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={6}>Loading writing review queue...</td>
-              </tr>
-            ) : filteredQueue.length === 0 ? (
-              <tr>
-                <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
-                  {search || batchFilter || statusFilter !== 'all'
-                    ? 'No submissions match your filters.'
-                    : 'No writing submissions awaiting review.'}
-                </td>
-              </tr>
-            ) : (
+            {!loading &&
               filteredQueue.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{item.student_name}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {item.student_email}
-                    </div>
+                    <div className="ud-name-text">{item.student_name}</div>
+                    <div className="ud-muted">{item.student_email}</div>
                   </td>
                   <td>{item.paper_name || item.paper_id}</td>
-                  <td>{item.batch_name || 'Practice'}</td>
-                  <td
-                    style={{
-                      color: 'var(--text-muted)',
-                      fontSize: '0.82rem',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {formatDateTime(item.submitted_at)}
-                  </td>
-                  <td>
+                  <td className="ud-cell-batch">{item.batch_name || 'Practice'}</td>
+                  <td className="ud-cell-batch">{formatDateTime(item.submitted_at)}</td>
+                  <td className="ud-cell-status">
                     <span
                       className={`portal-badge ${item.status === 'graded' ? 'green' : 'amber'}`}
                     >
@@ -629,7 +641,7 @@ export default function WritingReviewView() {
                       {item.status === 'graded' ? 'Graded' : 'Pending review'}
                     </span>
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="ud-cell-actions">
                     <button
                       type="button"
                       className="portal-btn-logout"
@@ -640,10 +652,31 @@ export default function WritingReviewView() {
                     </button>
                   </td>
                 </tr>
-              ))
-            )}
+              ))}
           </tbody>
         </table>
+        {(loading || filteredQueue.length === 0) && (
+          <div className="ud-empty" role={loading ? 'status' : undefined}>
+            <strong>
+              {loading
+                ? 'Loading writing review queue…'
+                : error
+                  ? 'Writing review queue could not be loaded'
+                  : filtered
+                    ? 'No submissions match these filters'
+                    : 'No writing submissions awaiting review'}
+            </strong>
+            <p>
+              {loading
+                ? 'One moment.'
+                : error
+                  ? 'Use Retry to load the queue again.'
+                  : filtered
+                    ? 'Try another student, test, batch, or status.'
+                    : 'Submitted writing tasks will appear here for grading.'}
+            </p>
+          </div>
+        )}
       </div>
       <Pagination
         page={pagination.page}
@@ -660,6 +693,6 @@ export default function WritingReviewView() {
           setPage(1);
         }}
       />
-    </div>
+    </section>
   );
 }

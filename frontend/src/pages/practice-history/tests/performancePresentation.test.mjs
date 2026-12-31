@@ -6,7 +6,7 @@ import {
   percentage,
   attemptModules,
 } from '../../../components/performanceModel.js';
-import { groupPracticeAttempts } from '../utils/historyModel.js';
+import { attemptKind, groupPracticeAttempts } from '../utils/historyModel.js';
 
 const server = await createServer({
   root: fileURLToPath(new URL('../../../../', import.meta.url)),
@@ -192,4 +192,23 @@ test('changing browse scope hides previous rows before the next effect runs', as
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(render('students', async () => []).data[0].user.id, 7);
   } finally { delete globalThis.window; delete globalThis.hookFixture; }
+});
+
+test('attemptKind keeps in-progress full tests in full even when only one module is submitted', () => {
+  assert.equal(
+    attemptKind({
+      target_module: null,
+      paper_modules: ['listening', 'reading', 'grammar', 'writing'],
+      responses_json: { listening: { score: 2, maxScore: 5 } },
+    }),
+    'full'
+  );
+  assert.equal(
+    attemptKind({
+      target_module: 'listening',
+      paper_modules: ['listening', 'reading'],
+      responses_json: {},
+    }),
+    'listening'
+  );
 });

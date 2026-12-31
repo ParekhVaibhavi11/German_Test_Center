@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { RowMenu } from '../../../components/DirectoryUI.jsx';
 import BulkSelectHeader from '../../../components/common/BulkSelectHeader.jsx';
-import { audioLabel, checksOf, dateLabel } from '../utils/libraryPresentation.js';
+import { audioLabel, checksOf, dateLabel, hasListeningModule } from '../utils/libraryPresentation.js';
 
 export function ChecksBadge({ validation, onClick }) {
   const checks = checksOf(validation);
@@ -160,7 +160,9 @@ export default function LibraryPapersTable({
                     onClick={() => onAction('details', paper)}
                   />
                 </td>
-                <td className="ud-cell-batch">{audioLabel(paper.audio_seconds)}</td>
+                <td className="ud-cell-batch">
+                  {audioLabel(paper.audio_seconds, hasListeningModule(paper))}
+                </td>
                 <td className="ud-cell-batch">
                   <span className="ud-muted">Unavailable</span>
                 </td>

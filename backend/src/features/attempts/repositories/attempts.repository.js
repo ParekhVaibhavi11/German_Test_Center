@@ -467,6 +467,8 @@ export async function findAttemptsHistory({ userId, role, batchId, studentId, mo
        a.writing_score,
        COALESCE(a.writing_max, 0) AS writing_max,
        a.responses_json,
+       ap.bundle->>'targetModule' AS target_module,
+       ap.bundle->'modules' AS paper_modules,
        (COALESCE(a.objective_score, 0) + COALESCE(a.writing_score, 0)) AS total_score,
        (COALESCE(a.objective_max, 0) + CASE WHEN a.writing_score IS NOT NULL THEN COALESCE(a.writing_max, 0) ELSE 0 END) AS total_max,
        COALESCE(a.warning_count, 0) AS warning_count,
@@ -475,6 +477,7 @@ export async function findAttemptsHistory({ userId, role, batchId, studentId, mo
        a.graded_at
      FROM attempts a
      INNER JOIN users u ON u.id = a.user_id
+     LEFT JOIN attempt_papers ap ON ap.attempt_id = a.id
      LEFT JOIN test_papers tp ON tp.id = a.paper_id
      LEFT JOIN exam_sessions es ON es.id = a.session_id
      LEFT JOIN batches b ON b.id = es.batch_id
