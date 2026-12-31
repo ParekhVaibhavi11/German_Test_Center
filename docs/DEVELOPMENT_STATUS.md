@@ -1,5 +1,21 @@
 # Development Status — BFF German CBT
 
+## Preview Section Picker Modal Redesign · 2026-12-31
+
+- Redesigned the Test Library **Preview** module picker modal in `frontend/src/pages/library/LibraryPage.jsx` and `frontend/src/pages/library/LibraryPage.css` (shared by Admin and Teacher portals) to match the IELTS reference: top-right **Close** text button, subtle tinted modal surface, elevated white section cards, and singular/plural item count formatting (`1 item` vs. `N items`).
+- Dynamically sized the modal width (`440px`–`780px`) and responsive `.lib-preview-grid[data-cols='1'..'4']` layout so 1, 2, 3, or 4 available sections render in a balanced single row on desktop without orphan cards.
+
+## Dark Listening Start Overlay · 2026-12-31
+
+- Removed the white-card `.cbt-exam .listening-start-*` overrides from `frontend/src/pages/exam/components/audio/listening.css` (keeping white `h2` typography and scroll containment) so `ListeningStartOverlay.jsx` renders with the dark translucent backdrop, white icon/text, and indigo **Play** pill button from `frontend/src/shared/styles/exam.css` across Admin preview, Teacher preview, and Student exam/practice modes.
+
+## Test Package Configs & Index Sync (130 Packages) · 2026-12-31
+
+- Updated `categorySlug` to `"full-test"` in `config.json` and `backend/data/tests/index.json` for `A1 Regular 1–11` and `A1 Fastrack 1–3` (completing 26 A1 `full-test`, 24 A1 `unit-test`, and 10 A1 `worksheet` = 60 A1 packages).
+- Added `categorySlug: "unit-test"`, `paperId`, and `testId` to `config.json` for `Unit 1–12`, `A2 Regular 15`, and `A2 Grammar 1–3`, and aligned `config.durations` to module `durationMinutes` in `A2 Regular 15` (`10/20/10/15`) and `A2 Grammar 1–3` (`40/50/50`).
+- Added `Unit 1–12`, `A2 Regular 15`, and `A2 Grammar 1–3` to `backend/data/tests/index.json` (`130` total entries: `60` A1 + `70` A2), with all `130/130` packages passing `validatePackage` and UI category checks.
+- Synced and published all `130` packages into PostgreSQL via `backend/scripts/db/seedTests.js --source data/tests --include-worksheets --publish` (`130` passed, `0` failed, `16` inserted, `11` updated, `15` versioned, `88` skipped, `42` published) and verified `audio_seconds` via `backfillAudioSeconds.js` (`151` rows checked, `0` missing).
+
 ## Non-Worksheet Practice History Cleanup · 2026-12-31
 
 - Added `backend/scripts/db/cleanupNonWorksheetPracticeHistory.js` (with `--dry-run` support) to delete `mode = 'practice'` `attempts` for non-worksheet papers (`Full Test` and `Unit Test`) inside a transaction (`ON DELETE CASCADE` to `attempt_papers`, `attempt_revisions`, and warning logs) while preserving all `Worksheet` practice attempts and all `mode = 'exam'` attempts.

@@ -3,26 +3,13 @@
   color: white;
 }
 .cbt-exam .listening-start-card {
-  background: var(--color-surface);
-  color: var(--color-text);
-  padding: clamp(18px, 4vw, 32px);
-  border-radius: 18px;
   max-height: 90dvh;
   overflow: auto;
-}
-.cbt-exam .listening-start-icon {
-  color: var(--color-accent);
-  margin-bottom: 8px;
 }
 .cbt-exam .listening-start-card h2 {
   margin: 0 0 12px;
   font-size: 21px;
-}
-.cbt-exam .listening-start-card p {
-  color: inherit;
-}
-.cbt-exam .listening-start-play-btn {
-  background: var(--exam-active);
+  color: #ffffff;
 }
 .cbt-exam .restricted-audio .audio-status {
   display: inline-flex;

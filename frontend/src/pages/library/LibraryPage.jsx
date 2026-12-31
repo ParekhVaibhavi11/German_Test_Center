@@ -1391,26 +1391,46 @@ export default function TestLibraryView({ canDelete = false }) {
       )}
 
       {/* Preview Module Picker Modal */}
-      <Modal
-        open={Boolean(previewPaper) && !previewBundle}
-        onClose={() => {
+      {(() => {
+        const availableSections = previewPaper
+          ? PREVIEW_SECTIONS.filter(({ id }) => Boolean(previewPaper.validation?.modules?.[id]))
+          : [];
+        const previewMaxWidth =
+          availableSections.length >= 4
+            ? 780
+            : availableSections.length === 3
+              ? 680
+              : availableSections.length === 2
+                ? 540
+                : 440;
+        const closePreviewModal = () => {
           setPreviewPaper(null);
           setPreviewModule(null);
           setPreviewBundle(null);
           setPreviewError('');
-        }}
-        title={`Preview · ${previewPaper?.name || ''}`}
-        maxWidth={640}
-      >
-        {previewPaper &&
-          (() => {
-            const availableSections = PREVIEW_SECTIONS.filter(({ id }) =>
-              Boolean(previewPaper.validation?.modules?.[id])
-            );
-            return (
+        };
+        return (
+          <Modal
+            open={Boolean(previewPaper) && !previewBundle}
+            onClose={closePreviewModal}
+            maxWidth={previewMaxWidth}
+            className="lib-preview-modal"
+          >
+            {previewPaper && (
               <div>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0 }}>
-                  Choose a section to preview in full-window student mode.
+                <div className="lib-preview-header">
+                  <h3>Preview · {previewPaper.name}</h3>
+                  <button
+                    type="button"
+                    className="lib-preview-close"
+                    onClick={closePreviewModal}
+                  >
+                    Close
+                  </button>
+                </div>
+                <p className="lib-preview-subtitle">
+                  Choose a section. Answers are never saved, and closing a section brings you back
+                  here.
                 </p>
                 {previewError && (
                   <div className="auth-error" style={{ marginBottom: 12 }}>
@@ -1418,72 +1438,42 @@ export default function TestLibraryView({ canDelete = false }) {
                   </div>
                 )}
                 {availableSections.length === 0 ? (
-                  <div
-                    style={{
-                      padding: '18px 12px',
-                      textAlign: 'center',
-                      color: 'var(--text-muted)',
-                      fontSize: '0.875rem',
-                    }}
-                  >
-                    No modules found in this test package.
-                  </div>
+                  <div className="lib-preview-empty">No modules found in this test package.</div>
                 ) : (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                      gap: 12,
-                      marginBottom: 16,
-                    }}
-                  >
+                  <div className="lib-preview-grid" data-cols={availableSections.length}>
                     {availableSections.map(({ id, label, Icon }) => {
                       const modInfo = previewPaper.validation?.modules?.[id];
                       const isLoadingThis = previewLoading && previewModule === id;
+                      const count = Number(modInfo?.count) || 0;
                       return (
                         <button
                           key={id}
                           type="button"
                           disabled={previewLoading}
                           onClick={() => loadPreviewModule(id)}
-                          style={{
-                            padding: '14px 12px',
-                            borderRadius: 10,
-                            border:
-                              previewModule === id && previewError
-                                ? '1px solid #991b1b'
-                                : '1px solid var(--border-color)',
-                            background: 'var(--bg-surface)',
-                            textAlign: 'left',
-                            cursor: previewLoading ? 'wait' : 'pointer',
-                            opacity: previewLoading && !isLoadingThis ? 0.65 : 1,
-                          }}
+                          className={`lib-preview-card${previewModule === id && previewError ? ' has-error' : ''}`}
                         >
-                          <Icon size={16} color="var(--accent-blue)" style={{ marginBottom: 6 }} />
-                          <div style={{ fontWeight: 600 }}>{label}</div>
-                          {(isLoadingThis || modInfo.count > 0) && (
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              {isLoadingThis ? 'Loading...' : `${modInfo.count} items`}
-                            </div>
+                          <span className="lib-preview-card-icon" aria-hidden="true">
+                            <Icon size={18} />
+                          </span>
+                          <span className="lib-preview-card-title">{label}</span>
+                          {(isLoadingThis || count > 0) && (
+                            <span className="lib-preview-card-meta">
+                              {isLoadingThis
+                                ? 'Loading...'
+                                : `${count} ${count === 1 ? 'item' : 'items'}`}
+                            </span>
                           )}
                         </button>
                       );
                     })}
                   </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="portal-btn-outline"
-                    onClick={() => setPreviewPaper(null)}
-                  >
-                    Close
-                  </button>
-                </div>
               </div>
-            );
-          })()}
-      </Modal>
+            )}
+          </Modal>
+        );
+      })()}
 
       {/* Full-Window Interactive Student-Style Preview (no fullscreen lock or warnings) */}
       {previewPaper && previewBundle && (
