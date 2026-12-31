@@ -68,11 +68,17 @@ export function extractChoiceOptions(block) {
     return opts;
   }
   if (block.type === 'choice' || block.type === 'imageChoice') {
-    return Object.entries(block.options || {}).map(([key, val]) => ({
-      key,
-      label: typeof val === 'string' ? val : val?.text || val?.label || key,
-      image: typeof val === 'object' ? val?.image || null : null,
-    }));
+    return Object.entries(block.options || {}).map(([key, val]) => {
+      const raw = typeof val === 'string' ? val.trim() : val?.text || val?.label || '';
+      const fallback = ['richtig', 'falsch', 'ja', 'nein'].includes(key.toLowerCase())
+        ? key.charAt(0).toUpperCase() + key.slice(1).toLowerCase()
+        : key;
+      return {
+        key,
+        label: raw || fallback,
+        image: typeof val === 'object' ? val?.image || null : null,
+      };
+    });
   }
   return [];
 }

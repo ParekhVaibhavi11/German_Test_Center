@@ -91,11 +91,11 @@ export function WritingExam({
       const letters =
         typeof previous.letters === 'object' && previous.letters ? { ...previous.letters } : {};
       const first = test.tasks[0];
-      if (!Object.keys(letters).length && !first.rows && !first.items && previous.part2) {
+      if (!Object.keys(letters).length && !first.rows && !first.items && !first.questions && previous.part2) {
         letters[first.id || 'task_0'] = previous.part2;
       }
       letters[taskId] = text;
-      const firstKey = test.tasks.find((task) => !task.rows && !task.items)?.id || taskId;
+      const firstKey = test.tasks.find((task) => !task.rows && !task.items && !task.questions)?.id || taskId;
       return {
         ...previous,
         letters,

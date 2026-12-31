@@ -1,6 +1,8 @@
 import * as usersApi from '../api/usersApi.js';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { UserPlus } from 'lucide-react';
+
+const EMPTY_LIST = [];
 
 const EMPTY_FORM = {
   username: '',
@@ -18,8 +20,8 @@ const EMPTY_FORM = {
 export default function CreateUserModal({
   isOpen,
   mode = 'admin',
-  branches = [],
-  batches = [],
+  branches = EMPTY_LIST,
+  batches = EMPTY_LIST,
   defaultBranchId = '',
   defaultBatchId = '',
   onClose,
@@ -29,15 +31,33 @@ export default function CreateUserModal({
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
+
     setErrors({});
     setForm({
       ...EMPTY_FORM,
       role: 'student',
       branchId: defaultBranchId || String(branches[0]?.id || ''),
       batchId: defaultBatchId || String(batches[0]?.id || ''),
+    });
+  }, [isOpen, defaultBranchId, defaultBatchId, branches, batches]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const fallbackBranchId = defaultBranchId || String(branches[0]?.id || '');
+    const fallbackBatchId = defaultBatchId || String(batches[0]?.id || '');
+    setForm((prev) => {
+      const nextBranchId = prev.branchId || fallbackBranchId;
+      const nextBatchId = prev.batchId || fallbackBatchId;
+      if (nextBranchId === prev.branchId && nextBatchId === prev.batchId) {
+        return prev;
+      }
+      return { ...prev, branchId: nextBranchId, batchId: nextBatchId };
     });
   }, [isOpen, defaultBranchId, defaultBatchId, branches, batches]);
 

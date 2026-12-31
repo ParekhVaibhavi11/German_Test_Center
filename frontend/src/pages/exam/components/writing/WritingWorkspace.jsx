@@ -41,9 +41,10 @@ export function WritingWorkspace({
       {test.tasks.length > 1 && (
         <nav className="writing-tabs cbt-parts" aria-label="Writing tasks">
           {test.tasks.map((task, index) => {
-            const fields = (task.rows || task.items)?.filter((item) => item.q != null);
+            const rawFields = task.rows || task.items || task.questions;
+            const fields = rawFields?.filter((item) => (item.q ?? item.id) != null);
             const answered = fields
-              ? fields.filter((item) => String(responses.part1?.[item.q] ?? '').trim()).length
+              ? fields.filter((item) => String(responses.part1?.[item.q ?? item.id] ?? '').trim()).length
               : Number(!!letterValue(responses, task.id || `task_${index}`, index).trim());
             return (
               <button
@@ -87,7 +88,7 @@ export function WritingWorkspace({
               />
             );
           }
-          if (task.type === 'structuredWriting' || task.items) {
+          if (task.type === 'structuredWriting' || task.items || task.questions) {
             return (
               <StructuredWritingPart
                 divider={divider}

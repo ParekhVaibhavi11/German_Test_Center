@@ -209,6 +209,15 @@ button.lib-checks {
   color: #047857;
   margin-top: 4px;
 }
+.lib-upload-error {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--color-danger, #b91c1c);
+  background: var(--color-danger-soft, #fef2f2);
+  border: 1px solid color-mix(in srgb, var(--color-danger, #dc2626) 30%, transparent);
+}
 .lib-upload-actions {
   display: flex;
   justify-content: flex-end;

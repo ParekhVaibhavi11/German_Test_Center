@@ -23,6 +23,24 @@ export function WritingPart2({ task, value, setValue, divider, readOnly = false 
             ))}
           </ul>
         )}
+        {task.writingHelp && Array.isArray(task.writingHelp) && task.writingHelp.length > 0 && (
+          <div style={{ marginTop: '10px' }}>
+            <strong>Schreibhilfe:</strong>
+            <ul>
+              {task.writingHelp.map((help) => (
+                <li key={help}>{help}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {task.example && (
+          <p className="instruction-example" style={{ marginTop: '8px', color: 'var(--text-secondary)' }}>
+            <strong>Beispiel:</strong>{' '}
+            {typeof task.example === 'object'
+              ? [task.example.prompt, task.example.answer].filter(Boolean).join(' → ')
+              : task.example}
+          </p>
+        )}
         {task.closingInstruction && <p>{task.closingInstruction}</p>}
       </div>
       {divider}

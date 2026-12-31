@@ -71,6 +71,7 @@ export default function TestLibraryView({ canDelete = false }) {
 
   // Upload modal
   const [showUpload, setShowUpload] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [uploadForm, setUploadForm] = useState({
     id: '',
     name: '',
@@ -470,10 +471,22 @@ export default function TestLibraryView({ canDelete = false }) {
   };
 
   const handleFolderSelect = async (e) => {
-    const files = Array.from(e.target.files || []);
+    const rawFiles = Array.from(e.target.files || []);
+    setUploadError('');
+    const files = rawFiles.filter((file) => {
+      const rel = String(file.webkitRelativePath || file.name || '').replace(/\\/g, '/');
+      const parts = rel.split('/').filter(Boolean);
+      const subParts = parts.length > 1 ? parts.slice(1) : parts;
+      if (subParts.some((p) => p.startsWith('.') || p.toLowerCase() === 'source-files')) {
+        return false;
+      }
+      const lowerName = (subParts[subParts.length - 1] || '').toLowerCase();
+      return lowerName !== 'thumbs.db' && lowerName !== 'desktop.ini';
+    });
     setUploadFiles(files);
-    if (files.length > 0 && files[0].webkitRelativePath) {
-      const folderName = files[0].webkitRelativePath.split('/')[0];
+    const firstPath = rawFiles[0]?.webkitRelativePath || files[0]?.webkitRelativePath || '';
+    if (firstPath) {
+      const folderName = firstPath.split('/')[0];
       const cleanId = folderName
         .trim()
         .toLowerCase()
@@ -497,11 +510,11 @@ export default function TestLibraryView({ canDelete = false }) {
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
     if (uploadFiles.length === 0) {
-      setError('Please select a test folder to upload.');
+      setUploadError('Please select a test folder to upload.');
       return;
     }
     setUploading(true);
-    setError('');
+    setUploadError('');
     try {
       const formData = new FormData();
       formData.append('id', uploadForm.id);
@@ -520,13 +533,14 @@ export default function TestLibraryView({ canDelete = false }) {
 
       await libraryApi.uploadTestPackage(formData);
       setShowUpload(false);
+      setUploadError('');
       setUploadForm({ id: '', name: '', level: 'A1', categoryId: '', replacesTestId: '' });
       setUploadFiles([]);
       setUploadDurations({});
       setUploadModules([]);
       loadLibrary();
     } catch (err) {
-      setError(err.message);
+      setUploadError(err.message || 'Failed to upload test package');
     } finally {
       setUploading(false);
     }
@@ -568,7 +582,14 @@ export default function TestLibraryView({ canDelete = false }) {
             {counts.archived} archived
           </p>
         </div>
-        <button type="button" className="ud-create" onClick={() => setShowUpload(true)}>
+        <button
+          type="button"
+          className="ud-create"
+          onClick={() => {
+            setUploadError('');
+            setShowUpload(true);
+          }}
+        >
           <Upload size={16} />
           Upload package
         </button>
@@ -761,7 +782,10 @@ export default function TestLibraryView({ canDelete = false }) {
       {/* Upload Test Package Modal */}
       <Modal
         open={showUpload}
-        onClose={() => setShowUpload(false)}
+        onClose={() => {
+          setUploadError('');
+          setShowUpload(false);
+        }}
         title="Upload test package"
         maxWidth={720}
         className="lib-upload-modal"
@@ -852,11 +876,20 @@ export default function TestLibraryView({ canDelete = false }) {
             />
           </div>
 
+          {uploadError && (
+            <div className="lib-upload-error" role="alert">
+              {uploadError}
+            </div>
+          )}
+
           <div className="lib-upload-actions">
             <button
               type="button"
               className="portal-btn-outline"
-              onClick={() => setShowUpload(false)}
+              onClick={() => {
+                setUploadError('');
+                setShowUpload(false);
+              }}
             >
               Cancel
             </button>

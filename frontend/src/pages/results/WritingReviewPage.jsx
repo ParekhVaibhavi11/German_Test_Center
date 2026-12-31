@@ -77,12 +77,19 @@ function buildQuestionItems(item, writingTest) {
         });
       } else {
         const tId = task.id || `q${qNum}`;
-        const structured = task.type === 'structuredWriting' && Array.isArray(task.items);
-        const text = structured
+        const rawItems = Array.isArray(task.items)
           ? task.items
-              .map(({ q, prompt }) => {
-                const answer = String(part1[q] ?? '').trim();
-                return `${q}. ${prompt || ''}\n${answer || '—'}`;
+          : Array.isArray(task.questions)
+            ? task.questions
+            : null;
+        const structured = task.type === 'structuredWriting' && Boolean(rawItems);
+        const text = structured
+          ? rawItems
+              .map((item, idx) => {
+                const qKey = item.q ?? item.id ?? idx + 1;
+                const displayNum = item.q ?? idx + 1;
+                const answer = String(part1[qKey] ?? '').trim();
+                return `${displayNum}. ${item.prompt || ''}\n${answer || '—'}`;
               })
               .join('\n\n')
           : String(letters[tId] ?? (freeTextIndex === 0 ? rawAnswers.part2 : '') ?? '').trim();

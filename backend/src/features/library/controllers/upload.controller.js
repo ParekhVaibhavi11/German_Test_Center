@@ -98,16 +98,17 @@ export async function uploadTestPackage(req, res) {
     const { audioSeconds } = await measurePackageAudioSeconds(stagingDir);
 
     const { rows } = await client.query(
-      `INSERT INTO test_papers (id, name, level, category_id, status, validation, audio_seconds, replaces_test_id, created_by)
-       VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8)
+      `INSERT INTO test_papers (id, paper_uid, name, level, category_id, status, validation, audio_seconds, replaces_test_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9)
        RETURNING *`,
       [
+        cleanId,
         cleanId,
         name.trim(),
         ['A1', 'A2', 'B1'].includes(level) ? level : 'A1',
         categoryId ? Number(categoryId) : null,
         JSON.stringify(validation),
-        audioSeconds,
+        audioSeconds ?? 0,
         replacesTestId || null,
         req.user.id,
       ]

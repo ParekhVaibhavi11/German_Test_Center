@@ -70,8 +70,14 @@ export function collectQuestions(data) {
           : { q: String(row.q), kind: 'text' };
       add(info, where);
     });
-    (task?.items || []).forEach((item) => {
-      if (item?.q != null) add({ q: String(item.q), kind: 'text' }, where);
+    const rawItems = Array.isArray(task?.items)
+      ? task.items
+      : Array.isArray(task?.questions)
+        ? task.questions
+        : [];
+    rawItems.forEach((item) => {
+      const key = item?.q ?? item?.id;
+      if (key != null) add({ q: String(key), kind: 'text' }, where);
     });
   });
 

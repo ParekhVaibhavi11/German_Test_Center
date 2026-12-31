@@ -23,6 +23,7 @@ import {
   upsertCorrection,
   deleteCorrection,
 } from '../controllers/library.controller.js';
+import { uploadMiddleware, uploadTestPackage } from '../controllers/upload.controller.js';
 
 const router = Router();
 
@@ -30,6 +31,7 @@ router.use(requireAuth, requireApproved);
 
 router.get('/categories', asyncHandler(listLibraryCategories));
 router.get('/', asyncHandler(listLibrary));
+router.post('/upload-test', requireRole('admin', 'teacher'), uploadMiddleware, asyncHandler(uploadTestPackage));
 router.post('/bulk-action', requireRole('admin', 'teacher'), bulkLibraryAction);
 router.get('/:id/details', requireRole('admin', 'teacher'), asyncHandler(getPaperDetails));
 router.patch('/:id', requireRole('admin', 'teacher'), updateDraftPaper);

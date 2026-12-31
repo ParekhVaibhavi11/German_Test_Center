@@ -76,7 +76,7 @@ export function deleteQuestionCorrection(paperId, moduleName, questionId) {
 }
 
 export function uploadTestPackage(formData) {
-  return request('/admin/upload-test', {
+  return request('/library/upload-test', {
     method: 'POST',
     body: formData,
   });

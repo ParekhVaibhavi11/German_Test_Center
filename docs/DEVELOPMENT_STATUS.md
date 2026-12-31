@@ -1,5 +1,27 @@
 # Development Status — BFF German CBT
 
+## Create User / Student Modal Input Fix · 2026-12-31
+
+- Fixed `frontend/src/pages/users/components/CreateUserModal.jsx` resetting `form` on every keystroke: replaced inline `[]` default props (`branches`, `batches`) with a stable `EMPTY_LIST` reference and gated full form reset on `isOpen` transitioning from `false` to `true` (`wasOpenRef`), while filling empty `branchId`/`batchId` defaults if options load asynchronously.
+
+## A2 Regular 5–14 Validation, Writing Fixes, Seeding & A1 Prefixing · 2026-12-31
+
+- Updated `config.json` for `A2 Regular 5`–`14` (`paperId`, `testId`, `categorySlug: "unit-test"`, and aligned `config.durations` to module `durationMinutes` in `A2 Regular 7, 8, 11, 12, 13`); updated `A2 Regular 2/config.json` `id` to `a2-regular-2`.
+- Fixed `A2 Regular 5/writing/tasks.json` (`autoEvaluate: true`, `items` with `q: "w1".."w9"`), `A2 Regular 6/writing/tasks.json` (`type: "writingText"` instead of `"structuredWriting"`), and `A2 Regular 7` & `8` `writing/answers.json` (moved `answers` to `sampleAnswers` for manual review).
+- Updated `frontend/src/pages/exam/components/writing/WritingPart2.jsx` to render `writingHelp` and `example` when present, and `backend/src/features/scoring/paperValidation.js` to support `task.questions` alongside `task.items`.
+- Renamed A1 test folders and `test_papers` rows (`Fastrack 1–3` → `A1 Fastrack 1–3`, `Regular 1–11` → `A1 Regular 1–11`) and updated `backend/data/tests/index.json`.
+- Fixed `a2-regular-5` level in `test_papers` (`A1` → `A2`) and seeded `A2 Regular 5–14` as `draft` via `backend/scripts/db/seedTests.js`.
+
+## UI Support for Alternate Choice & Structured Writing JSON · 2026-12-31
+
+- Updated `ChoiceQuestion.jsx` and `correctionEditor.js` to fall back to readable key labels (`Richtig`, `Falsch`, `Ja`, `Nein`, or raw key) when `block.options` values are empty strings.
+- Updated `StructuredWritingPart.jsx`, `WritingWorkspace.jsx`, `WritingExam.jsx`, and `WritingReviewPage.jsx` to support `task.questions` (keyed by `item.q ?? item.id`) alongside `task.items`, and object-shaped `task.example` (`{ prompt, answer }`) without altering any JSON files.
+
+## Test Package Upload Permissions & Modal Error Handling · 2026-12-31
+
+- Mounted `POST /api/library/upload-test` in `backend/src/features/library/routes/library.routes.js` (`requireRole('admin', 'teacher')`) and pointed `uploadTestPackage` in `frontend/src/pages/library/api/libraryApi.js` to `/library/upload-test` (keeping `/admin/upload-test` as an alias).
+- Updated `handleFolderSelect` and `handleUploadSubmit` in `frontend/src/pages/library/LibraryPage.jsx` to skip `source-files/` and hidden/OS files (`.DS_Store`, `Thumbs.db`, `desktop.ini`, dotfiles) and display upload errors inside the modal (`uploadError`).
+
 ## Upload Package Modal Desktop Layout · 2026-12-31
 
 - Widened the **Upload test package** modal in `frontend/src/pages/library/LibraryPage.jsx` (`maxWidth={720}`, `lib-upload-modal`) with a 2-column `.lib-upload-grid` and compact spacing in `LibraryPage.css`, removing vertical scrolling on desktop (`>= 720px`) while retaining scrollability on smaller viewports.
