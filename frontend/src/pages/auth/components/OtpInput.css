@@ -2,13 +2,13 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 10px;
-  margin: 0.75rem 0 1.25rem 0;
+  gap: 12px;
+  margin: 0.75rem 0 1.5rem 0;
   width: 100%;
 }
 
 .otp-digit-box {
-  width: 50px;
+  width: 54px;
   height: 56px;
   text-align: center;
   font-size: 1.5rem;
@@ -16,7 +16,7 @@
   color: var(--color-text, #1e1b4b);
   background: var(--color-surface, rgba(255, 255, 255, 0.95));
   border: 2px solid rgb(var(--brand-light-rgb, 99 102 241) / 0.22);
-  border-radius: 14px;
+  border-radius: 12px;
   transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.03),

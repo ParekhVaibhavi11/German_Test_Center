@@ -3,6 +3,7 @@ import { withTransaction } from '../../../core/config/db.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../core/errors/AppError.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
+import { dismissSessionNotificationsForUser } from '../../notifications/services/notifications.service.js';
 import * as repo from '../repositories/attempts.repository.js';
 
 import { readPaperBundle } from '../../library/services/library.package.js';
@@ -120,6 +121,10 @@ async function saveModule(client, user, attemptId, payload) {
     nextStatus,
     markSubmitted,
   }, client);
+
+  if (markSubmitted && existing.session_id) {
+    await dismissSessionNotificationsForUser(existing.session_id, user.id, client);
+  }
 
   return { attempt: updated };
 }

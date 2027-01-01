@@ -4,6 +4,10 @@ import {
   createNotificationSchema,
   notificationIdParamSchema,
 } from '../validators/notifications.schema.js';
+import {
+  deleteSessionNotifications,
+  dismissSessionNotificationsForUser,
+} from '../services/notifications.service.js';
 
 test('createNotificationSchema accepts minimal payload with defaults', () => {
   const parsed = createNotificationSchema.parse({
@@ -93,4 +97,42 @@ test('createNotificationSchema accepts multi-role targetRoles and future expires
       },
     })
   );
+});
+
+test('deleteSessionNotifications skips falsy sessionId and deletes by session_id when provided', async () => {
+  const calls = [];
+  const mockClient = {
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      return { rows: [] };
+    },
+  };
+
+  await deleteSessionNotifications(null, mockClient);
+  assert.equal(calls.length, 0);
+
+  await deleteSessionNotifications(15, mockClient);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].sql, /DELETE FROM notifications WHERE session_id = \$1/);
+  assert.deepEqual(calls[0].params, [15]);
+});
+
+test('dismissSessionNotificationsForUser skips missing ids and records dismissed_at for session notifications', async () => {
+  const calls = [];
+  const mockClient = {
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      return { rows: [] };
+    },
+  };
+
+  await dismissSessionNotificationsForUser(null, 7, mockClient);
+  await dismissSessionNotificationsForUser(15, null, mockClient);
+  assert.equal(calls.length, 0);
+
+  await dismissSessionNotificationsForUser(15, 7, mockClient);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].sql, /INSERT INTO notification_reads/);
+  assert.match(calls[0].sql, /WHERE n\.session_id = \$1/);
+  assert.deepEqual(calls[0].params, [15, 7]);
 });

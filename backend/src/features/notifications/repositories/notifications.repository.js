@@ -76,12 +76,13 @@ export async function createNotification({
   category = null,
   requiresConfirmation = false,
   expiresAt = null,
+  sessionId = null,
   createdBy,
 }) {
   const { rows } = await pool.query(
-    `INSERT INTO notifications (title, message, target_role, target_roles, severity, category, requires_confirmation, expires_at, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING id, title, message, target_role, target_roles, severity, category, requires_confirmation, expires_at, created_by, created_at`,
+    `INSERT INTO notifications (title, message, target_role, target_roles, severity, category, requires_confirmation, expires_at, session_id, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id, title, message, target_role, target_roles, severity, category, requires_confirmation, expires_at, session_id, created_by, created_at`,
     [
       title,
       message,
@@ -91,10 +92,29 @@ export async function createNotification({
       category || null,
       Boolean(requiresConfirmation),
       expiresAt || null,
+      sessionId || null,
       createdBy,
     ]
   );
   return rows[0];
+}
+
+export async function deleteNotificationsBySessionId(sessionId, client) {
+  const db = client || pool;
+  await db.query('DELETE FROM notifications WHERE session_id = $1', [sessionId]);
+}
+
+export async function dismissSessionNotificationsForUser(sessionId, userId, client) {
+  const db = client || pool;
+  await db.query(
+    `INSERT INTO notification_reads (notification_id, user_id, dismissed_at)
+     SELECT n.id, $2, NOW()
+     FROM notifications n
+     WHERE n.session_id = $1
+     ON CONFLICT (notification_id, user_id)
+     DO UPDATE SET dismissed_at = COALESCE(notification_reads.dismissed_at, NOW())`,
+    [sessionId, userId]
+  );
 }
 
 export async function findNotificationById(id) {

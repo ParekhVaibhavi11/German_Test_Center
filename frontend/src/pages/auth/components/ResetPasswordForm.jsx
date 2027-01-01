@@ -4,6 +4,7 @@ import OtpInput from './OtpInput.jsx';
 
 export default function ResetPasswordForm({
   maskedEmail,
+  alerts,
   otp,
   setOtp,
   newPassword,
@@ -21,6 +22,7 @@ export default function ResetPasswordForm({
       </div>
       <h1 className="auth-title">Reset Password</h1>
       <p className="auth-subtitle">We&apos;ve sent a 6-digit OTP to {maskedEmail}</p>
+      {alerts}
 
       <div className="auth-field">
         <label style={{ textAlign: 'center' }}>6-Digit OTP</label>

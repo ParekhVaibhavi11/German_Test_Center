@@ -19,7 +19,13 @@ function maskEmail(email = '') {
 
 export default function AuthPage({ onAuthSuccess }) {
   const auth = useAuthFlow(onAuthSuccess);
-  const { mode, error, info, otpEmail, celebration, switchMode } = auth;
+  const { mode, error, info, otpEmail, otpRole, celebration, switchMode } = auth;
+  const alerts = (
+    <>
+      {error && <div className="auth-alert error">{error}</div>}
+      {info && <div className="auth-alert success">{info}</div>}
+    </>
+  );
 
   return (
     <div className="auth-split-shell">
@@ -71,11 +77,9 @@ export default function AuthPage({ onAuthSuccess }) {
                   Sign Up
                 </button>
               </div>
+              {alerts}
             </>
           )}
-
-          {error && <div className="auth-alert error">{error}</div>}
-          {info && <div className="auth-alert success">{info}</div>}
 
           {mode === 'login' && (
             <LoginForm
@@ -105,6 +109,8 @@ export default function AuthPage({ onAuthSuccess }) {
           {mode === 'verify_otp' && (
             <VerifyOTPForm
               maskedEmail={maskEmail(otpEmail)}
+              otpRole={otpRole}
+              alerts={alerts}
               otp={auth.otp}
               setOtp={auth.setOtp}
               loading={auth.loading}
@@ -119,6 +125,7 @@ export default function AuthPage({ onAuthSuccess }) {
             <ForgotPasswordForm
               email={auth.otpEmail}
               setEmail={auth.setOtpEmail}
+              alerts={alerts}
               loading={auth.loading}
               onSubmit={auth.handleForgotRequest}
               onBack={() => switchMode('login')}
@@ -128,6 +135,7 @@ export default function AuthPage({ onAuthSuccess }) {
           {mode === 'reset_otp' && (
             <ResetPasswordForm
               maskedEmail={maskEmail(otpEmail)}
+              alerts={alerts}
               otp={auth.otp}
               setOtp={auth.setOtp}
               newPassword={auth.newPassword}

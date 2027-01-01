@@ -3,7 +3,10 @@ import { logger } from '../../../core/utils/logger.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import { matchesAnyGermanSearch } from '../../../core/utils/searchNormalize.js';
 import { resolvePaperDir, updatePackageDurations } from '../../library/services/packageUtils.js';
-import { sendNotification } from '../../notifications/services/notifications.service.js';
+import {
+  deleteSessionNotifications,
+  sendNotification,
+} from '../../notifications/services/notifications.service.js';
 import * as repo from '../repositories/sessions.repository.js';
 
 const NOTIFICATION_TITLE_MAX = 160;
@@ -75,12 +78,17 @@ export function buildExamScheduleNotification({
 
 async function notifyExamScheduleChange(user, params) {
   try {
+    if (params.replaceExisting && params.sessionId) {
+      await deleteSessionNotifications(params.sessionId);
+    }
     const content = buildExamScheduleNotification(params);
     await sendNotification(user, {
       ...content,
       targetRole: 'all',
       targetRoles: ['admin', 'teacher', 'student'],
       category: 'exam',
+      expiresAt: params.expiresAt || null,
+      sessionId: params.sessionId || null,
     });
   } catch (err) {
     logger.warn('exam_schedule_notification_failed', {
@@ -217,10 +225,12 @@ export async function scheduleExamSession(user, payload) {
 
   await notifyExamScheduleChange(user, {
     event: 'scheduled',
+    sessionId: session.id,
     batchName: batch.name,
     title: sessionTitle,
     startDate,
     durationMinutes: payload.durationMinutes,
+    expiresAt: endDate.toISOString(),
   });
 
   return { session };
@@ -244,12 +254,19 @@ export async function cancelExamSession(user, sessionId) {
     repo.findBatchById(existing.batch_id),
   ]);
 
+  const existingEndDate = existing.end_time
+    ? new Date(existing.end_time)
+    : new Date(Date.now() + 24 * 60 * 60 * 1000);
+
   await notifyExamScheduleChange(user, {
     event: 'cancelled',
+    sessionId: existing.id,
+    replaceExisting: true,
     batchName: batch?.name || `Batch #${existing.batch_id}`,
     title: existing.title || 'Exam',
     startDate: existing.start_time,
     durationMinutes: existing.duration_minutes,
+    expiresAt: existingEndDate.toISOString(),
   });
 
   return { session };
@@ -298,10 +315,13 @@ export async function updateExamSession(user, sessionId, payload) {
 
   await notifyExamScheduleChange(user, {
     event: 'updated',
+    sessionId: existing.id,
+    replaceExisting: true,
     batchName: batch?.name || `Batch #${existing.batch_id}`,
     title: updatedTitle || paper.name,
     startDate,
     durationMinutes: payload.durationMinutes,
+    expiresAt: endDate.toISOString(),
   });
 
   return { session };

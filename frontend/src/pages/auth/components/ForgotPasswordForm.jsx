@@ -1,12 +1,13 @@
 import React from 'react';
 
-export default function ForgotPasswordForm({ email, setEmail, loading, onSubmit, onBack }) {
+export default function ForgotPasswordForm({ email, setEmail, alerts, loading, onSubmit, onBack }) {
   return (
     <form onSubmit={onSubmit}>
       <h1 className="auth-title">Forgot Password</h1>
       <p className="auth-subtitle">
         Enter your registered email to receive a 6-digit reset OTP.
       </p>
+      {alerts}
       <div className="auth-field">
         <label>Email Address</label>
         <input

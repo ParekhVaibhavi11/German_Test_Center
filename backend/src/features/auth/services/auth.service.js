@@ -233,6 +233,7 @@ export async function loginUser({ identifier, password }) {
     return {
       needsVerification: true,
       email: user.email,
+      role: user.role,
       error: '6-digit OTP sent to your email.',
     };
   }

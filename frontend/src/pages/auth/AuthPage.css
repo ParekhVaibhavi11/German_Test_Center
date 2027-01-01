@@ -355,10 +355,11 @@
 }
 
 .auth-alert {
-  padding: 10px 14px;
-  border-radius: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
   font-size: 0.84rem;
   font-weight: 500;
+  text-align: center;
   margin-bottom: 16px;
   animation: authStepIn 0.2s ease;
 }
@@ -376,9 +377,9 @@
 }
 
 .auth-otp-shield {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
   background: var(--color-accent-soft, #eef0ff);
   color: var(--color-accent, #4338ca);
   display: flex;
@@ -392,8 +393,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 18px;
+  margin-top: 20px;
   font-size: 0.84rem;
   color: var(--color-text-secondary, #6b7280);
 }

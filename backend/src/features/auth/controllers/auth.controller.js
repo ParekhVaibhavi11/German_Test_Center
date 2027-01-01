@@ -45,6 +45,7 @@ export const login = asyncHandler(async (req, res) => {
       error: result.error,
       needsVerification: true,
       email: result.email,
+      role: result.role,
     });
   }
   return res.json({ token: result.token, user: result.user });

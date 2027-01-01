@@ -1,5 +1,28 @@
 # Development Status — BFF German CBT
 
+## Exam Schedule Notification Removal After Test Completion · 2027-01-01
+
+- Added migration `backend/db/migrations/025_notification_session_id.sql` (`notifications.session_id` referencing `exam_sessions(id) ON DELETE CASCADE`) and updated `docs/DATABASE.md`.
+- Updated `backend/src/features/sessions/services/sessions.service.js` (`scheduleExamSession`, `updateExamSession`, `cancelExamSession`) to attach `sessionId` and `expiresAt` (`endDate.toISOString()`) to exam schedule notifications and replace prior session notifications on reschedule or cancellation.
+- Updated `backend/src/features/attempts/services/attempts.service.js` (`saveModule`) to call `dismissSessionNotificationsForUser(existing.session_id, user.id, client)` when a student completes an exam session (`markSubmitted`), hiding the schedule notification immediately for that student.
+- Added unit tests for `deleteSessionNotifications` and `dismissSessionNotificationsForUser` in `backend/src/features/notifications/tests/notifications.schema.test.js`.
+
+## Auth & 2FA UI Alignment with IELTS CBT · 2027-01-01
+
+- Included `role` in the `needsVerification` login response in `backend/src/features/auth/services/auth.service.js` and `auth.controller.js`, and tracked `otpRole` in `frontend/src/pages/auth/hooks/useAuthFlow.js` so `VerifyOTPForm.jsx` renders **Admin 2FA** / **Admin OTP** / **Complete Login** for admins, **Staff 2FA** / **Staff OTP** / **Complete Login** for teachers, and **Email Verification** / **6-Digit OTP** / **Verify & Continue** for student signups.
+- Updated `AuthPage.jsx`, `ForgotPasswordForm.jsx`, `ResetPasswordForm.jsx`, `VerifyOTPForm.jsx`, `AuthPage.css`, and `OtpInput.css` to place centered status banners between the subtitle and form fields, use a circular `.auth-otp-shield` (`border-radius: 50%`), widen `.otp-digit-box` (`54px`), and increase `.auth-otp-footer` spacing while keeping the compact card layout.
+
+## Student Practice Grid Padding · 2027-01-01
+
+- Added `padding: 20px 22px 24px;` to `.portal-shell .practice-grid` (and `padding-inline: 14px;` at `@media (max-width: 540px)`) in `frontend/src/pages/practice/practice-cards.css` so worksheet cards in `PracticePage.jsx` align with the `.ud-head`, `.ud-tabs`, and `.ud-filters` horizontal padding inside `.ud` instead of sitting flush against the container edges.
+
+## Encrypted Backup & Isolated Restore Verification (FIX-001) · 2026-12-31
+
+- Added `backend/scripts/db/backupUtils.js`, `backend/scripts/db/createBackup.js`, and `backend/scripts/db/verifyBackup.js` (plus `backup:create` and `backup:verify` scripts in root `package.json` and `backend/package.json`) to create AES-256-GCM encrypted backups outside the production repository (`../backups/german-cbt` by default or `--out <dir>`).
+- Each backup archives `pg_dump -Fc` (`db/database.dump`), `backend/data/tests/`, `German-tests/`, `backend/assets/`, `backend/data/email-logo.png`, `backend/scripts/db/reports/`, `.env.example` templates, `git-revision.json`, and a SHA-256 `manifest.json`.
+- Added `backend/tests/unit/backupUtils.test.js` (`3/3` passed; `npm.cmd --prefix backend test`: `89` passed, `1` skipped, `0` failed; `npm.cmd run lint`: `0` errors) and updated `docs/DATABASE.md` and `docs/SECURITY_TESTING.md`.
+- Verified end-to-end backup and isolated restore (`5,159/5,159` manifest files verified; restored isolated DB confirmed `61` users, `105` attempts, `15` attempt_papers, `3` attempt_revisions, `18` exam_sessions, `151` test_papers, `130` package directories, `630` audio files, `2,300` package images, `1` shared image, and `seed-report.json`).
+
 ## Preview Section Picker Modal Redesign · 2026-12-31
 
 - Redesigned the Test Library **Preview** module picker modal in `frontend/src/pages/library/LibraryPage.jsx` and `frontend/src/pages/library/LibraryPage.css` (shared by Admin and Teacher portals) to match the IELTS reference: top-right **Close** text button, subtle tinted modal surface, elevated white section cards, and singular/plural item count formatting (`1 item` vs. `N items`).

@@ -37,7 +37,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 20px;
-  margin-top: 16px;
+  padding: 20px 22px 24px;
 }
 
 .portal-shell .practice-tile {
@@ -219,6 +219,7 @@
 @media (max-width: 540px) {
   .portal-shell .practice-card .card-header,
   .portal-shell .practice-card .card-body,
+  .portal-shell .practice-grid,
   .portal-shell .practice-tile {
     padding-inline: 14px;
   }

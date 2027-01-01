@@ -52,7 +52,7 @@ export async function getNotificationsForActor(user) {
 
 export async function sendNotification(
   actor,
-  { title, message, targetRole, targetRoles, severity, category, requiresConfirmation, expiresAt }
+  { title, message, targetRole, targetRoles, severity, category, requiresConfirmation, expiresAt, sessionId }
 ) {
   const audience = normalizeTargetAudience(targetRole, targetRoles);
   return repo.createNotification({
@@ -64,8 +64,19 @@ export async function sendNotification(
     category,
     requiresConfirmation,
     expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+    sessionId: sessionId || null,
     createdBy: actor.id,
   });
+}
+
+export async function deleteSessionNotifications(sessionId, client) {
+  if (!sessionId) return;
+  await repo.deleteNotificationsBySessionId(sessionId, client);
+}
+
+export async function dismissSessionNotificationsForUser(sessionId, userId, client) {
+  if (!sessionId || !userId) return;
+  await repo.dismissSessionNotificationsForUser(sessionId, userId, client);
 }
 
 export async function markRead(actor, notificationId) {

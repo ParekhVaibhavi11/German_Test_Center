@@ -31,6 +31,7 @@ export function useAuthFlow(onAuthSuccess) {
   });
 
   const [otpEmail, setOtpEmail] = useState('');
+  const [otpRole, setOtpRole] = useState(null);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [signupToken, setSignupToken] = useState('');
@@ -79,8 +80,9 @@ export function useAuthFlow(onAuthSuccess) {
 
   const switchMode = (nextMode) => {
     setMode(nextMode);
-    if (nextMode === 'login' || nextMode === 'signup') {
+    if (nextMode === 'login' || nextMode === 'signup' || nextMode === 'forgot') {
       setSignupToken('');
+      setOtpRole(null);
     }
     resetMessages();
   };
@@ -108,10 +110,18 @@ export function useAuthFlow(onAuthSuccess) {
       completeAuth(data.token, data.user, 'Login Successful!');
     } catch (err) {
       if (err.data?.needsVerification && err.data?.email) {
+        const role = err.data.role || null;
         setOtpEmail(err.data.email);
+        setOtpRole(role);
         setOtp('');
         setResendTimer(60);
-        setInfo('An OTP has been sent to your email.');
+        setInfo(
+          role === 'admin'
+            ? 'An OTP has been sent to your admin email.'
+            : role === 'teacher'
+              ? 'An OTP has been sent to your staff email.'
+              : 'An OTP has been sent to your email.'
+        );
         setMode('verify_otp');
       } else {
         setError(err.message);
@@ -134,6 +144,7 @@ export function useAuthFlow(onAuthSuccess) {
       const data = await sendSignupOtpRequest(parsed.data);
       setSignupToken(data.signupToken || '');
       setOtpEmail(data.email || parsed.data.email);
+      setOtpRole('student');
       setOtp('');
       setResendTimer(60);
       setInfo(
@@ -244,6 +255,7 @@ export function useAuthFlow(onAuthSuccess) {
     signupForm,
     setSignupForm,
     otpEmail,
+    otpRole,
     setOtpEmail,
     otp,
     setOtp,
