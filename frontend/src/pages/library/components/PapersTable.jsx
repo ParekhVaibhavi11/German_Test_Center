@@ -67,17 +67,18 @@ export default function LibraryPapersTable({
     archive: ['Archive', Archive],
     delete: ['Delete permanently', Trash2],
   };
-  const actions = (paper) =>
-    [
+  const actions = (paper) => {
+    const isUnused = Number(paper.session_count || 0) === 0 && Number(paper.attempt_count || 0) === 0;
+    return [
       'preview',
       'details',
       'divider',
       'corrections',
       'timings',
       ...(paper.status === 'draft' ? ['publish', 'archive'] : []),
-      ...(paper.status === 'published' ? ['unpublish', 'archive'] : []),
+      ...(paper.status === 'published' ? [...(isUnused ? ['unpublish'] : []), 'archive'] : []),
       ...(paper.status === 'archived' ? ['publish', 'unarchive'] : []),
-      ...(canDelete && paper.status !== 'published' ? ['delete'] : []),
+      ...(canDelete && paper.status !== 'published' && isUnused ? ['delete'] : []),
     ].map((key) => {
       if (key === 'divider') return { key, divider: true };
       const [label, Icon] = labels[key];
@@ -89,6 +90,7 @@ export default function LibraryPapersTable({
         onPick: () => onAction(key, paper),
       };
     });
+  };
   return (
     <div className="ud-table-wrap lib-table-wrap">
       <table className="ud-table">
@@ -142,11 +144,19 @@ export default function LibraryPapersTable({
                       <span className="ud-email">
                         {paper.level || 'Level unavailable'} · {paper.id}
                         {paper.replaces_test_id ? ` · corrects ${paper.replaces_test_id}` : ''}
+                        {paper.replaced_by_id ? ` · replaced by ${paper.replaced_by_id}` : ''}
                       </span>
                     </span>
                   </div>
                 </td>
-                <td className="ud-cell-batch">{paper.category_name || 'Unassigned'}</td>
+                <td className="ud-cell-batch">
+                  <span>{paper.category_name || 'Unassigned'}</span>
+                  {paper.usage_mode && (
+                    <span className="ud-email" style={{ display: 'block' }}>
+                      {paper.usage_mode === 'practice' ? 'Practice' : 'Exam'}
+                    </span>
+                  )}
+                </td>
                 <td className="ud-cell-status">
                   <span className={`ud-status lib-is-${paper.status}`}>
                     {paper.status
@@ -164,7 +174,13 @@ export default function LibraryPapersTable({
                   {audioLabel(paper.audio_seconds, hasListeningModule(paper))}
                 </td>
                 <td className="ud-cell-batch">
-                  <span className="ud-muted">Unavailable</span>
+                  {Number(paper.session_count || 0) === 0 && Number(paper.attempt_count || 0) === 0 ? (
+                    <span className="ud-muted">Unused</span>
+                  ) : (
+                    <span>
+                      {Number(paper.session_count || 0)} session(s) · {Number(paper.attempt_count || 0)} attempt(s)
+                    </span>
+                  )}
                 </td>
                 <td className="ud-cell-batch">{dateLabel(paper.updated_at)}</td>
                 <td className="ud-cell-actions">

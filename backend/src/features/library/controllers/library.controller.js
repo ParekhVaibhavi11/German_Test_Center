@@ -61,22 +61,24 @@ export async function updateDraftPaper(req, res) {
       return res.status(404).json({ error: 'Test paper not found' });
     }
     const paper = existing[0];
-    const { name, level, category_id } = req.body || {};
+    const { name, level, category_id, usage_mode } = req.body || {};
     const nextName = name?.trim() || null;
     const nextLevel = level ? String(level).trim().toUpperCase() : null;
     const nextCategoryId = category_id !== undefined && category_id !== '' && category_id !== null
       ? Number(category_id)
       : null;
+    const nextUsageMode = ['practice', 'exam'].includes(usage_mode) ? usage_mode : null;
 
     const { rows } = await pool.query(
       `UPDATE test_papers
        SET name = COALESCE($1, name),
            level = COALESCE($2, level),
            category_id = COALESCE($3, category_id),
+           usage_mode = COALESCE($4, usage_mode),
            updated_at = NOW()
-       WHERE id = $4
+       WHERE id = $5
        RETURNING *`,
-      [nextName, nextLevel, nextCategoryId, id]
+      [nextName, nextLevel, nextCategoryId, nextUsageMode, id]
     );
 
     try {
@@ -137,7 +139,8 @@ export async function validatePaper(req, res) {
     const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
-    const validation = await validatePackage(dirPath, id, existing[0].paper_uid);
+    const rawValidation = await validatePackage(dirPath, id, existing[0].paper_uid, existing[0].level);
+    const validation = { ...rawValidation, checked_at: new Date().toISOString() };
     const { audioSeconds } = await measurePackageAudioSeconds(dirPath);
     if (existing[0].status !== 'draft') return res.json({ paper: existing[0], validation });
     const { rows } = await pool.query(
@@ -157,7 +160,8 @@ export async function publishPaper(req, res) {
     const { rows: existing } = await pool.query('SELECT * FROM test_papers WHERE id = $1', [id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Test paper not found' });
     const dirPath = await resolvePaperDir(id, existing[0].name);
-    const validation = await validatePackage(dirPath, id, existing[0].paper_uid);
+    const rawValidation = await validatePackage(dirPath, id, existing[0].paper_uid, existing[0].level);
+    const validation = { ...rawValidation, checked_at: new Date().toISOString() };
     if (!validation.passed) {
       const reason = validation.errors?.[0];
       return res.status(400).json({
@@ -187,6 +191,17 @@ export async function publishPaper(req, res) {
   }
 }
 
+async function countPaperUsage(id, db = pool) {
+  const [{ rows: sessionRows }, { rows: attemptRows }] = await Promise.all([
+    db.query('SELECT COUNT(*)::int AS count FROM exam_sessions WHERE paper_id = $1', [id]),
+    db.query('SELECT COUNT(*)::int AS count FROM attempts WHERE paper_id = $1', [id]),
+  ]);
+  return {
+    sessionCount: sessionRows[0]?.count || 0,
+    attemptCount: attemptRows[0]?.count || 0,
+  };
+}
+
 export async function unpublishPaper(req, res) {
   try {
     const { id } = req.params;
@@ -196,6 +211,14 @@ export async function unpublishPaper(req, res) {
     }
     if (existing[0].status === 'draft') {
       return res.json({ paper: existing[0] });
+    }
+    if (existing[0].status === 'published') {
+      const { sessionCount, attemptCount } = await countPaperUsage(id);
+      if (sessionCount > 0 || attemptCount > 0) {
+        return res.status(409).json({
+          error: `Cannot unpublish: used in ${sessionCount} exam session(s) and ${attemptCount} student attempt(s). Archive it instead.`,
+        });
+      }
     }
     const { rows } = await pool.query(
       `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,
@@ -425,7 +448,8 @@ export async function bulkLibraryAction(req, res) {
 
         if (action === 'publish') {
           const dirPath = await resolvePaperDir(id, paper.name || '');
-          const validation = await validatePackage(dirPath, id, paper.paper_uid);
+          const rawValidation = await validatePackage(dirPath, id, paper.paper_uid, paper.level);
+          const validation = { ...rawValidation, checked_at: new Date().toISOString() };
           if (!validation.passed) {
             const reason = validation.errors?.[0];
             failed.push({
@@ -454,6 +478,17 @@ export async function bulkLibraryAction(req, res) {
           if (paper.status === 'draft') {
             succeeded.push(paper);
             continue;
+          }
+          if (paper.status === 'published') {
+            const { sessionCount, attemptCount } = await countPaperUsage(id);
+            if (sessionCount > 0 || attemptCount > 0) {
+              failed.push({
+                id,
+                name: paper.name,
+                error: `Cannot unpublish: used in ${sessionCount} exam session(s) and ${attemptCount} student attempt(s). Archive it instead.`,
+              });
+              continue;
+            }
           }
           const { rows } = await pool.query(
             `UPDATE test_papers SET status = 'draft', updated_at = NOW() WHERE id = $1 RETURNING *`,

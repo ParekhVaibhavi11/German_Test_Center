@@ -46,14 +46,14 @@ export async function listCategories(allowedLevels, level) {
 
 export async function listPapers(
   allowedLevels,
-  { status, level, categoryId, type, q, search, page = 1, limit = 25, isPaged = false }
+  { status, level, categoryId, type, usage, q, search, page = 1, limit = 25, isPaged = false }
 ) {
   const conditions = [];
   const params = [];
 
   if (allowedLevels) {
     conditions.push(`tp.status = 'published'`);
-    conditions.push(`tc.slug IN ('worksheet', 'b1-worksheet')`);
+    conditions.push(`tp.usage_mode = 'practice'`);
     params.push(allowedLevels);
     conditions.push(`tp.level = ANY($${params.length}::text[])`);
   } else if (status && ['draft', 'published', 'archived'].includes(status)) {
@@ -74,6 +74,11 @@ export async function listPapers(
   if (type && ['Full Test', 'Unit Test', 'Worksheet'].includes(type)) {
     params.push(type);
     conditions.push(`tc.name = $${params.length}`);
+  }
+
+  if (usage && ['practice', 'exam'].includes(usage)) {
+    params.push(usage);
+    conditions.push(`tp.usage_mode = $${params.length}`);
   }
 
   const term = String(search ?? q ?? '').trim();
@@ -110,9 +115,19 @@ export async function listPapers(
   }
 
   const { rows } = await pool.query(
-    `SELECT tp.*, tc.name AS category_name, tc.slug AS category_slug
+    `SELECT tp.*,
+            tc.name AS category_name,
+            tc.slug AS category_slug,
+            u.name AS created_by_name,
+            (SELECT COUNT(*)::int FROM exam_sessions es WHERE es.paper_id = tp.id) AS session_count,
+            (SELECT COUNT(*)::int FROM attempts a WHERE a.paper_id = tp.id) AS attempt_count,
+            (SELECT r.id FROM test_papers r
+             WHERE r.replaces_test_id = tp.id
+             ORDER BY r.content_version DESC, r.created_at DESC
+             LIMIT 1) AS replaced_by_id
      FROM test_papers tp
      LEFT JOIN test_categories tc ON tc.id = tp.category_id
+     LEFT JOIN users u ON u.id = tp.created_by
      ${whereClause}
      ORDER BY tp.updated_at DESC, tp.id ASC
      ${pagingSql}`,
@@ -135,13 +150,43 @@ export async function getCounts() {
 
 export async function getDetails(id) {
   const { rows } = await pool.query(
-    `SELECT tp.*, tc.name AS category_name
+    `SELECT tp.*,
+            tc.name AS category_name,
+            tc.slug AS category_slug,
+            u.name AS created_by_name,
+            orig.name AS replaces_test_name,
+            (SELECT COUNT(*)::int FROM exam_sessions es WHERE es.paper_id = tp.id) AS session_count,
+            (SELECT COUNT(*)::int FROM attempts a WHERE a.paper_id = tp.id) AS attempt_count
      FROM test_papers tp
      LEFT JOIN test_categories tc ON tc.id = tp.category_id
+     LEFT JOIN users u ON u.id = tp.created_by
+     LEFT JOIN test_papers orig ON orig.id = tp.replaces_test_id
      WHERE tp.id = $1`,
     [id]
   );
   return rows[0];
+}
+
+export async function getReplacements(id) {
+  const { rows } = await pool.query(
+    `SELECT id, name, status, content_version, package_hash, created_at
+     FROM test_papers
+     WHERE replaces_test_id = $1
+     ORDER BY content_version DESC, created_at DESC`,
+    [id]
+  );
+  return rows;
+}
+
+export async function getVersionHistory(paperUid) {
+  const { rows } = await pool.query(
+    `SELECT id, name, status, content_version, package_hash, replaces_test_id, created_at
+     FROM test_papers
+     WHERE paper_uid = $1
+     ORDER BY content_version DESC, created_at DESC`,
+    [paperUid]
+  );
+  return rows;
 }
 
 export async function getCorrections(id) {
@@ -158,7 +203,7 @@ export async function getCorrections(id) {
 
 export async function getPaper(id) {
   const { rows } = await pool.query(
-    `SELECT tp.id, tp.name, tp.level, tp.status, tc.slug AS category_slug
+    `SELECT tp.id, tp.name, tp.level, tp.status, tp.usage_mode, tc.slug AS category_slug
      FROM test_papers tp
      LEFT JOIN test_categories tc ON tc.id = tp.category_id
      WHERE tp.id = $1`,

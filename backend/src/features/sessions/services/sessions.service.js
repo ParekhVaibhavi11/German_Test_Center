@@ -10,7 +10,7 @@ import {
 import * as repo from '../repositories/sessions.repository.js';
 
 const NOTIFICATION_TITLE_MAX = 160;
-const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet']);
+const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet', 'practice-test']);
 
 export function assertSchedulablePaper(paper) {
   if (!paper) {
@@ -19,8 +19,11 @@ export function assertSchedulablePaper(paper) {
   if (paper.status !== 'published') {
     throw new BadRequestError('Only published test papers can be scheduled for an exam');
   }
-  if (WORKSHEET_SLUGS.has(paper.category_slug)) {
-    throw new BadRequestError('Worksheets cannot be scheduled for an exam');
+  const isPractice = paper.usage_mode
+    ? paper.usage_mode !== 'exam'
+    : WORKSHEET_SLUGS.has(paper.category_slug);
+  if (isPractice) {
+    throw new BadRequestError('Practice-only papers cannot be scheduled for an exam');
   }
 }
 

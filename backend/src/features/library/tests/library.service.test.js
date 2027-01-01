@@ -43,7 +43,7 @@ test('individual A2 takes precedence and student filters include publication, ca
   const result = await service.listLibrary(student, { categoryId: '8', q: ' Demo ', status: 'draft' });
   assert.deepEqual(result, { allowedLevels: ['A2'], counts, papers: [{ ...paper, modules: ['reading', 'writing'] }] });
   assert.match(calls[1].sql, /tp.status = 'published'/);
-  assert.match(calls[1].sql, /tc\.slug IN \('worksheet', 'b1-worksheet'\)/);
+  assert.match(calls[1].sql, /tp\.usage_mode = 'practice'/);
   assert.deepEqual(calls[1].params, [['A2'], 8, '%demo%']);
 });
 
@@ -118,8 +118,14 @@ for (const state of ['assigned', 'cancelled', 'inactive', 'nonmember']) {
 }
 
 test('details prefer configured duration and staff module reads preserve payloads', async t => {
-  queries(t, [paper], [], [paper], [paper]);
-  assert.deepEqual(await service.getPaperDetails(paper.id), { paper, corrections: [], durations: { reading: 17 } });
+  queries(t, [paper], [], [], [], [paper], [paper]);
+  const details = await service.getPaperDetails(paper.id);
+  assert.equal(details.paper.id, paper.id);
+  assert.equal(details.paper.package_integrity, 'unhashed');
+  assert.deepEqual(details.corrections, []);
+  assert.deepEqual(details.durations, { reading: 17 });
+  assert.deepEqual(details.replacements, []);
+  assert.deepEqual(details.versions, []);
   assert.deepEqual(await service.getModuleQuestions(paper.id, 'writing'), { questions: { tasks: [] }, answers: {} });
   assert.deepEqual(await service.getModuleBundle(paper.id, 'reading'), { config, data: { durationMinutes: 11 }, answers: {} });
 });

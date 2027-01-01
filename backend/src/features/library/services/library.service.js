@@ -2,6 +2,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../../../core/er
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import * as repo from '../repositories/library.repository.js';
 import * as packages from './library.package.js';
+import { computePackageHash, exists as fileExists, resolvePaperDir } from './packageUtils.js';
 import { candidatePaper } from '../../scoring/paper.js';
 import { answerKeyProblems } from '../../scoring/paperValidation.js';
 
@@ -55,9 +56,36 @@ export async function listLibrary(user, query) {
 export async function getPaperDetails(id) {
   const paper = await repo.getDetails(id);
   if (!paper) throw new NotFoundError('Test paper not found');
-  const corrections = await repo.getCorrections(id);
-  const durations = await packages.getDurations(paper);
-  return { paper, corrections, durations };
+  const [corrections, durations, replacements, versions] = await Promise.all([
+    repo.getCorrections(id),
+    packages.getDurations(paper),
+    repo.getReplacements(id),
+    repo.getVersionHistory(paper.paper_uid || id),
+  ]);
+
+  let packageIntegrity = 'missing';
+  let diskHash = null;
+  try {
+    const dirPath = await resolvePaperDir(paper.id, paper.name || '');
+    if (await fileExists(dirPath)) {
+      diskHash = await computePackageHash(dirPath);
+      if (!paper.package_hash) {
+        packageIntegrity = 'unhashed';
+      } else {
+        packageIntegrity = diskHash === paper.package_hash ? 'matches' : 'changed';
+      }
+    }
+  } catch {
+    packageIntegrity = 'missing';
+  }
+
+  return {
+    paper: { ...paper, package_integrity: packageIntegrity, disk_hash: diskHash },
+    corrections,
+    durations,
+    replacements,
+    versions,
+  };
 }
 
 export async function getModuleQuestions(id, module) {
@@ -68,22 +96,27 @@ export async function getModuleQuestions(id, module) {
   }
 }
 
-const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet']);
+const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet', 'practice-test']);
+
+function isPracticePaper(paper) {
+  if (paper?.usage_mode) return paper.usage_mode === 'practice';
+  return WORKSHEET_SLUGS.has(paper?.category_slug);
+}
 
 export async function accessiblePaper(user, id, practice = false) {
   const paper = await repo.getPaper(id);
   if (!paper) throw new NotFoundError('Test paper not found');
   const levels = await allowedLevelsFor(user);
   if (levels) {
-    const isWorksheet = WORKSHEET_SLUGS.has(paper.category_slug);
+    const isPractice = isPracticePaper(paper);
     const levelAllowed = paper.status === 'published' && levels.includes(paper.level);
     if (practice) {
-      if (!levelAllowed || !isWorksheet) {
-        throw new ForbiddenError('Only published worksheets are available for practice');
+      if (!levelAllowed || !isPractice) {
+        throw new ForbiddenError('Only published practice papers are available for practice');
       }
       return paper;
     }
-    if (!levelAllowed || !isWorksheet) {
+    if (!levelAllowed || !isPractice) {
       if (!(await repo.hasAssignment(user.id, id))) {
         throw new ForbiddenError('This test paper is not available for your assigned course');
       }

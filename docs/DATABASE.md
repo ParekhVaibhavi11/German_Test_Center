@@ -50,6 +50,9 @@ Migration 018 adds attempt_papers with one private JSONB bundle per attempt. Del
 | `023_notification_targeting_and_expiry.sql` | Adds `target_roles TEXT[]` and `expires_at TIMESTAMPTZ` to `notifications` |
 | `024_allow_audio_seconds_metadata.sql` | Allows `audio_seconds` metadata updates/backfills on published and archived papers |
 | `025_notification_session_id.sql` | Adds nullable `session_id` (`REFERENCES exam_sessions(id) ON DELETE CASCADE`) and index to `notifications` |
+| `028_protect_library_relationships.sql` | Enforces `ON DELETE RESTRICT` & `NOT NULL` on `exam_sessions.paper_id` and `attempts.paper_id`, `chk_published_paper_validated`, and usage-aware unpublish/delete protection in `immutable_published_paper()` |
+| `029_paper_usage_mode.sql` | Adds `test_papers.usage_mode` (`practice` \| `exam`) and backfills practice papers |
+| `030_drop_legacy_tests.sql` | Drops legacy `tests` table and `exam_sessions.test_id` / `attempts.test_id` columns |
 
 The runner identifies applied migrations by full filename. Preserve both 019 names.
 Use 026 for the next migration. Database scripts live in `backend/scripts/db/`.
@@ -82,10 +85,11 @@ Use 026 for the next migration. Database scripts live in `backend/scripts/db/`.
 - `id` (SERIAL PK), `level`, `name`, `slug`, `created_at`
 - UNIQUE `(level, slug)`
 
-### `test_papers` (Hybrid storage)
-- `id` (VARCHAR(120) PK), `name`, `level`, `category_id` (FK → `test_categories.id`)
-- `status` (`draft` | `published` | `archived`)
-- `package_hash`, `audio_seconds`, `validation` (JSONB), `replaces_test_id` (self-FK)
+### `test_papers` (Canonical Active Model — Hybrid Storage)
+- `test_papers` is the **single canonical model** for all active test papers, exam sessions, student attempts, and question corrections.
+- `id` (VARCHAR(120) PK), `paper_uid` (VARCHAR(120) NOT NULL), `content_version` (INTEGER DEFAULT 1), `name`, `level`, `category_id` (FK → `test_categories.id`), `usage_mode` (`practice` | `exam`)
+- `status` (`draft` | `published` | `archived`), `published_at`
+- `package_hash`, `audio_seconds`, `validation` (JSONB), `source_metadata` (JSONB), `replaces_test_id` (self-FK)
 - `created_by` (FK → `users.id`), `created_at`, `updated_at`
 
 ### `question_corrections`
@@ -93,15 +97,12 @@ Use 026 for the next migration. Database scripts live in `backend/scripts/db/`.
 - `correction_json` (JSONB), `updated_by` (FK → `users.id`), `updated_at`
 - UNIQUE `(test_id, module, question_id)`
 
-### `tests` (Legacy/DB-stored tests)
-- `id`, `title`, `level`, `category_id`, `status`, `config_json`, `modules_json`, `answers_json`, `media_dir`, `created_by`, timestamps
-
 ### `exam_sessions`
-- `id` (SERIAL PK), `test_id` (FK → `tests.id`), `paper_id` (FK → `test_papers.id`), `batch_id` (FK → `batches.id`)
-- `title`, `start_time`, `end_time`, `duration_minutes`, `is_active`, `created_at`
+- `id` (SERIAL PK), `paper_id` (NOT NULL FK → `test_papers.id` RESTRICT), `batch_id` (FK → `batches.id`)
+- `title`, `start_time`, `end_time`, `duration_minutes`, `status` (`scheduled` | `cancelled`), `is_active`, `created_by`, `created_at`, `updated_at`
 
 ### `attempts`
-- `id` (SERIAL PK), `user_id` (FK → `users.id`), `test_id` (FK → `tests.id`), `paper_id` (FK → `test_papers.id`), `session_id` (FK → `exam_sessions.id`)
+- `id` (SERIAL PK), `user_id` (FK → `users.id`), `paper_id` (NOT NULL FK → `test_papers.id` RESTRICT), `session_id` (FK → `exam_sessions.id`)
 - `mode` (`exam` | `practice`), `status` (`in_progress` | `submitted` | `pending_review` | `graded`)
 - `responses_json`, `objective_score`, `objective_max`, `writing_score`, `writing_max`, `writing_feedback`
 - `graded_by` (FK → `users.id`), `graded_at`, `started_at`, `submitted_at`

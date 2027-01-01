@@ -48,7 +48,7 @@ function safeRelativePath(encodedName) {
 }
 
 export async function uploadTestPackage(req, res) {
-  const { id, name, level = 'A1', categoryId, replacesTestId, durations } = req.body;
+  const { id, name, level = 'A1', categoryId, usageMode, replacesTestId, durations } = req.body;
   const files = req.files || [];
 
   if (!id?.trim() || !name?.trim() || files.length === 0) {
@@ -94,12 +94,22 @@ export async function uploadTestPackage(req, res) {
       await updatePackageDurations(stagingDir, parsedDurations);
     }
 
-    const validation = await validatePackage(stagingDir, cleanId);
+    const resolvedLevel = ['A1', 'A2', 'B1'].includes(level) ? level : 'A1';
+    const rawValidation = await validatePackage(stagingDir, cleanId, cleanId, resolvedLevel);
+    const validation = { ...rawValidation, checked_at: new Date().toISOString() };
     const { audioSeconds } = await measurePackageAudioSeconds(stagingDir);
 
+    let resolvedUsageMode = ['practice', 'exam'].includes(usageMode) ? usageMode : null;
+    if (!resolvedUsageMode && categoryId) {
+      const catRes = await client.query('SELECT slug FROM test_categories WHERE id = $1', [Number(categoryId)]);
+      const slug = catRes.rows[0]?.slug || '';
+      resolvedUsageMode = ['worksheet', 'b1-worksheet', 'practice-test'].includes(slug) ? 'practice' : 'exam';
+    }
+    resolvedUsageMode = resolvedUsageMode || 'exam';
+
     const { rows } = await client.query(
-      `INSERT INTO test_papers (id, paper_uid, name, level, category_id, status, validation, audio_seconds, replaces_test_id, created_by)
-       VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9)
+      `INSERT INTO test_papers (id, paper_uid, name, level, category_id, usage_mode, status, validation, audio_seconds, replaces_test_id, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7, $8, $9, $10)
        RETURNING *`,
       [
         cleanId,
@@ -107,6 +117,7 @@ export async function uploadTestPackage(req, res) {
         name.trim(),
         ['A1', 'A2', 'B1'].includes(level) ? level : 'A1',
         categoryId ? Number(categoryId) : null,
+        resolvedUsageMode,
         JSON.stringify(validation),
         audioSeconds ?? 0,
         replacesTestId || null,

@@ -1,5 +1,12 @@
 # Development Status — BFF German CBT
 
+## German Test Library Improvement Plan (Phases 1–10) · 2027-01-01
+
+- **Canonical Model & Legacy Cleanup (Phases 1, 2, 9, 10)**: Documented `test_papers` as the single canonical model in `docs/DATABASE.md`, verified live PostgreSQL + disk integrity (`148` papers, `0` legacy `tests` rows, `0` missing `paper_id` rows, `0` orphans, `0` missing/mismatched hashes), and applied `backend/db/migrations/030_drop_legacy_tests.sql` removing `tests`, `exam_sessions.test_id`, and `attempts.test_id`.
+- **DB Integrity & Lifecycle Alignment (Phases 3, 8)**: Applied `backend/db/migrations/028_protect_library_relationships.sql` (`ON DELETE RESTRICT` and `NOT NULL` on `exam_sessions.paper_id` and `attempts.paper_id`, `chk_published_paper_validated`, and usage-aware unpublish/delete guards in `immutable_published_paper()`), and aligned `unpublishPaper` / `bulkLibraryAction` in `library.controller.js` and `PapersTable.jsx`.
+- **Usage Classification & Validation (Phases 4, 5)**: Applied `backend/db/migrations/029_paper_usage_mode.sql` (`usage_mode` `'practice' | 'exam'`), updated `library.repository.js`, `library.service.js`, `sessions.service.js`, `upload.controller.js`, `useLibraryList.js`, `LibraryPage.jsx`, and `ScheduleExamModal.jsx` to filter by `usage` independently of `type`, and updated `validatePackage()` (`packageUtils.js`) to validate `config.level` and stamp `checked_at`.
+- **Version Management & Staff UI Visibility (Phases 6, 7)**: Updated `library.repository.js` and `library.service.js` to return `session_count`, `attempt_count`, `created_by_name`, `replaces_test_name`, `replacements`, `versions`, and live `package_integrity`, and surfaced them in `PapersTable.jsx` and `PaperDetails.jsx`.
+
 ## Exam Schedule Notification Removal After Test Completion · 2027-01-01
 
 - Added migration `backend/db/migrations/025_notification_session_id.sql` (`notifications.session_id` referencing `exam_sessions(id) ON DELETE CASCADE`) and updated `docs/DATABASE.md`.

@@ -11,6 +11,7 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
   const [tab, setTabState] = useState(initialTab);
   const [levelFilter, setLevelFilterState] = useState('');
   const [categoryFilter, setCategoryFilterState] = useState('');
+  const [usageFilter, setUsageFilterState] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [pagination, setPagination] = useState({
@@ -42,6 +43,7 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
             ...(tab !== 'all' ? { status: tab } : {}),
             ...(levelFilter ? { level: levelFilter } : {}),
             ...(categoryFilter ? { type: categoryFilter } : {}),
+            ...(usageFilter ? { usage: usageFilter } : {}),
             page,
             limit: pageSize,
           },
@@ -70,7 +72,7 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
         }
       }
     },
-    [debouncedSearch, tab, levelFilter, categoryFilter, page, pageSize]
+    [debouncedSearch, tab, levelFilter, categoryFilter, usageFilter, page, pageSize]
   );
 
   useEffect(() => {
@@ -99,10 +101,16 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
     setPage(1);
   }, []);
 
+  const setUsageFilter = useCallback((next) => {
+    setUsageFilterState(next);
+    setPage(1);
+  }, []);
+
   const clearAllFilters = useCallback(() => {
     clearSearch();
     setLevelFilterState('');
     setCategoryFilterState('');
+    setUsageFilterState('');
     setPage(1);
   }, [clearSearch]);
 
@@ -123,6 +131,8 @@ export function useLibraryList({ initialTab = 'all' } = {}) {
     setLevelFilter,
     categoryFilter,
     setCategoryFilter,
+    usageFilter,
+    setUsageFilter,
     page,
     setPage,
     pageSize,

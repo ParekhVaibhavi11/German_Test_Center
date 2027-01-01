@@ -53,6 +53,8 @@ export default function TestLibraryView({ canDelete = false }) {
     setLevelFilter,
     categoryFilter,
     setCategoryFilter,
+    usageFilter,
+    setUsageFilter,
     setPage,
     pageSize,
     setPageSize,
@@ -638,7 +640,19 @@ export default function TestLibraryView({ canDelete = false }) {
             <option value="Worksheet">Worksheet</option>
           </select>
         </label>
-        {(search || levelFilter || categoryFilter) && (
+        <label className="ud-filter-label">
+          Usage
+          <select
+            className="ud-select"
+            value={usageFilter}
+            onChange={(event) => setUsageFilter(event.target.value)}
+          >
+            <option value="">All usages</option>
+            <option value="exam">Exam</option>
+            <option value="practice">Practice</option>
+          </select>
+        </label>
+        {(search || levelFilter || categoryFilter || usageFilter) && (
           <button type="button" className="ud-clear" onClick={clearAllFilters}>
             Clear all filters
           </button>
@@ -754,7 +768,7 @@ export default function TestLibraryView({ canDelete = false }) {
         rows={paged.rows}
         loading={loading}
         error={error}
-        filtered={Boolean(search || tab !== 'all' || levelFilter || categoryFilter)}
+        filtered={Boolean(search || tab !== 'all' || levelFilter || categoryFilter || usageFilter)}
         selectedSet={selectedSet}
         allSelected={allVisibleSelected}
         someSelected={someVisibleSelected}

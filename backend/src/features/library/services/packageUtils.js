@@ -49,7 +49,12 @@ export async function readJsonClean(filePath) {
   return JSON.parse(raw.replace(/^\uFEFF/, ''));
 }
 
-export async function validatePackage(dirPath, catalogId = path.basename(dirPath), paperUid = catalogId) {
+export async function validatePackage(
+  dirPath,
+  catalogId = path.basename(dirPath),
+  paperUid = catalogId,
+  expectedLevel = null
+) {
   const errors = [];
   const modules = {};
   const read = async relative => {
@@ -69,6 +74,14 @@ export async function validatePackage(dirPath, catalogId = path.basename(dirPath
     if (config.paperId !== paperUid) errors.push('config.json paperId must match ' + paperUid);
   } else if ((config.testId ?? config.id) !== catalogId) {
     errors.push('config.json testId or id must match ' + catalogId);
+  }
+  if (config.level != null) {
+    const cfgLevel = String(config.level).trim().toUpperCase();
+    if (!['A1', 'A2', 'B1'].includes(cfgLevel)) {
+      errors.push('config.json level must be A1, A2, or B1');
+    } else if (expectedLevel && cfgLevel !== String(expectedLevel).trim().toUpperCase()) {
+      errors.push(`config.json level (${cfgLevel}) does not match paper level (${expectedLevel})`);
+    }
   }
   const declared = config.sections ?? ['listening', 'reading', 'writing'];
   if (!Array.isArray(declared) || !declared.length || new Set(declared).size !== declared.length ||

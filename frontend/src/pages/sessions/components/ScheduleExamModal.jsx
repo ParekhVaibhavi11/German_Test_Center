@@ -7,10 +7,12 @@ import ModuleDurationsEditor, {
   sumDurations,
 } from '../../library/components/ModuleDurationsEditor.jsx';
 
-const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet']);
+const WORKSHEET_SLUGS = new Set(['worksheet', 'b1-worksheet', 'practice-test']);
 
 function isSchedulablePaper(paper) {
-  return paper?.status === 'published' && !WORKSHEET_SLUGS.has(paper?.category_slug);
+  if (paper?.status !== 'published') return false;
+  if (paper?.usage_mode) return paper.usage_mode === 'exam';
+  return !WORKSHEET_SLUGS.has(paper?.category_slug);
 }
 
 function toLocalDateTimeInput(value) {

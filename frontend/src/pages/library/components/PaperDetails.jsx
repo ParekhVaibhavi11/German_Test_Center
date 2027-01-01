@@ -33,16 +33,25 @@ export default function LibraryDetailsDialog({ paper, onClose }) {
   const completeDurations =
     modules.length > 0 &&
     modules.every((key) => Number.isFinite(Number(durations[key])) && Number(durations[key]) > 0);
+  const integrityLabels = {
+    matches: 'Matches stored hash',
+    changed: 'Changed on disk since publish',
+    missing: 'Package folder missing',
+    unhashed: 'Not hashed (draft)',
+  };
+  const replacementsList = Array.isArray(data?.replacements) ? data.replacements : [];
   const facts = details
     ? [
         ['Name', details.name],
         ['Package ID', details.id],
         ['Level', details.level || 'Unavailable'],
         ['Type', details.category_name || 'Unassigned'],
+        ['Usage', details.usage_mode === 'practice' ? 'Practice' : 'Exam'],
         ['Status', details.status || 'Unavailable'],
+        ['Version', `v${details.content_version || 1} (${details.paper_uid || details.id})`],
         ['Created', dateLabel(details.created_at, true)],
         ['Updated', dateLabel(details.updated_at, true)],
-        ['Uploaded by', 'Unavailable'],
+        ['Uploaded by', details.created_by_name || 'System / Seeder'],
         ['Listening audio', audioLabel(details.audio_seconds, hasListeningModule(details))],
         [
           'Configured test duration',
@@ -50,8 +59,30 @@ export default function LibraryDetailsDialog({ paper, onClose }) {
             ? `${modules.reduce((sum, key) => sum + Number(durations[key]), 0)} minutes`
             : 'Unavailable',
         ],
-        ['Corrects', details.replaces_test_id || 'No replacement recorded'],
-        ['Used in', 'Unavailable'],
+        [
+          'Corrects',
+          details.replaces_test_id
+            ? `${details.replaces_test_id}${details.replaces_test_name ? ` (${details.replaces_test_name})` : ''}`
+            : 'No replacement recorded',
+        ],
+        [
+          'Replaced by',
+          replacementsList.length
+            ? replacementsList.map((r) => `${r.id} (${r.status}, v${r.content_version || 1})`).join(', ')
+            : 'None (latest)',
+        ],
+        [
+          'Package hash',
+          details.package_hash ? `${String(details.package_hash).slice(0, 12)}…` : 'Not hashed yet',
+        ],
+        [
+          'Package integrity',
+          integrityLabels[details.package_integrity] || 'Unavailable',
+        ],
+        [
+          'Used in',
+          `${Number(details.session_count || 0)} session(s), ${Number(details.attempt_count || 0)} attempt(s)`,
+        ],
       ]
     : [];
   return (

@@ -22,8 +22,8 @@ mock.method(pool, 'query', async (sql, params) => {
     return { rows: [{ id: params[0], role: roles[params[0]], status: 'approved', course_level: 'A1' }] };
   }
   if (sql.includes('FROM test_categories')) return { rows: [] };
-  if (sql.includes('COUNT(*)')) return { rows: [{ all: 0 }] };
-  if (sql.includes('FROM exam_sessions')) return { rows: [] };
+  if (sql.includes('COUNT(*) FILTER') || sql.includes('AS total')) return { rows: [{ all: 0 }] };
+  if (sql.includes('FROM exam_sessions') && !sql.includes('FROM test_papers')) return { rows: [] };
   if (sql.includes('FROM test_papers')) {
     if (params?.[0] === 'fixture') return { rows: [{ id: 'fixture', level: 'A1', status: 'published' }] };
     if (params?.[0] === 'draft') return { rows: [{ id: 'draft', status: 'draft', level: 'A1' }] };
