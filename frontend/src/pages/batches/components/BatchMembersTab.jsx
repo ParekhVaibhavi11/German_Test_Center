@@ -4,6 +4,7 @@ import { batchesApi } from '../api/batchesApi.js';
 import { matchesAnyGermanSearch } from '../../../utils/searchNormalize.js';
 import BulkAssignModal from './BulkAssignModal.jsx';
 import ConflictResolutionModal from './ConflictResolutionModal.jsx';
+import { CoursePriorityConflictCard } from '../../users/components/CourseLevelPills.jsx';
 
 export default function BatchMembersTab({ batch, memberRole = 'student', candidates = [], onBatchUpdated }) {
   const [search, setSearch] = useState('');
@@ -19,6 +20,8 @@ export default function BatchMembersTab({ batch, memberRole = 'student', candida
   const [removeTarget, setRemoveTarget] = useState(null);
   const [removeReason, setRemoveReason] = useState('');
   const [conflictState, setConflictState] = useState(null);
+  const [coursePriorityConflict, setCoursePriorityConflict] = useState(null);
+  const [coursePriorityChoice, setCoursePriorityChoice] = useState('student');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -89,7 +92,17 @@ export default function BatchMembersTab({ batch, memberRole = 'student', candida
       setSelectedUserId('');
     } catch (err) {
       const details = err.data?.details;
-      if (err.status === 409 && details && (details.code === 'SCHEDULE_CONFLICT' || details.code === 'CAPACITY_REACHED')) {
+      if (err.status === 409 && details && details.code === 'COURSE_PRIORITY_CONFLICT') {
+        setCoursePriorityChoice('student');
+        setCoursePriorityConflict({
+          ...details,
+          pendingPayload: {
+            userId: Number(selectedUserId),
+            memberRole,
+            levels: selectedLevels,
+          },
+        });
+      } else if (err.status === 409 && details && (details.code === 'SCHEDULE_CONFLICT' || details.code === 'CAPACITY_REACHED')) {
         setConflictState({
           ...details,
           message: err.message,
@@ -457,6 +470,77 @@ export default function BatchMembersTab({ batch, memberRole = 'student', candida
           setSelectedUserId('');
         }}
       />
+
+      {coursePriorityConflict && (
+        <div
+          className="portal-modal-backdrop"
+          onClick={() => !saving && setCoursePriorityConflict(null)}
+        >
+          <div className="portal-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0, marginBottom: 6 }}>Confirm Course Priority</h3>
+            <CoursePriorityConflictCard
+              studentLevels={coursePriorityConflict.studentLevels || []}
+              batchLevels={coursePriorityConflict.batchLevels || []}
+              priority={coursePriorityChoice}
+              onChange={setCoursePriorityChoice}
+              subjectLabel={coursePriorityConflict.member?.name || 'This student'}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+              <button
+                type="button"
+                className="portal-btn-outline"
+                disabled={saving}
+                onClick={() => setCoursePriorityConflict(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="portal-btn-primary"
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    const res = await batchesApi.assignMember(batch.id, {
+                      ...coursePriorityConflict.pendingPayload,
+                      coursePriority: coursePriorityChoice,
+                    });
+                    onBatchUpdated(res.batch);
+                    setCoursePriorityConflict(null);
+                    setShowAdd(false);
+                    setSelectedUserId('');
+                  } catch (retryErr) {
+                    const details = retryErr.data?.details;
+                    if (
+                      retryErr.status === 409 &&
+                      details &&
+                      (details.code === 'SCHEDULE_CONFLICT' || details.code === 'CAPACITY_REACHED')
+                    ) {
+                      setCoursePriorityConflict(null);
+                      setConflictState({
+                        ...details,
+                        message: retryErr.message,
+                        pendingPayload: {
+                          ...coursePriorityConflict.pendingPayload,
+                          coursePriority: coursePriorityChoice,
+                        },
+                        requestedLevels: coursePriorityConflict.pendingPayload.levels,
+                      });
+                    } else {
+                      setError(retryErr.message || 'Failed to assign member');
+                      setCoursePriorityConflict(null);
+                    }
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                {saving ? 'Assigning...' : 'Confirm & Assign'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

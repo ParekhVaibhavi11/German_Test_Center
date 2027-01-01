@@ -221,7 +221,7 @@ export async function insertAuditLog(client, { batchId, actorId, action, targetU
 
 export async function findUserForBatchAssignment(client, userId) {
   const { rows } = await client.query(
-    `SELECT u.id, u.name, u.email, u.role, u.status, u.branch_id,
+    `SELECT u.id, u.name, u.email, u.role, u.status, u.branch_id, u.course_level, u.course_levels,
             br.name AS branch_name,
             COALESCE(
               (SELECT array_agg(tb.branch_id) FROM teacher_branches tb WHERE tb.user_id = u.id),

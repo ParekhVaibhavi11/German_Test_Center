@@ -47,6 +47,18 @@ test('individual A2 takes precedence and student filters include publication, ca
   assert.deepEqual(calls[1].params, [['A2'], 8, '%demo%']);
 });
 
+test('individual multi-level course_levels takes precedence over batches and exposes all selected levels', async t => {
+  const counts = { all: 1, published: 1 };
+  const calls = queries(t, [{ course_levels: ['A1', 'A2'], course_level: 'A1' }], [paper], [counts]);
+  const result = await service.listLibrary(student, {});
+  assert.deepEqual(result, {
+    allowedLevels: ['A1', 'A2'],
+    counts,
+    papers: [{ ...paper, modules: ['reading', 'writing'] }],
+  });
+  assert.deepEqual(calls[1].params, [['A1', 'A2']]);
+});
+
 test('active student batches supply multiple eligible levels and category filter', async t => {
   const calls = queries(t, [{ course_level: 'C1' }], [{ level: 'A1' }, { level: 'B1' }, { level: 'C1' }], []);
   const result = await service.listLibraryCategories(student, { level: 'B1' });

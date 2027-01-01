@@ -7,6 +7,10 @@ export async function findCoursesByStudentId(studentId) {
             b.level,
             b.level AS batch_level,
             su.course_level AS student_course_level,
+            COALESCE(
+              NULLIF(su.course_levels, ARRAY[]::TEXT[]),
+              CASE WHEN su.course_level IS NOT NULL THEN ARRAY[su.course_level] ELSE ARRAY[]::TEXT[] END
+            ) AS student_course_levels,
             COALESCE(su.course_level, b.level) AS effective_level,
             b.description,
             b.timing,
@@ -21,7 +25,19 @@ export async function findCoursesByStudentId(studentId) {
               SELECT COUNT(*)::int
               FROM test_papers tp
               WHERE tp.status = 'published'
-                AND tp.level = COALESCE(su.course_level, b.level)
+                AND (
+                  CASE
+                    WHEN cardinality(su.course_levels) > 0 THEN tp.level = ANY(su.course_levels)
+                    WHEN su.course_level IS NOT NULL THEN tp.level = su.course_level
+                    ELSE (
+                      tp.level = b.level
+                      OR EXISTS (
+                        SELECT 1 FROM batch_courses bc
+                        WHERE bc.batch_id = b.id AND bc.level = tp.level
+                      )
+                    )
+                  END
+                )
             ) AS published_test_count,
             (
               SELECT COUNT(*)::int
@@ -52,7 +68,7 @@ export async function findCoursesByStudentId(studentId) {
       AND tbm.member_role = 'teacher'
      LEFT JOIN users tu
        ON tu.id = tbm.user_id
-     GROUP BY b.id, sbm.assigned_at, su.course_level
+     GROUP BY b.id, sbm.assigned_at, su.course_level, su.course_levels
      ORDER BY sbm.assigned_at DESC`,
     [studentId]
   );

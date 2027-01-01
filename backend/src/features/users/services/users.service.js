@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../core/errors/AppError.js';
 import { buildPaginatedResponse, parseListParams } from '../../../core/utils/pagination.js';
 import { presence } from '../../notifications/services/presence.js';
+import { publishNotificationEvent } from '../../notifications/services/notificationStream.js';
 import * as usersRepo from '../repositories/users.repository.js';
 
 const VALID_ROLES = ['student', 'teacher', 'admin'];
@@ -10,6 +11,37 @@ const VALID_LEVELS = ['A1', 'A2', 'B1'];
 const VALID_STATUSES = ['pending', 'approved', 'rejected'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9._-]+$/;
+
+function parseCourseLevelsInput({ courseLevels, courseLevel }) {
+  if (courseLevels !== undefined) {
+    if (!Array.isArray(courseLevels)) {
+      throw new BadRequestError('Invalid course levels (must be an array of A1, A2, or B1)');
+    }
+    const cleaned = courseLevels
+      .map((l) => String(l || '').trim().toUpperCase())
+      .filter(Boolean);
+    for (const lvl of cleaned) {
+      if (!VALID_LEVELS.includes(lvl)) {
+        throw new BadRequestError('Invalid course level (must be A1, A2, or B1)');
+      }
+    }
+    return {
+      provided: true,
+      levels: VALID_LEVELS.filter((lvl) => cleaned.includes(lvl)),
+    };
+  }
+  if (courseLevel !== undefined) {
+    if (courseLevel === null || courseLevel === '') {
+      return { provided: true, levels: [] };
+    }
+    const lvl = String(courseLevel).trim().toUpperCase();
+    if (!VALID_LEVELS.includes(lvl)) {
+      throw new BadRequestError('Invalid course level (must be A1, A2, or B1)');
+    }
+    return { provided: true, levels: [lvl] };
+  }
+  return { provided: false, levels: undefined };
+}
 
 function buildBatchChangeSummary(addedBatchIds, removedBatchIds, nameById) {
   const parts = [];
@@ -79,6 +111,7 @@ export async function createUser(body) {
     role = 'student',
     status = 'approved',
     courseLevel,
+    courseLevels,
     branchId,
   } = body;
 
@@ -109,12 +142,9 @@ export async function createUser(body) {
   if (!VALID_ROLES.includes(role)) {
     throw new BadRequestError('Invalid role');
   }
-  if (courseLevel && !VALID_LEVELS.includes(courseLevel)) {
-    throw new BadRequestError('Invalid course level (must be A1, A2, or B1)');
-  }
-
-  const normalizedCourseLevel =
-    role === 'student' && courseLevel && VALID_LEVELS.includes(courseLevel) ? courseLevel : null;
+  const parsedLevels = parseCourseLevelsInput({ courseLevels, courseLevel });
+  const normalizedCourseLevels = role === 'student' && parsedLevels.provided ? parsedLevels.levels : [];
+  const normalizedCourseLevel = normalizedCourseLevels[0] || null;
   const passwordHash = await bcrypt.hash(password, 10);
 
   const { conflict, user } = await usersRepo.createUserWithBranch({
@@ -126,6 +156,7 @@ export async function createUser(body) {
     passwordHash,
     role,
     courseLevel: normalizedCourseLevel,
+    courseLevels: normalizedCourseLevels,
     branchId: branchId ? Number(branchId) : null,
     status,
   });
@@ -292,34 +323,29 @@ export async function bulkCreateUsers(body) {
   };
 }
 
-export async function updateUserStatus(id, { status, role, courseLevel }) {
+export async function updateUserStatus(id, { status, role, courseLevel, courseLevels }) {
   if (!VALID_STATUSES.includes(status)) {
     throw new BadRequestError('Invalid status');
   }
   if (role !== undefined && role !== null && !VALID_ROLES.includes(role)) {
     throw new BadRequestError('Invalid role');
   }
-  if (
-    courseLevel !== undefined &&
-    courseLevel !== null &&
-    courseLevel !== '' &&
-    !VALID_LEVELS.includes(courseLevel)
-  ) {
-    throw new BadRequestError('Invalid course level (must be A1, A2, or B1)');
-  }
-  const updateCourse = courseLevel !== undefined || (role && role !== 'student');
-  const normalizedCourseLevel =
+  const parsedLevels = parseCourseLevelsInput({ courseLevels, courseLevel });
+  const updateCourse = parsedLevels.provided || (role && role !== 'student');
+  const normalizedCourseLevels =
     role && role !== 'student'
-      ? null
-      : courseLevel && VALID_LEVELS.includes(courseLevel)
-        ? courseLevel
-        : null;
+      ? []
+      : parsedLevels.provided
+        ? parsedLevels.levels
+        : [];
+  const normalizedCourseLevel = normalizedCourseLevels[0] || null;
 
   const user = await usersRepo.updateUserStatusById(id, {
     status,
     role,
     updateCourse,
     courseLevel: normalizedCourseLevel,
+    courseLevels: normalizedCourseLevels,
   });
   if (!user) {
     throw new NotFoundError('User not found');
@@ -351,6 +377,7 @@ export async function updateUser(id, actorUserId, body) {
     status,
     batchIds,
     courseLevel,
+    courseLevels,
     roleChangeReason,
     batchChangeReason,
   } = body;
@@ -384,14 +411,7 @@ export async function updateUser(id, actorUserId, body) {
   if (status !== undefined && !VALID_STATUSES.includes(status)) {
     throw new BadRequestError('Invalid status');
   }
-  if (
-    courseLevel !== undefined &&
-    courseLevel !== null &&
-    courseLevel !== '' &&
-    !VALID_LEVELS.includes(courseLevel)
-  ) {
-    throw new BadRequestError('Invalid course level (must be A1, A2, or B1)');
-  }
+  const parsedLevels = parseCourseLevelsInput({ courseLevels, courseLevel });
 
   try {
     const result = await usersRepo.updateUserWithBatches(
@@ -408,7 +428,8 @@ export async function updateUser(id, actorUserId, body) {
         role,
         status,
         batchIds,
-        courseLevel,
+        courseLevel: parsedLevels.provided ? parsedLevels.levels[0] || null : undefined,
+        courseLevels: parsedLevels.provided ? parsedLevels.levels : undefined,
         roleChangeReason,
         batchChangeReason,
       },
@@ -421,6 +442,10 @@ export async function updateUser(id, actorUserId, body) {
     if (result.validationError) {
       throw new BadRequestError(result.validationError);
     }
+    if (Array.isArray(batchIds)) {
+      publishNotificationEvent({ targetUserId: Number(id) });
+      publishNotificationEvent({ targetRoles: ['teacher'] });
+    }
     return result.user;
   } catch (err) {
     if (err.code === '23505') {
@@ -431,7 +456,16 @@ export async function updateUser(id, actorUserId, body) {
 }
 
 export async function bulkUserAction(actorUserId, body) {
-  const { userIds, action, role, courseLevel, batchIds, mode = 'add', reason } = body || {};
+  const {
+    userIds,
+    action,
+    role,
+    courseLevel,
+    batchIds,
+    mode = 'add',
+    reason,
+    coursePriority = 'student',
+  } = body || {};
 
   if (!Array.isArray(userIds) || userIds.length === 0) {
     throw new BadRequestError('Select at least one user');
@@ -458,6 +492,9 @@ export async function bulkUserAction(actorUserId, body) {
     if (!Array.isArray(batchIds) || batchIds.length === 0) {
       throw new BadRequestError('Select at least one batch');
     }
+    if (!['student', 'batch'].includes(coursePriority)) {
+      throw new BadRequestError('Invalid coursePriority (must be student or batch)');
+    }
     if (typeof reason !== 'string' || reason.trim().length < 5) {
       throw new BadRequestError('Please provide a reason (at least 5 characters) for batch changes');
     }
@@ -476,13 +513,19 @@ export async function bulkUserAction(actorUserId, body) {
       const outcome = await usersRepo.runBulkUserAction(
         targetId,
         actorUserId,
-        { action, role, courseLevel, cleanBatchIds, mode, trimmedReason },
+        { action, role, courseLevel, cleanBatchIds, mode, trimmedReason, coursePriority },
         buildBatchChangeSummary
       );
       if (outcome.failed) failed.push(outcome.failed);
       if (outcome.succeeded) succeeded.push(outcome.succeeded);
     } catch (rowErr) {
       failed.push({ id: targetId, error: rowErr.message || 'Action failed' });
+    }
+  }
+
+  if (action === 'assign_batches' && succeeded.length > 0) {
+    for (const s of succeeded) {
+      publishNotificationEvent({ targetUserId: Number(s.id) });
     }
   }
 

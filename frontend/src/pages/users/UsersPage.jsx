@@ -23,6 +23,12 @@ import {
 } from '../../components/DirectoryUI.jsx';
 import BulkUploadUsersModal from './components/BulkUploadUsersModal.jsx';
 import CreateUserModal from './components/CreateUserModal.jsx';
+import CourseLevelPills, {
+  CoursePriorityConflictCard,
+  detectCoursePriorityConflict,
+  extractUserCourseLevels,
+  formatCourseLevelsLabel,
+} from './components/CourseLevelPills.jsx';
 import Modal from '../../components/common/Modal.jsx';
 import UsersTable from './components/UsersTable.jsx';
 import { useUsersList } from './hooks/useUsersList.js';
@@ -85,6 +91,7 @@ export default function UsersView({
   const [manageOriginal, setManageOriginal] = useState(null);
   const [manageErrors, setManageErrors] = useState({});
   const [manageConfirmStep, setManageConfirmStep] = useState(false);
+  const [manageCoursePriority, setManageCoursePriority] = useState('student');
   const [manageSaving, setManageSaving] = useState(false);
   const manageBodyRef = useRef(null);
   const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
@@ -262,6 +269,7 @@ export default function UsersView({
         batchIds: bulkModal.batchIds,
         mode: bulkModal.mode,
         reason: bulkModal.reason,
+        coursePriority: bulkModal.coursePriority || 'student',
       });
       const okCount = res.summary?.succeeded ?? 0;
       const failCount = res.summary?.failed ?? 0;
@@ -373,6 +381,7 @@ export default function UsersView({
       subject: u.subject || '',
       role: u.role || 'student',
       courseLevel: u.course_level || '',
+      courseLevels: extractUserCourseLevels(u),
       status: u.status || 'approved',
       batchIds: (u.batches || []).map((b) => b.id),
       roleChangeReason: '',
@@ -386,6 +395,7 @@ export default function UsersView({
     setManageUser(initial);
     setManageErrors({});
     setManageConfirmStep(false);
+    setManageCoursePriority('student');
     setBatchDropdownOpen(false);
     setBatchSearch('');
   };
@@ -396,9 +406,55 @@ export default function UsersView({
     setManageOriginal(null);
     setManageErrors({});
     setManageConfirmStep(false);
+    setManageCoursePriority('student');
     setBatchDropdownOpen(false);
     setBatchSearch('');
   };
+
+  const manageCourseConflict = useMemo(() => {
+    if (!manageUser || manageUser.role !== 'student') {
+      return { hasConflict: false, studentLevels: [], batchLevels: [] };
+    }
+    const assignedBatches = manageUser.batchIds
+      .map((id) => knownBatchesById.get(id))
+      .filter(Boolean);
+    return detectCoursePriorityConflict(manageUser.courseLevels, assignedBatches);
+  }, [manageUser, knownBatchesById]);
+
+  const bulkCourseConflict = useMemo(() => {
+    if (!bulkModal || bulkModal.action !== 'assign_batches') {
+      return { hasConflict: false, studentLevels: [], batchLevels: [], affectedCount: 0 };
+    }
+    const targetBatches = (bulkModal.batchIds || [])
+      .map((id) => knownBatchesById.get(id))
+      .filter(Boolean);
+    const selectedStudents = users.filter(
+      (u) => selectedSet.has(u.id) && u.role === 'student'
+    );
+    const conflictingStudents = [];
+    const allStudentLevels = new Set();
+    const allBatchLevels = new Set();
+    for (const s of selectedStudents) {
+      const sLevels = extractUserCourseLevels(s);
+      if (sLevels.length === 0) continue;
+      const effectiveBatches =
+        bulkModal.mode === 'replace'
+          ? targetBatches
+          : [...(s.batches || []), ...targetBatches];
+      const check = detectCoursePriorityConflict(sLevels, effectiveBatches);
+      if (check.hasConflict) {
+        conflictingStudents.push(s);
+        check.studentLevels.forEach((l) => allStudentLevels.add(l));
+        check.batchLevels.forEach((l) => allBatchLevels.add(l));
+      }
+    }
+    return {
+      hasConflict: conflictingStudents.length > 0,
+      studentLevels: [...allStudentLevels].sort(),
+      batchLevels: [...allBatchLevels].sort(),
+      affectedCount: conflictingStudents.length,
+    };
+  }, [bulkModal, users, selectedSet, knownBatchesById]);
 
   const isBatchChanged = useMemo(() => {
     if (!manageOriginal || !manageUser) return false;
@@ -430,9 +486,13 @@ export default function UsersView({
     check('Status', manageOriginal.status, manageUser.status);
     if (manageUser.role === 'student' || manageOriginal.role === 'student') {
       const origCourse =
-        manageOriginal.role === 'student' ? manageOriginal.courseLevel || 'Use Batch Level' : '—';
+        manageOriginal.role === 'student'
+          ? formatCourseLevelsLabel(manageOriginal.courseLevels)
+          : '—';
       const nextCourse =
-        manageUser.role === 'student' ? manageUser.courseLevel || 'Use Batch Level' : '—';
+        manageUser.role === 'student'
+          ? formatCourseLevelsLabel(manageUser.courseLevels)
+          : '—';
       if (origCourse !== nextCourse)
         diffs.push({ label: 'Student Course', from: origCourse, to: nextCourse });
     }
@@ -512,13 +572,20 @@ export default function UsersView({
 
     setManageSaving(true);
     try {
+      const effectiveCourseLevels =
+        manageUser.role !== 'student'
+          ? []
+          : manageCourseConflict.hasConflict && manageCoursePriority === 'batch'
+            ? []
+            : manageUser.courseLevels;
       const payload = {
         ...manageUser,
         name: manageUser.name.trim(),
         username: manageUser.username.trim().toLowerCase(),
         email: manageUser.email.trim().toLowerCase(),
         mobile: manageUser.mobile.trim(),
-        courseLevel: manageUser.role === 'student' ? manageUser.courseLevel : '',
+        courseLevels: effectiveCourseLevels,
+        courseLevel: effectiveCourseLevels[0] || '',
         roleChangeReason: isStudentTeacherSwitch ? manageUser.roleChangeReason.trim() : undefined,
         batchChangeReason: isBatchChanged ? manageUser.batchChangeReason.trim() : undefined,
       };
@@ -1031,20 +1098,14 @@ export default function UsersView({
                           />
                         </div>
                         {manageUser.role === 'student' && (
-                          <div className="auth-field">
-                            <label>Student Course (Priority over Batch)</label>
-                            <select
-                              className="auth-input"
-                              value={manageUser.courseLevel}
-                              onChange={(e) =>
-                                setManageUser({ ...manageUser, courseLevel: e.target.value })
+                          <div className="auth-field manage-modal-full">
+                            <label>Student Courses (Priority over Batch)</label>
+                            <CourseLevelPills
+                              value={manageUser.courseLevels}
+                              onChange={(levels) =>
+                                setManageUser({ ...manageUser, courseLevels: levels })
                               }
-                            >
-                              <option value="">Use Batch Level</option>
-                              <option value="A1">A1</option>
-                              <option value="A2">A2</option>
-                              <option value="B1">B1</option>
-                            </select>
+                            />
                           </div>
                         )}
                         {manageUser.role === 'teacher' && (
@@ -1073,7 +1134,17 @@ export default function UsersView({
                         </div>
                       </div>
 
-                      {isStudentTeacherSwitch && (
+                      {manageCourseConflict.hasConflict && (
+                      <CoursePriorityConflictCard
+                        studentLevels={manageCourseConflict.studentLevels}
+                        batchLevels={manageCourseConflict.batchLevels}
+                        priority={manageCoursePriority}
+                        onChange={setManageCoursePriority}
+                        subjectLabel={manageOriginal?.name || 'This student'}
+                      />
+                    )}
+
+                    {isStudentTeacherSwitch && (
                         <div
                           style={{
                             marginTop: 14,
@@ -1346,6 +1417,16 @@ export default function UsersView({
                         </div>
                       ))}
                     </div>
+
+                    {manageCourseConflict.hasConflict && (
+                      <CoursePriorityConflictCard
+                        studentLevels={manageCourseConflict.studentLevels}
+                        batchLevels={manageCourseConflict.batchLevels}
+                        priority={manageCoursePriority}
+                        onChange={setManageCoursePriority}
+                        subjectLabel={manageOriginal?.name || 'This student'}
+                      />
+                    )}
 
                     {isStudentTeacherSwitch && (
                       <div
@@ -1790,6 +1871,15 @@ export default function UsersView({
                         <span>{selectedIds.length} user(s)</span>
                       </div>
                     </div>
+                    {bulkModal.action === 'assign_batches' && bulkCourseConflict.hasConflict && (
+                      <CoursePriorityConflictCard
+                        studentLevels={bulkCourseConflict.studentLevels}
+                        batchLevels={bulkCourseConflict.batchLevels}
+                        priority={bulkModal.coursePriority || 'student'}
+                        onChange={(p) => setBulkModal((prev) => ({ ...prev, coursePriority: p }))}
+                        subjectLabel={`${bulkCourseConflict.affectedCount} selected student(s)`}
+                      />
+                    )}
                     {bulkModal.action === 'assign_batches' && bulkModal.reason?.trim() && (
                       <div
                         style={{

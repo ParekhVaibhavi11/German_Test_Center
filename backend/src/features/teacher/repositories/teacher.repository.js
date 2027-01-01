@@ -84,6 +84,7 @@ export async function findStudentsByTeacherId(
             u.qualification,
             u.address,
             u.course_level,
+            u.course_levels,
             u.status,
             (
               SELECT MAX(GREATEST(a.submitted_at, a.started_at))
@@ -166,7 +167,7 @@ async function assertTeacherOwnsStudent(client, teacherId, studentId) {
 export async function updateStudentForTeacher(
   teacherId,
   studentId,
-  { name, username, email, mobile, qualification, address, courseLevel, status, batchIds }
+  { name, username, email, mobile, qualification, address, courseLevel, courseLevels, status, batchIds }
 ) {
   const client = await pool.connect();
   try {
@@ -189,8 +190,12 @@ export async function updateStudentForTeacher(
       throw err;
     }
 
-    const normalizedCourseLevel =
-      courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel) ? courseLevel : null;
+    const normalizedCourseLevels = Array.isArray(courseLevels)
+      ? ['A1', 'A2', 'B1'].filter((lvl) => courseLevels.includes(lvl))
+      : courseLevel && ['A1', 'A2', 'B1'].includes(courseLevel)
+        ? [courseLevel]
+        : [];
+    const normalizedCourseLevel = normalizedCourseLevels[0] || null;
 
     const { rows } = await client.query(
       `UPDATE users
@@ -201,10 +206,11 @@ export async function updateStudentForTeacher(
            qualification = $5,
            address = $6,
            course_level = $7,
-           status = COALESCE($8, status),
+           course_levels = $8::text[],
+           status = COALESCE($9, status),
            updated_at = NOW()
-       WHERE id = $9 AND role = 'student'
-       RETURNING id, username, name, email, mobile, qualification, address, course_level, status`,
+       WHERE id = $10 AND role = 'student'
+       RETURNING id, username, name, email, mobile, qualification, address, course_level, course_levels, status`,
       [
         trimmedName,
         trimmedUsername,
@@ -213,6 +219,7 @@ export async function updateStudentForTeacher(
         qualification ? String(qualification).trim() : null,
         address ? String(address).trim() : null,
         normalizedCourseLevel,
+        normalizedCourseLevels,
         status || null,
         studentId,
       ]

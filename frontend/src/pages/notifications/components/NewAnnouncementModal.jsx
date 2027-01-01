@@ -1,5 +1,5 @@
 import * as notificationsApi from '../api/notificationsApi.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   Info,
   Megaphone,
+  Users,
 } from 'lucide-react';
+import { request } from '../../../shared/api/client.js';
 import Modal from '../../../components/common/Modal.jsx';
 import '../NotificationCenter.css';
 
@@ -24,10 +26,14 @@ const SEVERITY_OPTIONS = [
   { id: 'success', label: 'Update', Icon: CheckCircle2, cls: 'is-success' },
 ];
 
-export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
+export default function NewAnnouncementModal({ open, user, onClose, onSuccess }) {
+  const isTeacher = user?.role === 'teacher';
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [targetRoles, setTargetRoles] = useState(['student', 'teacher', 'admin']);
+  const [studentScope, setStudentScope] = useState('all'); // 'all' | 'batches'
+  const [teacherBatches, setTeacherBatches] = useState([]);
+  const [selectedBatchIds, setSelectedBatchIds] = useState([]);
   const [severity, setSeverity] = useState('info');
   const [category, setCategory] = useState('');
   const [requiresConfirmation, setRequiresConfirmation] = useState(false);
@@ -35,7 +41,53 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!open || !isTeacher) return;
+    let cancelled = false;
+    request('/teacher/batches')
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.batches || [];
+        setTeacherBatches(list);
+        setSelectedBatchIds((prev) => (prev.length > 0 ? prev : list.map((b) => b.id)));
+      })
+      .catch(() => {
+        if (!cancelled) setTeacherBatches([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isTeacher]);
+
   const allSelected = AUDIENCE_ROLES.every((r) => targetRoles.includes(r.id));
+  const activeSeverity = SEVERITY_OPTIONS.find((s) => s.id === severity) || SEVERITY_OPTIONS[0];
+  const SummaryIcon = activeSeverity.Icon;
+
+  const recipientSummary = (() => {
+    if (targetRoles.length === 0) return 'No audience selected yet';
+    const parts = [];
+    if (targetRoles.includes('student')) {
+      if (isTeacher && studentScope === 'batches') {
+        if (selectedBatchIds.length === 0) {
+          parts.push('Students (select at least 1 batch)');
+        } else {
+          const names = teacherBatches
+            .filter((b) => selectedBatchIds.includes(b.id))
+            .map((b) => b.name);
+          parts.push(
+            names.length <= 2
+              ? `Students in ${names.join(', ')}`
+              : `Students in ${names.length} selected batches`
+          );
+        }
+      } else {
+        parts.push('All students');
+      }
+    }
+    if (targetRoles.includes('teacher')) parts.push('Teachers');
+    if (targetRoles.includes('admin')) parts.push('Admins');
+    return parts.join(' · ');
+  })();
 
   const toggleRole = (roleId) => {
     setTargetRoles((prev) =>
@@ -54,6 +106,11 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
       setError('Select at least one audience role.');
       return;
     }
+    const useBatchTarget = isTeacher && targetRoles.includes('student') && studentScope === 'batches';
+    if (useBatchTarget && selectedBatchIds.length === 0) {
+      setError('Select at least one of your batches, or choose All students.');
+      return;
+    }
     if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
       setError('Expiry date must be in the future.');
       return;
@@ -65,6 +122,7 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
         title: title.trim(),
         message: message.trim(),
         targetRoles,
+        targetBatchIds: useBatchTarget ? selectedBatchIds : null,
         severity,
         category: category.trim() || null,
         requiresConfirmation,
@@ -73,6 +131,7 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
       setTitle('');
       setMessage('');
       setTargetRoles(['student', 'teacher', 'admin']);
+      setStudentScope('all');
       setSeverity('info');
       setCategory('');
       setRequiresConfirmation(false);
@@ -96,6 +155,16 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
       onClose={busy ? undefined : onClose}
     >
       <form className="notif-modal-form is-polished" onSubmit={handleSubmit}>
+        <div className="notif-compose-summary">
+          <span className={`notif-compose-summary-icon ${activeSeverity.cls}`} aria-hidden="true">
+            <SummaryIcon size={17} />
+          </span>
+          <div className="notif-compose-summary-copy">
+            <strong>{activeSeverity.label} announcement</strong>
+            <span>Sending to: {recipientSummary}</span>
+          </div>
+        </div>
+
         {error && (
           <div className="notif-form-error" role="alert">
             {error}
@@ -158,6 +227,102 @@ export default function NewAnnouncementModal({ open, onClose, onSuccess }) {
             </div>
           </div>
         </div>
+
+        {isTeacher && targetRoles.includes('student') && (
+          <div className="notif-scope-card">
+            <div className="notif-label-row">
+              <label>
+                Student Scope
+                {studentScope === 'batches' && teacherBatches.length > 0 && (
+                  <span style={{ fontWeight: 500, color: 'var(--color-text-secondary)', marginLeft: 6 }}>
+                    ({selectedBatchIds.length} of {teacherBatches.length} selected)
+                  </span>
+                )}
+              </label>
+              {studentScope === 'batches' && teacherBatches.length > 0 && (
+                <button
+                  type="button"
+                  className="notif-inline-link"
+                  onClick={() =>
+                    setSelectedBatchIds(
+                      selectedBatchIds.length === teacherBatches.length
+                        ? []
+                        : teacherBatches.map((b) => b.id)
+                    )
+                  }
+                >
+                  {selectedBatchIds.length === teacherBatches.length ? 'Clear batches' : 'Select all batches'}
+                </button>
+              )}
+            </div>
+            <div className="notif-segmented" role="radiogroup" aria-label="Student audience scope">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={studentScope === 'all'}
+                className={`notif-segmented-btn${studentScope === 'all' ? ' is-active' : ''}`}
+                onClick={() => setStudentScope('all')}
+              >
+                <Users size={13} aria-hidden="true" />
+                All students
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={studentScope === 'batches'}
+                className={`notif-segmented-btn${studentScope === 'batches' ? ' is-active' : ''}`}
+                onClick={() => setStudentScope('batches')}
+              >
+                <Check size={13} aria-hidden="true" />
+                My batch students
+              </button>
+            </div>
+            {studentScope === 'batches' && (
+              <div className="notif-scope-batches">
+                {teacherBatches.length === 0 ? (
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)' }}>
+                    No assigned batches found.
+                  </span>
+                ) : (
+                  <div className="notif-batch-grid">
+                    {teacherBatches.map((b) => {
+                      const active = selectedBatchIds.includes(b.id);
+                      const batchLevel = Array.isArray(b.enabled_levels) && b.enabled_levels.length > 0
+                        ? b.enabled_levels.join('/')
+                        : b.level;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          aria-pressed={active}
+                          className={`notif-batch-card${active ? ' is-active' : ''}`}
+                          onClick={() =>
+                            setSelectedBatchIds((prev) =>
+                              prev.includes(b.id) ? prev.filter((id) => id !== b.id) : [...prev, b.id]
+                            )
+                          }
+                        >
+                          <span className="notif-batch-card-left">
+                            <span className="notif-batch-check" aria-hidden="true">
+                              {active && <Check size={11} strokeWidth={3} />}
+                            </span>
+                            <span className="notif-batch-name">{b.name}</span>
+                          </span>
+                          <span className="notif-batch-meta">
+                            {batchLevel && <span className="notif-batch-level">{batchLevel}</span>}
+                            {typeof b.student_count === 'number' && (
+                              <span>{b.student_count}</span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="notif-form-group">
           <div className="notif-label-row">

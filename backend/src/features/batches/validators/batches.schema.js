@@ -108,6 +108,7 @@ export const assignMemberSchema = {
     memberRole: z.enum(['student', 'teacher']).optional(),
     levels: z.array(levelString).optional(),
     overrideConflict: z.boolean().optional().default(false),
+    coursePriority: z.enum(['student', 'batch']).optional(),
     removeConflictingBatchIds: z.array(z.coerce.number().int().positive()).optional().default([]),
     reason: z.string().trim().max(400).optional().default(''),
   }),
@@ -120,6 +121,7 @@ export const bulkAssignSchema = {
     userIds: z.array(z.coerce.number().int().positive()).min(1, 'Select at least one user'),
     levels: z.array(levelString).min(1, 'Select at least one course level'),
     overrideConflict: z.boolean().optional().default(false),
+    coursePriority: z.enum(['student', 'batch']).optional(),
     reason: z.string().trim().max(400).optional().default(''),
   }),
 };

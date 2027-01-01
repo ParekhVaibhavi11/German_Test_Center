@@ -2,6 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { Check, CheckCircle2, Search, Users, X, XCircle } from 'lucide-react';
 import { batchesApi } from '../api/batchesApi.js';
 import { matchesAnyGermanSearch } from '../../../utils/searchNormalize.js';
+import {
+  CoursePriorityConflictCard,
+  detectCoursePriorityConflict,
+  extractUserCourseLevels,
+} from '../../users/components/CourseLevelPills.jsx';
 
 export default function BulkAssignModal({
   open,
@@ -18,6 +23,7 @@ export default function BulkAssignModal({
     batch?.enabled_levels?.length ? [batch.enabled_levels[0]] : []
   );
   const [overrideConflict, setOverrideConflict] = useState(false);
+  const [coursePriority, setCoursePriority] = useState('student');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [summary, setSummary] = useState(null);
@@ -28,6 +34,33 @@ export default function BulkAssignModal({
       .filter((u) => !existingMemberIds.includes(u.id))
       .filter((u) => matchesAnyGermanSearch([u.name, u.email, u.branch_name], search));
   }, [candidates, existingMemberIds, search]);
+
+  const bulkCourseConflict = useMemo(() => {
+    if (memberRole !== 'student' || selectedUserIds.length === 0 || !batch) {
+      return { hasConflict: false, studentLevels: [], batchLevels: [], affectedCount: 0 };
+    }
+    const chosenStudents = candidates.filter((u) => selectedUserIds.includes(u.id));
+    const conflicting = [];
+    const allStudentLevels = new Set();
+    const allBatchLevels = new Set();
+    for (const s of chosenStudents) {
+      const sLevels = extractUserCourseLevels(s);
+      if (sLevels.length === 0) continue;
+      const effectiveBatches = [...(s.batches || []), batch];
+      const check = detectCoursePriorityConflict(sLevels, effectiveBatches);
+      if (check.hasConflict) {
+        conflicting.push(s);
+        check.studentLevels.forEach((l) => allStudentLevels.add(l));
+        check.batchLevels.forEach((l) => allBatchLevels.add(l));
+      }
+    }
+    return {
+      hasConflict: conflicting.length > 0,
+      studentLevels: [...allStudentLevels].sort(),
+      batchLevels: [...allBatchLevels].sort(),
+      affectedCount: conflicting.length,
+    };
+  }, [memberRole, selectedUserIds, candidates, batch]);
 
   if (!open || !batch) return null;
 
@@ -65,6 +98,7 @@ export default function BulkAssignModal({
         userIds: selectedUserIds,
         levels: selectedLevels,
         overrideConflict,
+        coursePriority: bulkCourseConflict.hasConflict ? coursePriority : 'student',
         reason,
       });
       setSummary(res.summary);
@@ -251,6 +285,16 @@ export default function BulkAssignModal({
                   placeholder="Reason for override (recorded in audit log)"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
+                />
+              )}
+
+              {bulkCourseConflict.hasConflict && (
+                <CoursePriorityConflictCard
+                  studentLevels={bulkCourseConflict.studentLevels}
+                  batchLevels={bulkCourseConflict.batchLevels}
+                  priority={coursePriority}
+                  onChange={setCoursePriority}
+                  subjectLabel={`${bulkCourseConflict.affectedCount} selected student(s)`}
                 />
               )}
             </div>

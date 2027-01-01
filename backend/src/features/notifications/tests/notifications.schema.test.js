@@ -2,12 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createNotificationSchema,
+  dismissAllSchema,
   notificationIdParamSchema,
 } from '../validators/notifications.schema.js';
 import {
   deleteSessionNotifications,
+  dismissForStudents,
   dismissSessionNotificationsForUser,
 } from '../services/notifications.service.js';
+import {
+  getConnectedStreamCount,
+  publishNotificationEvent,
+  subscribeNotificationStream,
+} from '../services/notificationStream.js';
 
 test('createNotificationSchema accepts minimal payload with defaults', () => {
   const parsed = createNotificationSchema.parse({
@@ -135,4 +142,48 @@ test('dismissSessionNotificationsForUser skips missing ids and records dismissed
   assert.match(calls[0].sql, /INSERT INTO notification_reads/);
   assert.match(calls[0].sql, /WHERE n\.session_id = \$1/);
   assert.deepEqual(calls[0].params, [15, 7]);
+});
+
+test('dismissAllSchema defaults scope to me and accepts students or all', () => {
+  assert.equal(dismissAllSchema.parse({}).body.scope, 'me');
+  assert.equal(dismissAllSchema.parse({ body: { scope: 'students' } }).body.scope, 'students');
+  assert.equal(dismissAllSchema.parse({ body: { scope: 'all' } }).body.scope, 'all');
+  assert.throws(() => dismissAllSchema.parse({ body: { scope: 'invalid' } }));
+});
+
+test('dismissForStudents rejects student role', async () => {
+  await assert.rejects(
+    () => dismissForStudents({ id: 7, role: 'student' }, 10),
+    { statusCode: 403 }
+  );
+});
+
+test('notificationStream targets matching users and roles and cleans up on close', () => {
+  const makeMockRes = () => {
+    const writes = [];
+    return {
+      writes,
+      setHeader: () => {},
+      flushHeaders: () => {},
+      write: (chunk) => writes.push(chunk),
+    };
+  };
+
+  const studentRes = makeMockRes();
+  const teacherRes = makeMockRes();
+  const cleanupStudent = subscribeNotificationStream(studentRes, { userId: 10, role: 'student' });
+  const cleanupTeacher = subscribeNotificationStream(teacherRes, { userId: 20, role: 'teacher' });
+
+  assert.equal(getConnectedStreamCount(), 2);
+
+  publishNotificationEvent({ targetRoles: ['student'] });
+  assert.equal(studentRes.writes.some((w) => w.includes('event: notifications_changed')), true);
+  assert.equal(teacherRes.writes.some((w) => w.includes('event: notifications_changed')), false);
+
+  publishNotificationEvent({ targetUserId: 20 });
+  assert.equal(teacherRes.writes.some((w) => w.includes('event: notifications_changed')), true);
+
+  cleanupStudent();
+  cleanupTeacher();
+  assert.equal(getConnectedStreamCount(), 0);
 });

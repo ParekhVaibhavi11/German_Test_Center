@@ -10,9 +10,9 @@ const supported = level => ['A1', 'A2', 'B1'].includes(level);
 
 async function allowedLevelsFor(user) {
   if (user.role !== 'student') return null;
-  const individual = await repo.getCourseLevel(user.id);
-  if (supported(individual)) return [individual];
-  return (await repo.listBatchLevels(user.id)).filter(supported);
+  const individual = (await repo.getCourseLevels(user.id)).filter(supported);
+  if (individual.length > 0) return [...new Set(individual)];
+  return [...new Set((await repo.listBatchLevels(user.id)).filter(supported))];
 }
 
 export async function listLibraryCategories(user, { level }) {

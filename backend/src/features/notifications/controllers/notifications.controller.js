@@ -1,5 +1,14 @@
 import { asyncHandler } from '../../../core/utils/asyncHandler.js';
 import * as service from '../services/notifications.service.js';
+import { subscribeNotificationStream } from '../services/notificationStream.js';
+
+export const stream = (req, res) => {
+  const cleanup = subscribeNotificationStream(res, {
+    userId: req.user.id,
+    role: req.user.role,
+  });
+  req.on('close', cleanup);
+};
 
 export const list = asyncHandler(async (req, res) => {
   const result = await service.getNotificationsForActor(req.user);
@@ -27,7 +36,12 @@ export const dismissOne = asyncHandler(async (req, res) => {
 });
 
 export const dismissAll = asyncHandler(async (req, res) => {
-  await service.dismissAll(req.user);
+  await service.dismissAll(req.user, req.body?.scope || 'me');
+  res.json({ ok: true });
+});
+
+export const dismissForStudents = asyncHandler(async (req, res) => {
+  await service.dismissForStudents(req.user, Number(req.params.id));
   res.json({ ok: true });
 });
 

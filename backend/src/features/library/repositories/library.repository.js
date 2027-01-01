@@ -1,22 +1,39 @@
 import { pool } from '../../../core/config/db.js';
 import { toSqlLikePattern } from '../../../core/utils/searchNormalize.js';
 
-export async function getCourseLevel(userId) {
+export async function getCourseLevels(userId) {
   const { rows } = await pool.query(
-    'SELECT course_level FROM users WHERE id = $1',
+    'SELECT course_levels, course_level FROM users WHERE id = $1',
     [userId]
   );
-  return rows[0]?.course_level;
+  const row = rows[0];
+  if (!row) return [];
+  if (Array.isArray(row.course_levels) && row.course_levels.length > 0) {
+    return row.course_levels;
+  }
+  return row.course_level ? [row.course_level] : [];
 }
 
 export async function listBatchLevels(userId) {
   const { rows } = await pool.query(
-    `SELECT DISTINCT b.level
-     FROM batches b
-     INNER JOIN batch_members bm ON bm.batch_id = b.id
-     WHERE bm.user_id = $1
-       AND bm.member_role = 'student'
-       AND b.is_active = TRUE`,
+    `SELECT DISTINCT lvl AS level
+     FROM (
+       SELECT b.level AS lvl
+       FROM batches b
+       INNER JOIN batch_members bm ON bm.batch_id = b.id
+       WHERE bm.user_id = $1
+         AND bm.member_role = 'student'
+         AND b.is_active = TRUE
+         AND b.level IS NOT NULL
+       UNION
+       SELECT bc.level AS lvl
+       FROM batch_courses bc
+       INNER JOIN batches b ON b.id = bc.batch_id
+       INNER JOIN batch_members bm ON bm.batch_id = b.id
+       WHERE bm.user_id = $1
+         AND bm.member_role = 'student'
+         AND b.is_active = TRUE
+     ) levels`,
     [userId]
   );
   return rows.map((row) => row.level);

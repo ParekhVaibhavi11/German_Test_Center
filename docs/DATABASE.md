@@ -53,6 +53,8 @@ Migration 018 adds attempt_papers with one private JSONB bundle per attempt. Del
 | `028_protect_library_relationships.sql` | Enforces `ON DELETE RESTRICT` & `NOT NULL` on `exam_sessions.paper_id` and `attempts.paper_id`, `chk_published_paper_validated`, and usage-aware unpublish/delete protection in `immutable_published_paper()` |
 | `029_paper_usage_mode.sql` | Adds `test_papers.usage_mode` (`practice` \| `exam`) and backfills practice papers |
 | `030_drop_legacy_tests.sql` | Drops legacy `tests` table and `exam_sessions.test_id` / `attempts.test_id` columns |
+| `031_user_course_levels.sql` | Adds `users.course_levels` (`TEXT[]`) for multi-level student course priority while keeping `users.course_level` synced |
+| `032_notification_target_batches.sql` | Adds nullable `notifications.target_batch_ids` (`INTEGER[]`) and GIN index for batch-scoped student announcements |
 
 The runner identifies applied migrations by full filename. Preserve both 019 names.
 Use 026 for the next migration. Database scripts live in `backend/scripts/db/`.
@@ -61,7 +63,7 @@ Use 026 for the next migration. Database scripts live in `backend/scripts/db/`.
 
 ### `users`
 - `id` (SERIAL PK), `name`, `email` (UNIQUE), `password_hash`
-- `role` (`student` | `teacher` | `admin`, default `student`), `course_level` (`A1` | `A2` | `B1` | NULL)
+- `role` (`student` | `teacher` | `admin`, default `student`), `course_level` (`A1` | `A2` | `B1` | NULL), `course_levels` (`TEXT[]`, default `ARRAY[]::TEXT[]`)
 - `status` (`pending` | `approved` | `rejected`, default `pending`)
 - `is_verified` (BOOLEAN), `created_at`, `updated_at`
 - `role_change_reason`, `role_changed_at`, `role_changed_by` (admin-only audit fields for `student ↔ teacher` role changes)

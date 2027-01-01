@@ -35,6 +35,7 @@ export const updateTeacherStudentSchema = {
     qualification: z.string().trim().max(255).optional().or(z.literal('')),
     address: z.string().trim().max(500).optional().or(z.literal('')),
     courseLevel: z.enum(['A1', 'A2', 'B1']).optional().or(z.literal('')).nullable(),
+    courseLevels: z.array(z.enum(['A1', 'A2', 'B1'])).optional(),
     status: z.enum(['pending', 'approved', 'rejected']).optional(),
     batchIds: z.array(z.coerce.number().int().positive()).optional(),
   }),

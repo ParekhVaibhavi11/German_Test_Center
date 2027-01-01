@@ -1,5 +1,37 @@
 # Development Status — BFF German CBT
 
+## Sender Visibility & Teacher Batch-Scoped Announcements · 2027-01-01
+
+- Applied `backend/db/migrations/032_notification_target_batches.sql` adding `notifications.target_batch_ids` (`INTEGER[]`) for optional batch-level student targeting.
+- Updated `notifications.repository.js`, `notifications.service.js`, and `notifications.schema.js` so senders (both admins and teachers) always see their own sent notifications and recipient confirmations (`confirmed_count`, `confirmed_by`) in Inbox even when their own role is not targeted, and teachers can target either all students or specific assigned batches.
+- Updated `NewAnnouncementModal.jsx` (adding **Student Scope**: *All students* vs. *My batch students* for teachers) and `NotificationsPage.jsx` (showing sender confirmations in Inbox without prompting the sender to confirm untargeted broadcasts).
+
+## Real-Time Notification Stream (SSE) · 2027-01-01
+
+- Added `backend/src/features/notifications/services/notificationStream.js` and `GET /api/notifications/stream` (`notifications.routes.js`, `notifications.controller.js`) to push `notifications_changed` events to matching connected users/roles in real time.
+- Emitted `publishNotificationEvent` from `notifications.service.js` and `users.service.js` on announcement creation, exam/session changes, confirmations, dismissals, deletions, and batch assignment updates.
+- Added `subscribeNotificationStream` in `frontend/src/pages/notifications/api/notificationsApi.js` (using `fetch` streaming with `Authorization: Bearer` + auto-reconnect) and wired it into `PortalNavbarActions.jsx` so new notifications and confirmations appear immediately without refreshing.
+
+## Notification Clear Restrictions & Scoped Staff Removal · 2027-01-01
+
+- Hid **Clear all** and per-item **×** clear buttons for `student` users in `frontend/src/components/common/PortalNavbarActions.jsx`, aligning the bell dropdown with `NotificationsPage.jsx` and backend `403` enforcement.
+- Added `POST /api/notifications/:id/dismiss-students` and `scope` (`'me' | 'students' | 'all'`) on `POST /api/notifications/dismiss-all` in `notifications.routes.js`, `notifications.controller.js`, `notifications.service.js`, `notifications.repository.js`, and `notifications.schema.js`.
+- Updated `PortalNavbarActions.jsx`, `NotificationsPage.jsx`, `RemoveNotificationModal.jsx`, and `notificationsApi.js` so teachers and admins can choose **Remove for me only**, **Remove from students**, or **Remove for everyone (All)** with an **Apply** confirmation step, updating UI state immediately without refresh.
+- Updated `listSentNotifications` (`notifications.repository.js`) and `NotificationsPage.jsx` (**Sent** tab) to return and display `confirmed_count` and the `confirmed_by` recipient list (`name`, `role`, `confirmed_at`) when `requires_confirmation` is enabled.
+
+## Course Priority Conflict Detection & Resolution · 2027-01-01
+
+- Added `coursePriority` (`'student' | 'batch'`) support to `users.service.js` / `users.repository.js` (`bulkUserAction` `assign_batches`) and `batches.service.js` / `batches.schema.js` (`assignBatchMember`, `bulkAssignBatchMembers`), throwing `409 COURSE_PRIORITY_CONFLICT` when assigning a student whose individual `course_levels` differ from their assigned batch levels without an explicit priority choice.
+- Added `enabled_levels` to `batches` in `users.repository.js` (`findUsers`) and `course_level, course_levels` to `batches.repository.js` (`findUserForBatchAssignment`).
+- Added `detectCoursePriorityConflict` and `CoursePriorityConflictCard` in `frontend/src/pages/users/components/CourseLevelPills.jsx` and wired them into `UsersPage.jsx` (Manage User confirmation & Bulk Assign Batches), `BatchMembersTab.jsx`, and `BulkAssignModal.jsx`.
+
+## Multi-Select Student Course Levels & Multi-Batch Visibility · 2027-01-01
+
+- Applied `backend/db/migrations/031_user_course_levels.sql` adding `users.course_levels` (`TEXT[]` constrained to `A1 | A2 | B1`, backfilled from `users.course_level`) while keeping `users.course_level` synced to `course_levels[1]`.
+- Updated `backend/src/features/library/repositories/library.repository.js` (`getCourseLevels`, `listBatchLevels` querying both `batches.level` and `batch_courses.level`), `library.service.js` (`allowedLevelsFor` giving priority to student `course_levels` and falling back to all active batch levels when empty), and `student.repository.js` (`findCoursesByStudentId`).
+- Updated `users.repository.js`, `users.service.js`, `users.schema.js`, `auth.repository.js`, `teacher.repository.js`, and `teacher.schema.js` to accept and return `courseLevels` (`course_levels`) alongside `courseLevel`.
+- Added shared `frontend/src/pages/users/components/CourseLevelPills.jsx` and replaced single `<select>` course dropdowns in `CreateUserModal.jsx`, `UsersPage.jsx` (Manage User), and `ManageTeacherStudentModal.jsx` with multi-select pill toggles (`A1`, `A2`, `B1`) plus **Use Batch Level** fallback.
+
 ## German Test Library Improvement Plan (Phases 1–10) · 2027-01-01
 
 - **Canonical Model & Legacy Cleanup (Phases 1, 2, 9, 10)**: Documented `test_papers` as the single canonical model in `docs/DATABASE.md`, verified live PostgreSQL + disk integrity (`148` papers, `0` legacy `tests` rows, `0` missing `paper_id` rows, `0` orphans, `0` missing/mismatched hashes), and applied `backend/db/migrations/030_drop_legacy_tests.sql` removing `tests`, `exam_sessions.test_id`, and `attempts.test_id`.

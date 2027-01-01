@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { UserCog, X } from 'lucide-react';
 import { apiRequest } from '../../../shared/api/client.js';
+import CourseLevelPills, { extractUserCourseLevels } from './CourseLevelPills.jsx';
 
 export default function ManageTeacherStudentModal({
   student,
@@ -28,7 +29,7 @@ export default function ManageTeacherStudentModal({
       mobile: student.mobile || '',
       qualification: student.qualification || '',
       address: student.address || '',
-      courseLevel: student.course_level || '',
+      courseLevels: extractUserCourseLevels(student),
       status: student.status || 'approved',
       batchIds: (student.batches || []).map((b) => Number(b.id)),
     });
@@ -91,7 +92,8 @@ export default function ManageTeacherStudentModal({
           mobile: form.mobile.trim(),
           qualification: form.qualification.trim(),
           address: form.address.trim(),
-          courseLevel: form.courseLevel || null,
+          courseLevels: form.courseLevels,
+          courseLevel: form.courseLevels[0] || null,
           status: form.status,
           batchIds: form.batchIds,
         }),
@@ -225,18 +227,12 @@ export default function ManageTeacherStudentModal({
             <div className="manage-modal-section">
               <div className="manage-modal-section-title">Course &amp; Status</div>
               <div className="manage-modal-grid">
-                <div className="auth-field">
-                  <label>Student Course</label>
-                  <select
-                    className="auth-input"
-                    value={form.courseLevel}
-                    onChange={(e) => setForm({ ...form, courseLevel: e.target.value })}
-                  >
-                    <option value="">Use Batch Level</option>
-                    <option value="A1">A1</option>
-                    <option value="A2">A2</option>
-                    <option value="B1">B1</option>
-                  </select>
+                <div className="auth-field manage-modal-full">
+                  <label>Student Courses (Priority over Batch)</label>
+                  <CourseLevelPills
+                    value={form.courseLevels}
+                    onChange={(levels) => setForm({ ...form, courseLevels: levels })}
+                  />
                 </div>
                 <div className="auth-field">
                   <label>Status</label>

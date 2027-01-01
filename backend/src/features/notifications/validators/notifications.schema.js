@@ -9,6 +9,7 @@ export const createNotificationSchema = z.object({
       message: z.string().trim().min(2, 'Message is required').max(2000),
       targetRole: z.enum(['student', 'teacher', 'all']).optional(),
       targetRoles: z.array(roleEnum).min(1, 'Select at least one audience role').optional(),
+      targetBatchIds: z.array(z.coerce.number().int().positive()).optional().nullable(),
       severity: z.enum(['info', 'warning', 'critical', 'success']).optional().default('info'),
       category: z.string().trim().max(40).optional().nullable(),
       requiresConfirmation: z.boolean().optional().default(false),
@@ -30,4 +31,13 @@ export const notificationIdParamSchema = z.object({
   params: z.object({
     id: z.coerce.number().int().positive(),
   }),
+});
+
+export const dismissAllSchema = z.object({
+  body: z
+    .object({
+      scope: z.enum(['me', 'students', 'all']).optional().default('me'),
+    })
+    .optional()
+    .default({ scope: 'me' }),
 });

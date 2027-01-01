@@ -1,6 +1,7 @@
 import * as usersApi from '../api/usersApi.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { UserPlus } from 'lucide-react';
+import CourseLevelPills from './CourseLevelPills.jsx';
 
 const EMPTY_LIST = [];
 
@@ -12,7 +13,7 @@ const EMPTY_FORM = {
   qualification: '',
   password: '',
   role: 'student',
-  courseLevel: 'A1',
+  courseLevels: ['A1'],
   branchId: '',
 };
 
@@ -88,7 +89,8 @@ export default function CreateUserModal({
         qualification: form.qualification,
         password: form.password,
         role: form.role,
-        courseLevel: form.courseLevel,
+        courseLevels: form.role === 'student' ? form.courseLevels : [],
+        courseLevel: form.role === 'student' ? form.courseLevels[0] || '' : '',
         branchId: form.branchId ? Number(form.branchId) : undefined,
       });
       setErrors({});
@@ -247,18 +249,12 @@ export default function CreateUserModal({
                   </select>
                 </div>
                 {form.role === 'student' && (
-                  <div className="cu-field">
-                    <label className="cu-label">Student course</label>
-                    <select
-                      className="cu-input"
-                      value={form.courseLevel}
-                      onChange={(e) => setForm({ ...form, courseLevel: e.target.value })}
-                    >
-                      <option value="">Use Batch Level</option>
-                      <option value="A1">A1</option>
-                      <option value="A2">A2</option>
-                      <option value="B1">B1</option>
-                    </select>
+                  <div className="cu-field cu-field-span-2">
+                    <label className="cu-label">Student courses</label>
+                    <CourseLevelPills
+                      value={form.courseLevels}
+                      onChange={(levels) => setForm({ ...form, courseLevels: levels })}
+                    />
                   </div>
                 )}
                 <div className="cu-field">

@@ -38,7 +38,7 @@ export async function findUsers({
   }
   if (courseLevel && courseLevel !== 'all') {
     params.push(courseLevel);
-    conditions.push(`u.course_level = $${params.length}`);
+    conditions.push(`($${params.length} = ANY(u.course_levels) OR u.course_level = $${params.length})`);
   }
   if (batchId) {
     params.push(Number(batchId));
@@ -88,7 +88,7 @@ export async function findUsers({
 
   const { rows } = await pool.query(
     `SELECT u.id, u.username, u.name, u.email, u.mobile, u.qualification,
-            u.address, u.subject, u.role, u.course_level, u.status, u.is_verified,
+            u.address, u.subject, u.role, u.course_level, u.course_levels, u.status, u.is_verified,
             u.branch_id, br.name AS branch_name,
             COALESCE(
               (SELECT array_agg(tb.branch_id) FROM teacher_branches tb WHERE tb.user_id = u.id),
@@ -101,7 +101,17 @@ export async function findUsers({
               WHERE a.user_id = u.id
             ) AS last_activity_at,
             COALESCE(
-              json_agg(json_build_object('id', b.id, 'name', b.name, 'level', b.level))
+              json_agg(
+                json_build_object(
+                  'id', b.id,
+                  'name', b.name,
+                  'level', b.level,
+                  'enabled_levels', COALESCE(
+                    (SELECT array_agg(bc.level ORDER BY bc.level ASC) FROM batch_courses bc WHERE bc.batch_id = b.id),
+                    CASE WHEN b.level IS NOT NULL THEN ARRAY[b.level] ELSE ARRAY[]::text[] END
+                  )
+                )
+              )
               FILTER (WHERE b.id IS NOT NULL),
               '[]'::json
             ) AS batches
@@ -161,9 +171,10 @@ export async function createUserWithBranch({
   passwordHash,
   role,
   courseLevel,
+  courseLevels = [],
   branchId,
   status,
-  returningCols = 'id, username, name, email, mobile, qualification, role, course_level, branch_id, status, is_verified, created_at',
+  returningCols = 'id, username, name, email, mobile, qualification, role, course_level, course_levels, branch_id, status, is_verified, created_at',
 }) {
   return withTransaction(async (client) => {
     const existing = await client.query(
@@ -183,8 +194,8 @@ export async function createUserWithBranch({
     }
 
     const { rows } = await client.query(
-      `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, course_level, branch_id, status, is_verified)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+      `INSERT INTO users (username, name, email, mobile, qualification, password_hash, role, course_level, course_levels, branch_id, status, is_verified)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
        RETURNING ${returningCols}`,
       [
         username,
@@ -195,6 +206,7 @@ export async function createUserWithBranch({
         passwordHash,
         role,
         courseLevel,
+        courseLevels,
         resolvedBranchId,
         status,
       ]
@@ -211,16 +223,20 @@ export async function createUserWithBranch({
   });
 }
 
-export async function updateUserStatusById(id, { status, role, updateCourse, courseLevel }) {
+export async function updateUserStatusById(
+  id,
+  { status, role, updateCourse, courseLevel, courseLevels = [] }
+) {
   const { rows } = await pool.query(
     `UPDATE users
      SET status = $1,
          role = COALESCE($2, role),
          course_level = CASE WHEN $3::boolean THEN $4 ELSE course_level END,
+         course_levels = CASE WHEN $3::boolean THEN $5::text[] ELSE course_levels END,
          updated_at = NOW()
-     WHERE id = $5
-     RETURNING id, username, name, email, role, course_level, status`,
-    [status, role ?? null, updateCourse, courseLevel, id]
+     WHERE id = $6
+     RETURNING id, username, name, email, role, course_level, course_levels, status`,
+    [status, role ?? null, updateCourse, courseLevel, courseLevels, id]
   );
   return rows[0] || null;
 }
@@ -264,13 +280,17 @@ export async function updateUserWithBatches(id, actorUserId, payload, buildBatch
       };
     }
 
-    const updateCourse = payload.courseLevel !== undefined || nextRole !== 'student';
-    const normalizedCourseLevel =
+    const updateCourse =
+      payload.courseLevels !== undefined || payload.courseLevel !== undefined || nextRole !== 'student';
+    const normalizedCourseLevels =
       nextRole !== 'student'
-        ? null
-        : payload.courseLevel && ['A1', 'A2', 'B1'].includes(payload.courseLevel)
-          ? payload.courseLevel
-          : null;
+        ? []
+        : Array.isArray(payload.courseLevels)
+          ? payload.courseLevels
+          : payload.courseLevel && ['A1', 'A2', 'B1'].includes(payload.courseLevel)
+            ? [payload.courseLevel]
+            : [];
+    const normalizedCourseLevel = normalizedCourseLevels[0] || null;
 
     const { rows } = await client.query(
       `UPDATE users
@@ -284,12 +304,13 @@ export async function updateUserWithBatches(id, actorUserId, payload, buildBatch
            role = COALESCE($8, role),
            status = COALESCE($9, status),
            course_level = CASE WHEN $10::boolean THEN $11 ELSE course_level END,
-           role_change_reason = CASE WHEN $12::boolean THEN $13 ELSE role_change_reason END,
-           role_changed_at = CASE WHEN $12::boolean THEN NOW() ELSE role_changed_at END,
-           role_changed_by = CASE WHEN $12::boolean THEN $14 ELSE role_changed_by END,
+           course_levels = CASE WHEN $10::boolean THEN $12::text[] ELSE course_levels END,
+           role_change_reason = CASE WHEN $13::boolean THEN $14 ELSE role_change_reason END,
+           role_changed_at = CASE WHEN $13::boolean THEN NOW() ELSE role_changed_at END,
+           role_changed_by = CASE WHEN $13::boolean THEN $15 ELSE role_changed_by END,
            updated_at = NOW()
-       WHERE id = $15
-       RETURNING id, username, name, email, mobile, qualification, address, subject, role, course_level, status, role_change_reason, role_changed_at`,
+       WHERE id = $16
+       RETURNING id, username, name, email, mobile, qualification, address, subject, role, course_level, course_levels, status, role_change_reason, role_changed_at`,
       [
         payload.trimmedName || null,
         payload.trimmedUsername || null,
@@ -302,6 +323,7 @@ export async function updateUserWithBatches(id, actorUserId, payload, buildBatch
         payload.status || null,
         updateCourse,
         normalizedCourseLevel,
+        normalizedCourseLevels,
         isStudentTeacherSwitch,
         isStudentTeacherSwitch ? trimmedReason : null,
         isStudentTeacherSwitch ? actorUserId || null : null,
@@ -400,7 +422,7 @@ export async function updateUserWithBatches(id, actorUserId, payload, buildBatch
 export async function runBulkUserAction(
   targetId,
   actorUserId,
-  { action, role, courseLevel, cleanBatchIds, mode, trimmedReason },
+  { action, role, courseLevel, cleanBatchIds, mode, trimmedReason, coursePriority = 'student' },
   buildBatchChangeSummary
 ) {
   return withTransaction(async (client) => {
@@ -428,12 +450,13 @@ export async function runBulkUserAction(
 
     if (action === 'approve') {
       const nextCourse = role === 'student' ? courseLevel || 'A1' : null;
+      const nextCourses = nextCourse ? [nextCourse] : [];
       const { rows } = await client.query(
         `UPDATE users
-         SET status = 'approved', role = $1, course_level = $2, updated_at = NOW()
-         WHERE id = $3
-         RETURNING id, name, role, course_level, status`,
-        [role, nextCourse, targetId]
+         SET status = 'approved', role = $1, course_level = $2, course_levels = $3::text[], updated_at = NOW()
+         WHERE id = $4
+         RETURNING id, name, role, course_level, course_levels, status`,
+        [role, nextCourse, nextCourses, targetId]
       );
       return { succeeded: rows[0] };
     }
@@ -448,9 +471,10 @@ export async function runBulkUserAction(
           },
         };
       }
+      const nextCourses = courseLevel ? [courseLevel] : [];
       const { rows } = await client.query(
-        `UPDATE users SET course_level = $1, updated_at = NOW() WHERE id = $2 RETURNING id, name, role, course_level, status`,
-        [courseLevel, targetId]
+        `UPDATE users SET course_level = $1, course_levels = $2::text[], updated_at = NOW() WHERE id = $3 RETURNING id, name, role, course_level, course_levels, status`,
+        [courseLevel, nextCourses, targetId]
       );
       return { succeeded: rows[0] };
     }
@@ -485,6 +509,13 @@ export async function runBulkUserAction(
          VALUES ($1, $2, $3)
          ON CONFLICT (batch_id, user_id) DO UPDATE SET member_role = EXCLUDED.member_role`,
         [bId, targetId, memberRole]
+      );
+    }
+
+    if (target.role === 'student' && coursePriority === 'batch') {
+      await client.query(
+        `UPDATE users SET course_level = NULL, course_levels = ARRAY[]::text[], updated_at = NOW() WHERE id = $1`,
+        [targetId]
       );
     }
 

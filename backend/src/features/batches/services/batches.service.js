@@ -283,7 +283,12 @@ export async function removeBatchSchedule(batchId, scheduleId, actorId) {
   return getBatchDetails(batchId);
 }
 
-async function assignMemberInClient(client, batchId, { userId, memberRole, levels, overrideConflict, removeConflictingBatchIds = [], reason }, actorId) {
+async function assignMemberInClient(
+  client,
+  batchId,
+  { userId, memberRole, levels, overrideConflict, coursePriority, removeConflictingBatchIds = [], reason },
+  actorId
+) {
   const batchRes = await client.query(
     `SELECT b.id, b.name, b.branch_id, b.capacity, b.status, br.name AS branch_name
      FROM batches b
@@ -403,10 +408,64 @@ async function assignMemberInClient(client, batchId, { userId, memberRole, level
     );
   }
 
+  // Course priority conflict detection for students with individual course_levels
+  if (resolvedRole === 'student') {
+    const studentLevels =
+      Array.isArray(user.course_levels) && user.course_levels.length > 0
+        ? user.course_levels
+        : user.course_level
+          ? [user.course_level]
+          : [];
+
+    if (studentLevels.length > 0 && !coursePriority) {
+      const removedIds = Array.isArray(removeConflictingBatchIds)
+        ? removeConflictingBatchIds.map(Number)
+        : [];
+      const existingLevelsRes = await client.query(
+        `SELECT DISTINCT COALESCE(bc.level, b.level) AS level
+         FROM batch_members bm
+         JOIN batches b ON b.id = bm.batch_id AND b.is_active = TRUE
+         LEFT JOIN batch_courses bc ON bc.batch_id = b.id
+         WHERE bm.user_id = $1
+           AND bm.member_role = 'student'
+           AND NOT (b.id = ANY($2::int[]))`,
+        [userId, removedIds]
+      );
+      const batchLevels = [...new Set([
+        ...existingLevelsRes.rows.map((r) => r.level).filter(Boolean),
+        ...enabledLevels,
+      ])].sort();
+      const sortedStudent = [...new Set(studentLevels)].sort();
+      if (
+        batchLevels.length > 0 &&
+        JSON.stringify(sortedStudent) !== JSON.stringify(batchLevels)
+      ) {
+        throw new AppError(
+          `Course level conflict: ${user.name} has student course(s) (${sortedStudent.join(', ')}) while assigned batch(es) cover (${batchLevels.join(', ')}).`,
+          409,
+          {
+            code: 'COURSE_PRIORITY_CONFLICT',
+            member: { id: user.id, name: user.name, email: user.email, role: resolvedRole },
+            studentLevels: sortedStudent,
+            batchLevels,
+            batchName: batch.name,
+          }
+        );
+      }
+    }
+  }
+
   await client.query(
     `INSERT INTO batch_members (batch_id, user_id, member_role) VALUES ($1, $2, $3)`,
     [batchId, userId, resolvedRole]
   );
+
+  if (resolvedRole === 'student' && coursePriority === 'batch') {
+    await client.query(
+      `UPDATE users SET course_level = NULL, course_levels = ARRAY[]::text[], updated_at = NOW() WHERE id = $1`,
+      [userId]
+    );
+  }
 
   for (const lvl of targetLevels) {
     await client.query(
@@ -432,7 +491,7 @@ export async function assignBatchMember(batchId, payload, actorId) {
   return getBatchDetails(batchId);
 }
 
-export async function bulkAssignBatchMembers(batchId, { memberRole, userIds, levels, overrideConflict, reason }, actorId) {
+export async function bulkAssignBatchMembers(batchId, { memberRole, userIds, levels, overrideConflict, coursePriority = 'student', reason }, actorId) {
   const succeeded = [];
   const failed = [];
 
@@ -442,7 +501,7 @@ export async function bulkAssignBatchMembers(batchId, { memberRole, userIds, lev
         assignMemberInClient(
           client,
           batchId,
-          { userId, memberRole, levels, overrideConflict, reason },
+          { userId, memberRole, levels, overrideConflict, coursePriority, reason },
           actorId
         )
       );

@@ -14,6 +14,7 @@ import { useOutsideMenuClose } from '../../hooks/useOutsideMenuClose.js';
 import RefreshButton from './RefreshButton.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
 import NewAnnouncementModal from '../../pages/notifications/components/NewAnnouncementModal.jsx';
+import RemoveNotificationModal from '../../pages/notifications/components/RemoveNotificationModal.jsx';
 import '../../pages/notifications/NotificationCenter.css';
 
 function formatNotifTimestamp(value) {
@@ -40,11 +41,13 @@ function getSeverityIcon(severity) {
 
 export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
   const canSend = user?.role === 'admin' || user?.role === 'teacher';
+  const isStudent = user?.role === 'student';
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showSendModal, setShowSendModal] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [removePrompt, setRemovePrompt] = useState(null); // { mode: 'one' | 'all', item?: object }
 
   useOutsideMenuClose(open, () => setOpen(false));
 
@@ -73,10 +76,14 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
+    const stopStream = notificationsApi.subscribeNotificationStream({
+      onEvent: () => loadNotifications(),
+    });
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadNotifications();
-    }, 20000);
+    }, 60000);
     return () => {
+      stopStream();
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
       clearInterval(timer);
@@ -109,26 +116,52 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
     }
   };
 
-  const handleDismiss = async (id) => {
+  const handleScopedRemove = async (scope) => {
+    if (!removePrompt || isStudent) return;
+    const currentPrompt = removePrompt;
+    const prevNotifications = notifications;
+    const prevUnread = unreadCount;
+
+    setRemovePrompt(null);
+    if (currentPrompt.mode === 'all' && (scope === 'me' || scope === 'all')) {
+      setNotifications([]);
+      setUnreadCount(0);
+      window.dispatchEvent(
+        new CustomEvent('german-notifications-data', {
+          detail: { notifications: [] },
+        })
+      );
+    } else if (currentPrompt.mode === 'one' && (scope === 'me' || scope === 'all')) {
+      const targetId = currentPrompt.item.id;
+      const nextList = notifications.filter((item) => item.id !== targetId);
+      setNotifications(nextList);
+      setUnreadCount(nextList.filter((item) => !item.is_read).length);
+      window.dispatchEvent(
+        new CustomEvent('german-notifications-data', {
+          detail: { notifications: nextList },
+        })
+      );
+    }
+
     setClearing(true);
     try {
-      if (id == null) {
-        await notificationsApi.dismissAll();
-        setNotifications([]);
-        setUnreadCount(0);
-      } else {
-        await notificationsApi.dismiss(id);
-        setNotifications((prev) => {
-          const target = prev.find((item) => item.id === id);
-          if (target && !target.is_read) {
-            setUnreadCount((c) => Math.max(0, c - 1));
-          }
-          return prev.filter((item) => item.id !== id);
-        });
+      if (currentPrompt.mode === 'all') {
+        await notificationsApi.dismissAll(scope);
+      } else if (currentPrompt.item) {
+        const targetId = currentPrompt.item.id;
+        if (scope === 'me') {
+          await notificationsApi.dismiss(targetId);
+        } else if (scope === 'students') {
+          await notificationsApi.dismissForStudents(targetId);
+        } else if (scope === 'all') {
+          await notificationsApi.remove(targetId);
+        }
       }
+      window.dispatchEvent(new Event('german-notifications-changed'));
       await loadNotifications();
     } catch {
-      // ignore
+      setNotifications(prevNotifications);
+      setUnreadCount(prevUnread);
     } finally {
       setClearing(false);
     }
@@ -182,12 +215,15 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
                     <Check size={14} /> Mark all read
                   </button>
                 )}
-                {notifications.length > 0 && (
+                {!isStudent && notifications.length > 0 && (
                   <button
                     type="button"
                     className="notif-text-btn"
                     disabled={clearing}
-                    onClick={() => handleDismiss(null)}
+                    onClick={() => {
+                      setOpen(false);
+                      setRemovePrompt({ mode: 'all' });
+                    }}
                   >
                     Clear all
                   </button>
@@ -243,16 +279,21 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
                         )}
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      className="notif-item-clear"
-                      aria-label={`Clear notification: ${n.title}`}
-                      title="Clear notification"
-                      disabled={clearing}
-                      onClick={() => handleDismiss(n.id)}
-                    >
-                      <X size={16} aria-hidden="true" />
-                    </button>
+                    {!isStudent && (
+                      <button
+                        type="button"
+                        className="notif-item-clear"
+                        aria-label={`Remove notification: ${n.title}`}
+                        title="Remove notification"
+                        disabled={clearing}
+                        onClick={() => {
+                          setOpen(false);
+                          setRemovePrompt({ mode: 'one', item: n });
+                        }}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 ))
               )}
@@ -276,9 +317,20 @@ export default function PortalNavbarActions({ user, onRefresh, onViewAll }) {
 
       <NewAnnouncementModal
         open={showSendModal}
+        user={user}
         onClose={() => setShowSendModal(false)}
         onSuccess={loadNotifications}
       />
+
+      {!isStudent && (
+        <RemoveNotificationModal
+          prompt={removePrompt}
+          user={user}
+          busy={clearing}
+          onClose={() => setRemovePrompt(null)}
+          onApply={handleScopedRemove}
+        />
+      )}
     </>
   );
 }

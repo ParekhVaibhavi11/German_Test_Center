@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Modal from '../../components/common/Modal.jsx';
 import NewAnnouncementModal from './components/NewAnnouncementModal.jsx';
+import RemoveNotificationModal from './components/RemoveNotificationModal.jsx';
 import './NotificationCenter.css';
 
 const SEVERITY_META = {
@@ -72,6 +73,7 @@ export default function NotificationsPage({ user }) {
   const [error, setError] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [removePrompt, setRemovePrompt] = useState(null); // { mode: 'one' | 'all', item?: object }
   const [compose, setCompose] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -181,8 +183,8 @@ export default function NotificationsPage({ user }) {
             <button
               type="button"
               className="notif-btn notif-btn-secondary"
-              disabled={busy || clearableCount === 0}
-              onClick={() => mutate(notificationsApi.dismissAll)}
+              disabled={busy || items.length === 0}
+              onClick={() => setRemovePrompt({ mode: 'all' })}
             >
               Clear all
             </button>
@@ -277,6 +279,15 @@ export default function NotificationsPage({ user }) {
               const isUnread = !isSentTab && !item.is_read;
               const isOpen = expandedId === item.id;
               const isSender = item.created_by === user?.id;
+              const isTargetedRecipient =
+                item.target_user_id === user?.id ||
+                (Array.isArray(item.target_roles) && item.target_roles.includes(user?.role)) ||
+                item.target_role === 'all' ||
+                item.target_role === user?.role;
+              const showConfirmationAction =
+                !isSentTab && item.requires_confirmation && isTargetedRecipient;
+              const showSenderConfirmations =
+                item.requires_confirmation && (isSentTab || isSender);
               const canDeleteSent = isSentTab && (item.expires_at ? isSender : isAdmin || isSender);
               const canClearItem = !isSentTab && !isStudent && (!item.expires_at || isSender);
               const isExpired = Boolean(item.expires_at && Date.parse(item.expires_at) <= Date.now());
@@ -311,7 +322,7 @@ export default function NotificationsPage({ user }) {
                               : `Expires ${new Date(item.expires_at).toLocaleDateString()}`}
                           </span>
                         )}
-                        {item.requires_confirmation && !isSentTab && (
+                        {showConfirmationAction && (
                           <span
                             className={`notif-chip ${item.is_confirmed ? 'is-success' : 'is-warning'}`}
                           >
@@ -320,17 +331,57 @@ export default function NotificationsPage({ user }) {
                         )}
                         <span>
                           {getAudienceLabel(item)}
+                          {Array.isArray(item.target_batch_ids) && item.target_batch_ids.length > 0
+                            ? ` (${item.target_batch_ids.length} batch${item.target_batch_ids.length === 1 ? '' : 'es'})`
+                            : ''}
                           {item.sender_name ? ` · By ${item.sender_name}` : ''}
                         </span>
                         {isSentTab && (
                           <span className="notif-chip">{item.read_count || 0} read</span>
                         )}
+                        {showSenderConfirmations && (
+                          <span
+                            className={`notif-chip ${(item.confirmed_count || 0) > 0 ? 'is-success' : 'is-warning'}`}
+                          >
+                            {item.confirmed_count || 0} confirmed
+                          </span>
+                        )}
                       </span>
+                      {showSenderConfirmations && isOpen && (
+                        <div
+                          style={{
+                            marginTop: 10,
+                            paddingTop: 10,
+                            borderTop: '1px solid var(--border-subtle, #e2e8f0)',
+                            fontSize: '0.78rem',
+                            color: 'var(--text-secondary, #475569)',
+                          }}
+                        >
+                          <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text-primary, #0f172a)' }}>
+                            Confirmed by ({item.confirmed_count || 0})
+                          </div>
+                          {Array.isArray(item.confirmed_by) && item.confirmed_by.length > 0 ? (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              {item.confirmed_by.map((c) => (
+                                <span key={c.id} className="notif-chip is-success">
+                                  {c.name}
+                                  {c.role ? ` (${c.role})` : ''}
+                                  {c.confirmed_at ? ` · ${formatRelativeTime(c.confirmed_at)}` : ''}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted, #64748b)' }}>
+                              No confirmations yet
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </span>
                   </button>
 
                   <div className="notif-card-actions">
-                    {!isSentTab && item.requires_confirmation && !item.is_confirmed && (
+                    {showConfirmationAction && !item.is_confirmed && (
                       <button
                         type="button"
                         className="notif-text-btn is-primary"
@@ -354,15 +405,15 @@ export default function NotificationsPage({ user }) {
                         </button>
                       )
                     ) : (
-                      canClearItem && (
+                      !isStudent && (
                         <button
                           type="button"
                           className="notif-text-btn"
                           disabled={busy}
-                          onClick={() => mutate(() => notificationsApi.dismiss(item.id))}
+                          onClick={() => setRemovePrompt({ mode: 'one', item })}
                         >
                           <X size={14} />
-                          Clear
+                          Remove
                         </button>
                       )
                     )}
@@ -396,7 +447,10 @@ export default function NotificationsPage({ user }) {
             className="notif-btn notif-btn-primary"
             disabled={busy}
             onClick={async () => {
-              if (await mutate(() => notificationsApi.remove(deleteTarget.id))) {
+              const targetId = deleteTarget.id;
+              if (await mutate(() => notificationsApi.remove(targetId))) {
+                setItems((prev) => prev.filter((item) => item.id !== targetId));
+                setSentItems((prev) => prev.filter((item) => item.id !== targetId));
                 setDeleteTarget(null);
               }
             }}
@@ -406,8 +460,60 @@ export default function NotificationsPage({ user }) {
         </div>
       </Modal>
 
+      {!isStudent && (
+        <RemoveNotificationModal
+          prompt={removePrompt}
+          user={user}
+          busy={busy}
+          onClose={() => setRemovePrompt(null)}
+          onApply={async (scope) => {
+            const currentPrompt = removePrompt;
+            const prevItems = items;
+            const prevSentItems = sentItems;
+
+            setRemovePrompt(null);
+            if (currentPrompt.mode === 'all') {
+              if (scope === 'me') {
+                setItems([]);
+              } else if (scope === 'all') {
+                setItems([]);
+                setSentItems((prev) =>
+                  isAdmin ? [] : prev.filter((item) => item.created_by !== user?.id)
+                );
+              }
+            } else {
+              const targetId = currentPrompt.item.id;
+              if (scope === 'me') {
+                setItems((prev) => prev.filter((item) => item.id !== targetId));
+              } else if (scope === 'all') {
+                setItems((prev) => prev.filter((item) => item.id !== targetId));
+                setSentItems((prev) => prev.filter((item) => item.id !== targetId));
+              }
+            }
+
+            const ok = await mutate(async () => {
+              if (currentPrompt.mode === 'all') {
+                await notificationsApi.dismissAll(scope);
+              } else if (scope === 'me') {
+                await notificationsApi.dismiss(currentPrompt.item.id);
+              } else if (scope === 'students') {
+                await notificationsApi.dismissForStudents(currentPrompt.item.id);
+              } else {
+                await notificationsApi.remove(currentPrompt.item.id);
+              }
+            });
+
+            if (!ok) {
+              setItems(prevItems);
+              setSentItems(prevSentItems);
+            }
+          }}
+        />
+      )}
+
       <NewAnnouncementModal
         open={compose}
+        user={user}
         onClose={() => setCompose(false)}
         onSuccess={load}
       />
